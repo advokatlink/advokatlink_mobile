@@ -1,16 +1,3 @@
-import React, { useState } from 'react';
-import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useAppData } from '@/context/app-data-context';
-import { useRole } from '@/context/role-context';
-import { ServiceItem } from '@/data/mock-data';
 import {
   Badge,
   BadgeText,
@@ -22,8 +9,21 @@ import {
   Text,
   useGluestack,
   VStack,
-} from '@/components/ui';
-import { EditIcon } from '@/components/ui/icons';
+} from "@/components/ui";
+import { EditIcon } from "@/components/ui/icons";
+import { useAppData } from "@/context/app-data-context";
+import { useRole } from "@/context/role-context";
+import { ServiceItem } from "@/data/mock-data";
+import { useState } from "react";
+import {
+  Alert,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 interface ServicesScreenProps {
   onOpenChatWithService?: (serviceTitle: string) => void;
@@ -33,13 +33,15 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
   const { services, updateService, addService } = useAppData();
   const { role } = useRole();
   const { colorMode } = useGluestack();
-  const isDark = colorMode === 'dark';
+  const isDark = colorMode === "dark";
 
   // Modal state for editing (Lawyer mockup)
-  const [editingService, setEditingService] = useState<ServiceItem | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editDesc, setEditDesc] = useState('');
-  const [editPrice, setEditPrice] = useState('');
+  const [editingService, setEditingService] = useState<ServiceItem | null>(
+    null,
+  );
+  const [editTitle, setEditTitle] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editPrice, setEditPrice] = useState("");
 
   const openEditModal = (service: ServiceItem) => {
     setEditingService(service);
@@ -57,39 +59,42 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
       price: numPrice,
     });
     setEditingService(null);
-    Alert.alert('Збережено', 'Дані послуги успішно оновлено!');
+    Alert.alert("Збережено", "Дані послуги успішно оновлено!");
   };
 
   const handleOrderService = (srv: ServiceItem) => {
     Alert.alert(
-      'Замовлення послуги',
+      "Замовлення послуги",
       `Бажаєте надіслати запит адвокату на послугу: «${srv.title}» (${srv.price.toLocaleString()} грн)?`,
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: "Скасувати", style: "cancel" },
         {
-          text: 'Перейти в чат',
+          text: "Перейти в чат",
           onPress: () => {
             if (onOpenChatWithService) {
               onOpenChatWithService(srv.title);
             } else {
-              Alert.alert('Запит надіслано', 'Адвокат зв’яжеться з вами найближчим часом.');
+              Alert.alert(
+                "Запит надіслано",
+                "Адвокат зв’яжеться з вами найближчим часом.",
+              );
             }
           },
         },
-      ]
+      ],
     );
   };
 
-  const modalBg = isDark ? '#1E293B' : '#FFFFFF';
-  const inputBg = isDark ? '#0F172A' : '#F1F5F9';
-  const inputColor = isDark ? '#F8FAFC' : '#0F172A';
-  const inputBorder = isDark ? '#334155' : '#CBD5E1';
+  const modalBg = isDark ? "#1E293B" : "#FFFFFF";
+  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
+  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
+  const inputBorder = isDark ? "#334155" : "#CBD5E1";
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <VStack space="md">
         {services.map((srv) => (
-          <Card key={srv.id} variant="outline" style={styles.serviceCard}>
+          <Card key={srv.id} variant="elevated" style={styles.serviceCard}>
             <VStack space="sm">
               <HStack style={styles.justifyBetween}>
                 <Badge action="info">
@@ -108,24 +113,30 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
 
               <HStack style={styles.justifyBetween}>
                 {/* Lawyer Edit Button */}
-                {role === 'lawyer' && (
+                {role === "lawyer" && (
                   <TouchableOpacity
                     onPress={() => openEditModal(srv)}
                     activeOpacity={0.7}
-                    style={styles.editActionRow}>
+                    style={styles.editActionRow}
+                  >
                     <EditIcon size={16} color="#2563EB" />
-                    <Text size="xs" weight="medium" style={{ color: '#2563EB' }}>
+                    <Text
+                      size="xs"
+                      weight="medium"
+                      style={{ color: "#2563EB" }}
+                    >
                       Редагувати
                     </Text>
                   </TouchableOpacity>
                 )}
 
                 {/* Client Order Button */}
-                {role === 'client' && (
+                {role === "client" && (
                   <Button
                     size="xs"
                     action="primary"
-                    onPress={() => handleOrderService(srv)}>
+                    onPress={() => handleOrderService(srv)}
+                  >
                     <ButtonText>Замовити послугу</ButtonText>
                   </Button>
                 )}
@@ -153,7 +164,11 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
                   onChangeText={setEditTitle}
                   style={[
                     styles.inputField,
-                    { backgroundColor: inputBg, color: inputColor, borderColor: inputBorder },
+                    {
+                      backgroundColor: inputBg,
+                      color: inputColor,
+                      borderColor: inputBorder,
+                    },
                   ]}
                 />
               </VStack>
@@ -174,7 +189,7 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
                       color: inputColor,
                       borderColor: inputBorder,
                       minHeight: 70,
-                      textAlignVertical: 'top',
+                      textAlignVertical: "top",
                     },
                   ]}
                 />
@@ -190,7 +205,11 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
                   onChangeText={setEditPrice}
                   style={[
                     styles.inputField,
-                    { backgroundColor: inputBg, color: inputColor, borderColor: inputBorder },
+                    {
+                      backgroundColor: inputBg,
+                      color: inputColor,
+                      borderColor: inputBorder,
+                    },
                   ]}
                 />
               </VStack>
@@ -201,7 +220,8 @@ export function ServicesScreen({ onOpenChatWithService }: ServicesScreenProps) {
                 size="sm"
                 variant="outline"
                 action="default"
-                onPress={() => setEditingService(null)}>
+                onPress={() => setEditingService(null)}
+              >
                 <ButtonText>Скасувати</ButtonText>
               </Button>
               <Button size="sm" action="primary" onPress={handleSaveEdit}>
@@ -225,35 +245,35 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   justifyBetween: {
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    width: '100%',
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
   },
   serviceCard: {
     padding: 16,
   },
   priceText: {
-    color: '#1D4ED8',
+    color: "#1D4ED8",
   },
   descText: {
     lineHeight: 18,
   },
   editActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingVertical: 4,
     paddingHorizontal: 2,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   modalBox: {
-    width: '100%',
+    width: "100%",
     maxWidth: 480,
     borderRadius: 16,
     padding: 20,
@@ -267,7 +287,7 @@ const styles = StyleSheet.create({
   },
   modalButtons: {
     marginTop: 18,
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
   mb2: {
     marginBottom: 12,

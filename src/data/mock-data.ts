@@ -4,7 +4,7 @@ export interface TimelineEvent {
   time: string;
   title: string;
   description: string;
-  type: 'case' | 'hearing' | 'invoice' | 'task' | 'message' | 'system';
+  type: "case" | "hearing" | "invoice" | "task" | "message" | "system";
   lawyerOnly?: boolean;
   caseId?: string;
   clientId?: string;
@@ -16,16 +16,16 @@ export interface HearingItem {
   time: string;
   court: string;
   room: string;
-  format: 'Очно' | 'В режимі ВКЗ';
+  format: "Очно" | "В режимі ВКЗ";
   judge?: string;
-  status: 'Призначено' | 'Відбулося' | 'Відкладено';
+  status: "Призначено" | "Відбулося" | "Відкладено";
 }
 
 export interface TaskItem {
   id: string;
   title: string;
   dueDate: string;
-  status: 'Очікує погодження' | 'В процесі' | 'Виконано';
+  status: "Очікує погодження" | "В процесі" | "Виконано";
   isInternal: boolean; // true = внутрішня адвоката, false = видима клієнту
   proposedByClient?: boolean;
 }
@@ -40,7 +40,7 @@ export interface InvoiceItem {
   amount: number;
   date: string;
   dueDate: string;
-  status: 'Оплачено' | 'Очікує оплати' | 'Скасовано';
+  status: "Оплачено" | "Очікує оплати" | "Скасовано";
   serviceTitle: string;
   paymentLink?: string;
   iban?: string;
@@ -50,7 +50,7 @@ export interface ServiceItem {
   id: string;
   title: string;
   description: string;
-  category: 'Судовий процес' | 'Консультації' | 'Документи' | 'Слідчі дії';
+  category: "Судовий процес" | "Консультації" | "Документи" | "Слідчі дії";
   price: number;
   priceNote?: string;
 }
@@ -73,7 +73,7 @@ export interface CaseItem {
   id: string;
   caseNumber: string; // e.g. "757/12842/26"
   title: string;
-  caseType: 'Цивільна' | 'Господарська' | 'Кримінальна' | 'Адміністративна';
+  caseType: "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна";
   clientId: string;
   clientName: string;
   clientPhone: string;
@@ -88,12 +88,12 @@ export interface CaseItem {
   linkedServices: string[];
   documents: CaseDocument[];
   invoicesCount: number;
-  status: 'В провадженні' | 'Зупинено' | 'Завершено';
+  status: "В провадженні" | "Зупинено" | "Завершено";
 }
 
 export interface ChatMessage {
   id: string;
-  senderRole: 'lawyer' | 'client';
+  senderRole: "lawyer" | "client";
   senderName: string;
   text: string;
   timestamp: string;
@@ -114,376 +114,393 @@ export interface ClientContact {
 
 export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
   {
-    id: 'evt-1',
-    date: '2026-11-02',
-    time: '14:15',
-    title: 'Оновлено публічний стан справи № 757/12842/26',
-    description: 'Отримано ухвалу суду про відкриття провадження, підготовлено та подано відзив на позовну заяву.',
-    type: 'case',
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    id: "evt-1",
+    date: "2026-11-02",
+    time: "14:15",
+    title: "Оновлено публічний стан справи № 757/12842/26",
+    description:
+      "Отримано ухвалу суду про відкриття провадження, підготовлено та подано відзив на позовну заяву.",
+    type: "case",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
   {
-    id: 'evt-2',
-    date: '2026-11-02',
-    time: '11:40',
-    title: 'Виставлено рахунок № СФ-0042',
-    description: 'Підготовка процесуальних документів та представництво в суді першої інстанції (15 000 грн).',
-    type: 'invoice',
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    id: "evt-2",
+    date: "2026-11-02",
+    time: "11:40",
+    title: "Виставлено рахунок № СФ-0042",
+    description:
+      "Підготовка процесуальних документів та представництво в суді першої інстанції (15 000 грн).",
+    type: "invoice",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
   {
-    id: 'evt-3',
-    date: '2026-11-01',
-    time: '16:00',
-    title: 'Призначено судове засідання',
-    description: 'Печерський районний суд м. Києва, зал 14 на 15 листопада 2026 р. о 14:30 (Очно).',
-    type: 'hearing',
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    id: "evt-3",
+    date: "2026-11-01",
+    time: "16:00",
+    title: "Призначено судове засідання",
+    description:
+      "Печерський районний суд м. Києва, зал 14 на 15 листопада 2026 р. о 14:30 (Очно).",
+    type: "hearing",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
   {
-    id: 'evt-4',
-    date: '2026-10-30',
-    time: '18:20',
-    title: 'Додано внутрішню нотатку адвоката',
-    description: 'Звірено докази згідно з матеріалами судової практики ВСУ у справі № 910/4412/25.',
-    type: 'task',
+    id: "evt-4",
+    date: "2026-10-30",
+    time: "18:20",
+    title: "Додано внутрішню нотатку адвоката",
+    description:
+      "Звірено докази згідно з матеріалами судової практики ВСУ у справі № 910/4412/25.",
+    type: "task",
     lawyerOnly: true,
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
   {
-    id: 'evt-5',
-    date: '2026-10-28',
-    time: '12:05',
-    title: 'Завантажено матеріали справи в Google Drive',
-    description: 'Додано скан-копії довіреності, договору про правову допомогу та позовної заяви.',
-    type: 'case',
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    id: "evt-5",
+    date: "2026-10-28",
+    time: "12:05",
+    title: "Завантажено матеріали справи в Google Drive",
+    description:
+      "Додано скан-копії довіреності, договору про правову допомогу та позовної заяви.",
+    type: "case",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
   {
-    id: 'evt-6',
-    date: '2026-10-25',
-    time: '10:00',
-    title: 'Відкрито провадження за договором про правову допомогу',
-    description: 'Реєстрація клієнта та створення картки справи № 757/12842/26.',
-    type: 'system',
-    caseId: 'case-1',
-    clientId: 'client-kovalenko',
+    id: "evt-6",
+    date: "2026-10-25",
+    time: "10:00",
+    title: "Відкрито провадження за договором про правову допомогу",
+    description:
+      "Реєстрація клієнта та створення картки справи № 757/12842/26.",
+    type: "system",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
   },
 ];
 
 export const INITIAL_SERVICES: ServiceItem[] = [
   {
-    id: 'srv-1',
-    title: 'Комплексне представництво в суді першої інстанції',
-    description: 'Вивчення матеріалів, підготовка позовної заяви/відзиву, збір доказів, участь у засіданнях.',
-    category: 'Судовий процес',
+    id: "srv-1",
+    title: "Комплексне представництво в суді першої інстанції",
+    description:
+      "Вивчення матеріалів, підготовка позовної заяви/відзиву, збір доказів, участь у засіданнях.",
+    category: "Судовий процес",
     price: 15000,
-    priceNote: 'від 15 000 грн за інстанцію',
+    priceNote: "від 15 000 грн",
   },
   {
-    id: 'srv-2',
-    title: 'Участь у судовому засіданні (1 суднодень)',
-    description: 'Представництво інтересів клієнта очно або у форматі ВКЗ.',
-    category: 'Судовий процес',
+    id: "srv-2",
+    title: "Участь у судовому засіданні (1 суднодень)",
+    description: "Представництво інтересів клієнта очно або у форматі ВКЗ.",
+    category: "Судовий процес",
     price: 3500,
-    priceNote: '3 500 грн / засідання',
+    priceNote: "3 500 грн / засідання",
   },
   {
-    id: 'srv-3',
-    title: 'Складання адвокатського запиту',
-    description: 'Формування офіційного запиту до органів держвлади чи юросіб зі строком відповіді до 5 днів.',
-    category: 'Документи',
+    id: "srv-3",
+    title: "Складання адвокатського запиту",
+    description:
+      "Формування офіційного запиту до органів держвлади чи юросіб зі строком відповіді до 5 днів.",
+    category: "Документи",
     price: 2000,
-    priceNote: '2 000 грн',
+    priceNote: "2 000 грн",
   },
   {
-    id: 'srv-4',
-    title: 'Підготовка апеляційної / касаційної скарги',
-    description: 'Правовий аналіз рішення суду, виявлення порушень норм матеріального/процесуального права.',
-    category: 'Судовий процес',
+    id: "srv-4",
+    title: "Підготовка апеляційної / касаційної скарги",
+    description:
+      "Правовий аналіз рішення суду, виявлення порушень норм матеріального/процесуального права.",
+    category: "Судовий процес",
     price: 12000,
-    priceNote: 'від 12 000 грн',
+    priceNote: "від 12 000 грн",
   },
   {
-    id: 'srv-5',
-    title: 'Усна правова консультація',
-    description: 'Аналіз ситуації клієнта, розробка покрокової стратегії захисту прав (до 60 хв).',
-    category: 'Консультації',
+    id: "srv-5",
+    title: "Усна правова консультація",
+    description:
+      "Аналіз ситуації клієнта, розробка покрокової стратегії захисту прав (до 60 хв).",
+    category: "Консультації",
     price: 1500,
-    priceNote: '1 500 грн / год',
+    priceNote: "1 500 грн / год",
   },
 ];
 
 export const INITIAL_INVOICES: InvoiceItem[] = [
   {
-    id: 'inv-1',
-    number: 'СФ-0042',
-    caseId: 'case-1',
-    caseTitle: 'Справа № 757/12842/26',
-    clientId: 'client-kovalenko',
-    clientName: 'Олександр Коваленко',
+    id: "inv-1",
+    number: "СФ-0042",
+    caseId: "case-1",
+    caseTitle: "Справа № 757/12842/26",
+    clientId: "client-kovalenko",
+    clientName: "Олександр Коваленко",
     amount: 15000,
-    date: '2026-11-02',
-    dueDate: '2026-11-10',
-    status: 'Очікує оплати',
-    serviceTitle: 'Комплексне представництво в суді першої інстанції',
-    paymentLink: 'https://pay.example.com/inv-0042',
-    iban: 'UA683052990000026001234567890',
+    date: "2026-11-02",
+    dueDate: "2026-11-10",
+    status: "Очікує оплати",
+    serviceTitle: "Комплексне представництво в суді першої інстанції",
+    paymentLink: "https://pay.example.com/inv-0042",
+    iban: "UA683052990000026001234567890",
   },
   {
-    id: 'inv-2',
-    number: 'СФ-0038',
-    caseId: 'case-1',
-    caseTitle: 'Справа № 757/12842/26',
-    clientId: 'client-kovalenko',
-    clientName: 'Олександр Коваленко',
+    id: "inv-2",
+    number: "СФ-0038",
+    caseId: "case-1",
+    caseTitle: "Справа № 757/12842/26",
+    clientId: "client-kovalenko",
+    clientName: "Олександр Коваленко",
     amount: 2000,
-    date: '2026-10-26',
-    dueDate: '2026-10-29',
-    status: 'Оплачено',
-    serviceTitle: 'Складання адвокатського запиту',
-    iban: 'UA683052990000026001234567890',
+    date: "2026-10-26",
+    dueDate: "2026-10-29",
+    status: "Оплачено",
+    serviceTitle: "Складання адвокатського запиту",
+    iban: "UA683052990000026001234567890",
   },
   {
-    id: 'inv-3',
-    number: 'СФ-0035',
-    caseId: 'case-2',
-    caseTitle: 'Справа № 910/3421/26',
-    clientId: 'client-melnyk',
-    clientName: 'ТОВ «АгроТрейд» (Мельник І.В.)',
+    id: "inv-3",
+    number: "СФ-0035",
+    caseId: "case-2",
+    caseTitle: "Справа № 910/3421/26",
+    clientId: "client-melnyk",
+    clientName: "ТОВ «АгроТрейд» (Мельник І.В.)",
     amount: 25000,
-    date: '2026-10-15',
-    dueDate: '2026-10-25',
-    status: 'Оплачено',
-    serviceTitle: 'Господарський спір: договірне право',
-    iban: 'UA683052990000026001234567890',
+    date: "2026-10-15",
+    dueDate: "2026-10-25",
+    status: "Оплачено",
+    serviceTitle: "Господарський спір: договірне право",
+    iban: "UA683052990000026001234567890",
   },
 ];
 
 export const INITIAL_CASES: CaseItem[] = [
   {
-    id: 'case-1',
-    caseNumber: '757/12842/26',
-    title: 'Стягнення заборгованості за договором поставки',
-    caseType: 'Цивільна',
-    clientId: 'client-kovalenko',
-    clientName: 'Олександр Коваленко',
-    clientPhone: '+380679876543',
-    clientEmail: 'o.kovalenko@example.com',
-    googleDriveFolderUrl: 'https://drive.google.com/drive/folders/1aBcDeFgHiJkLmNoPqRsTuVwXyZ',
-    currentPublicState: 'Отримано ухвалу суду про відкриття провадження, підготовлено та подано відзив на позовну заяву.',
-    stateUpdatedAt: '2026-11-02 14:15',
-    internalNotes: 'Звернути особливу увагу на строки позовної давності по першій накладній від 12.03.2023. Подати клопотання про витребування банківських виписок.',
+    id: "case-1",
+    caseNumber: "757/12842/26",
+    title: "Стягнення заборгованості за договором поставки",
+    caseType: "Цивільна",
+    clientId: "client-kovalenko",
+    clientName: "Олександр Коваленко",
+    clientPhone: "+380679876543",
+    clientEmail: "o.kovalenko@example.com",
+    googleDriveFolderUrl:
+      "https://drive.google.com/drive/folders/1aBcDeFgHiJkLmNoPqRsTuVwXyZ",
+    currentPublicState:
+      "Отримано ухвалу суду про відкриття провадження, підготовлено та подано відзив на позовну заяву.",
+    stateUpdatedAt: "2026-11-02 14:15",
+    internalNotes:
+      "Звернути особливу увагу на строки позовної давності по першій накладній від 12.03.2023. Подати клопотання про витребування банківських виписок.",
     notes: [
       {
-        id: 'note-1',
-        text: 'Звернути особливу увагу на строки позовної давності по першій накладній від 12.03.2023.',
-        createdAt: '2026-10-30 18:20',
+        id: "note-1",
+        text: "Звернути особливу увагу на строки позовної давності по першій накладній від 12.03.2023.",
+        createdAt: "2026-10-30 18:20",
       },
       {
-        id: 'note-2',
-        text: 'Подати клопотання про витребування банківських виписок за березень-квітень 2023.',
-        createdAt: '2026-11-01 11:00',
+        id: "note-2",
+        text: "Подати клопотання про витребування банківських виписок за березень-квітень 2023.",
+        createdAt: "2026-11-01 11:00",
       },
     ],
     hearings: [
       {
-        id: 'h-1',
-        date: '2026-11-15',
-        time: '14:30',
-        court: 'Печерський районний суд м. Києва',
-        room: 'Зал 14',
-        format: 'Очно',
-        judge: 'Суддя Вовк С.В.',
-        status: 'Призначено',
+        id: "h-1",
+        date: "2026-11-15",
+        time: "14:30",
+        court: "Печерський районний суд м. Києва",
+        room: "Зал 14",
+        format: "Очно",
+        judge: "Суддя Вовк С.В.",
+        status: "Призначено",
       },
       {
-        id: 'h-2',
-        date: '2026-10-20',
-        time: '11:00',
-        court: 'Печерський районний суд м. Києва',
-        room: 'Зал 10',
-        format: 'В режимі ВКЗ',
-        judge: 'Суддя Вовк С.В.',
-        status: 'Відбулося',
+        id: "h-2",
+        date: "2026-10-20",
+        time: "11:00",
+        court: "Печерський районний суд м. Києва",
+        room: "Зал 10",
+        format: "В режимі ВКЗ",
+        judge: "Суддя Вовк С.В.",
+        status: "Відбулося",
       },
     ],
     tasks: [
       {
-        id: 't-1',
-        title: 'Подати клопотання про залучення свідка',
-        dueDate: '2026-11-10',
-        status: 'В процесі',
+        id: "t-1",
+        title: "Подати клопотання про залучення свідка",
+        dueDate: "2026-11-10",
+        status: "В процесі",
         isInternal: false,
       },
       {
-        id: 't-2',
-        title: 'Узгодити з клієнтом фінальний розрахунок пені',
-        dueDate: '2026-11-08',
-        status: 'Очікує погодження',
+        id: "t-2",
+        title: "Узгодити з клієнтом фінальний розрахунок пені",
+        dueDate: "2026-11-08",
+        status: "Очікує погодження",
         isInternal: false,
         proposedByClient: true,
       },
       {
-        id: 't-3',
-        title: 'Підготувати тези виступу до судових дебатів',
-        dueDate: '2026-11-14',
-        status: 'В процесі',
+        id: "t-3",
+        title: "Підготувати тези виступу до судових дебатів",
+        dueDate: "2026-11-14",
+        status: "В процесі",
         isInternal: true, // internal to lawyer
       },
     ],
     linkedServices: [
-      'Комплексне представництво в суді першої інстанції',
-      'Складання адвокатського запиту',
+      "Комплексне представництво в суді першої інстанції",
+      "Складання адвокатського запиту",
     ],
     documents: [
       {
-        id: 'doc-1',
-        title: 'Позовна заява з додатками.pdf',
-        type: 'Позов',
-        dateAdded: '2026-10-18',
-        driveUrl: 'https://drive.google.com/open?id=doc1',
+        id: "doc-1",
+        title: "Позовна заява з додатками.pdf",
+        type: "Позов",
+        dateAdded: "2026-10-18",
+        driveUrl: "https://drive.google.com/open?id=doc1",
       },
       {
-        id: 'doc-2',
-        title: 'Ухвала про відкриття провадження.pdf',
-        type: 'Судове рішення',
-        dateAdded: '2026-10-25',
-        driveUrl: 'https://drive.google.com/open?id=doc2',
+        id: "doc-2",
+        title: "Ухвала про відкриття провадження.pdf",
+        type: "Судове рішення",
+        dateAdded: "2026-10-25",
+        driveUrl: "https://drive.google.com/open?id=doc2",
       },
       {
-        id: 'doc-3',
-        title: 'Відзив на позовну заяву.pdf',
-        type: 'Процесуальний документ',
-        dateAdded: '2026-11-01',
-        driveUrl: 'https://drive.google.com/open?id=doc3',
+        id: "doc-3",
+        title: "Відзив на позовну заяву.pdf",
+        type: "Процесуальний документ",
+        dateAdded: "2026-11-01",
+        driveUrl: "https://drive.google.com/open?id=doc3",
       },
     ],
     invoicesCount: 2,
-    status: 'В провадженні',
+    status: "В провадженні",
   },
   {
-    id: 'case-2',
-    caseNumber: '910/3421/26',
-    title: 'Визнання недійсним договору оренди нерухомого майна',
-    caseType: 'Господарська',
-    clientId: 'client-melnyk',
-    clientName: 'ТОВ «АгроТрейд» (Мельник І.В.)',
-    clientPhone: '+380503332211',
-    clientEmail: 'melnyk@agrotrade.ua',
-    googleDriveFolderUrl: 'https://drive.google.com/drive/folders/2bCdEfGhIjKlMnOpQrStUvWxYz',
-    currentPublicState: 'Справу призначено до розгляду по суті в Господарському суді м. Києва.',
-    stateUpdatedAt: '2026-10-29 17:00',
-    internalNotes: 'Провести звірку оригіналів актів приймання-передачі об’єкта оренди.',
+    id: "case-2",
+    caseNumber: "910/3421/26",
+    title: "Визнання недійсним договору оренди нерухомого майна",
+    caseType: "Господарська",
+    clientId: "client-melnyk",
+    clientName: "ТОВ «АгроТрейд» (Мельник І.В.)",
+    clientPhone: "+380503332211",
+    clientEmail: "melnyk@agrotrade.ua",
+    googleDriveFolderUrl:
+      "https://drive.google.com/drive/folders/2bCdEfGhIjKlMnOpQrStUvWxYz",
+    currentPublicState:
+      "Справу призначено до розгляду по суті в Господарському суді м. Києва.",
+    stateUpdatedAt: "2026-10-29 17:00",
+    internalNotes:
+      "Провести звірку оригіналів актів приймання-передачі об’єкта оренди.",
     notes: [
       {
-        id: 'note-3',
-        text: 'Провести звірку оригіналів актів приймання-передачі об’єкта оренди.',
-        createdAt: '2026-10-29 17:05',
+        id: "note-3",
+        text: "Провести звірку оригіналів актів приймання-передачі об’єкта оренди.",
+        createdAt: "2026-10-29 17:05",
       },
     ],
     hearings: [
       {
-        id: 'h-3',
-        date: '2026-11-20',
-        time: '10:00',
-        court: 'Господарський суд міста Києва',
-        room: 'Зал 204',
-        format: 'В режимі ВКЗ',
-        judge: 'Суддя Смирнова О.М.',
-        status: 'Призначено',
+        id: "h-3",
+        date: "2026-11-20",
+        time: "10:00",
+        court: "Господарський суд міста Києва",
+        room: "Зал 204",
+        format: "В режимі ВКЗ",
+        judge: "Суддя Смирнова О.М.",
+        status: "Призначено",
       },
     ],
     tasks: [
       {
-        id: 't-4',
-        title: 'Сплатити судовий збір за розгляд заяви про забезпечення',
-        dueDate: '2026-11-05',
-        status: 'Виконано',
+        id: "t-4",
+        title: "Сплатити судовий збір за розгляд заяви про забезпечення",
+        dueDate: "2026-11-05",
+        status: "Виконано",
         isInternal: false,
       },
     ],
-    linkedServices: ['Господарський спір: договірне право'],
+    linkedServices: ["Господарський спір: договірне право"],
     documents: [
       {
-        id: 'doc-4',
-        title: 'Договір оренди комерційного приміщення.pdf',
-        type: 'Договір',
-        dateAdded: '2026-10-12',
-        driveUrl: 'https://drive.google.com/open?id=doc4',
+        id: "doc-4",
+        title: "Договір оренди комерційного приміщення.pdf",
+        type: "Договір",
+        dateAdded: "2026-10-12",
+        driveUrl: "https://drive.google.com/open?id=doc4",
       },
     ],
     invoicesCount: 1,
-    status: 'В провадженні',
+    status: "В провадженні",
   },
 ];
 
 export const INITIAL_CLIENTS: ClientContact[] = [
   {
-    id: 'client-kovalenko',
-    name: 'Олександр Коваленко',
-    phone: '+380679876543',
-    email: 'o.kovalenko@example.com',
-    activeCaseNumber: '757/12842/26',
+    id: "client-kovalenko",
+    name: "Олександр Коваленко",
+    phone: "+380679876543",
+    email: "o.kovalenko@example.com",
+    activeCaseNumber: "757/12842/26",
     unreadCount: 1,
-    lastMessage: 'Доброго дня! Чи вдалося отримати відповідь на адвокатський запит?',
-    lastMessageTime: '14:20',
+    lastMessage:
+      "Доброго дня! Чи вдалося отримати відповідь на адвокатський запит?",
+    lastMessageTime: "14:20",
     messages: [
       {
-        id: 'm-1',
-        senderRole: 'client',
-        senderName: 'Олександр Коваленко',
-        text: 'Доброго дня! Надіслав на пошту підписані акти.',
-        timestamp: '10:15',
+        id: "m-1",
+        senderRole: "client",
+        senderName: "Олександр Коваленко",
+        text: "Доброго дня! Надіслав на пошту підписані акти.",
+        timestamp: "10:15",
         isRead: true,
       },
       {
-        id: 'm-2',
-        senderRole: 'lawyer',
-        senderName: 'Адвокат',
-        text: 'Вітаю, Олександре! Отримав, матеріали вже додано до папки справи в Google Drive.',
-        timestamp: '10:45',
+        id: "m-2",
+        senderRole: "lawyer",
+        senderName: "Адвокат",
+        text: "Вітаю, Олександре! Отримав, матеріали вже додано до папки справи в Google Drive.",
+        timestamp: "10:45",
         isRead: true,
       },
       {
-        id: 'm-3',
-        senderRole: 'client',
-        senderName: 'Олександр Коваленко',
-        text: 'Доброго дня! Чи вдалося отримати відповідь на адвокатський запит?',
-        timestamp: '14:20',
+        id: "m-3",
+        senderRole: "client",
+        senderName: "Олександр Коваленко",
+        text: "Доброго дня! Чи вдалося отримати відповідь на адвокатський запит?",
+        timestamp: "14:20",
         isRead: false,
       },
     ],
   },
   {
-    id: 'client-melnyk',
-    name: 'ТОВ «АгроТрейд» (Мельник І.В.)',
-    phone: '+380503332211',
-    email: 'melnyk@agrotrade.ua',
-    activeCaseNumber: '910/3421/26',
+    id: "client-melnyk",
+    name: "ТОВ «АгроТрейд» (Мельник І.В.)",
+    phone: "+380503332211",
+    email: "melnyk@agrotrade.ua",
+    activeCaseNumber: "910/3421/26",
     unreadCount: 0,
-    lastMessage: 'Дякую, рахунок сплатили, платіжку завантажили.',
-    lastMessageTime: 'Вчора',
+    lastMessage: "Дякую, рахунок сплатили, платіжку завантажили.",
+    lastMessageTime: "Вчора",
     messages: [
       {
-        id: 'm-4',
-        senderRole: 'lawyer',
-        senderName: 'Адвокат',
-        text: 'Надіслав рахунок за супровід господарської справи.',
-        timestamp: 'Вчора 11:00',
+        id: "m-4",
+        senderRole: "lawyer",
+        senderName: "Адвокат",
+        text: "Надіслав рахунок за супровід господарської справи.",
+        timestamp: "Вчора 11:00",
         isRead: true,
       },
       {
-        id: 'm-5',
-        senderRole: 'client',
-        senderName: 'Мельник І.В.',
-        text: 'Дякую, рахунок сплатили, платіжку завантажили.',
-        timestamp: 'Вчора 15:30',
+        id: "m-5",
+        senderRole: "client",
+        senderName: "Мельник І.В.",
+        text: "Дякую, рахунок сплатили, платіжку завантажили.",
+        timestamp: "Вчора 15:30",
         isRead: true,
       },
     ],

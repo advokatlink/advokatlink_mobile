@@ -1,17 +1,22 @@
-import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useGluestack } from './ui/gluestack-ui-provider';
-import { Text } from './ui/text';
+import React from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useGluestack } from "./ui/gluestack-ui-provider";
 import {
   BriefcaseIcon,
   CatalogIcon,
   ChatIcon,
   ClockIcon,
   ReceiptIcon,
-} from './ui/icons';
+} from "./ui/icons";
+import { Text } from "./ui/text";
 
-export type AppTabKey = 'timeline' | 'messages' | 'cases' | 'invoices' | 'services';
+export type AppTabKey =
+  | "timeline"
+  | "messages"
+  | "cases"
+  | "invoices"
+  | "services";
 
 interface TabBarProps {
   activeTab: AppTabKey;
@@ -19,9 +24,13 @@ interface TabBarProps {
   unreadCount?: number;
 }
 
-export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBarProps) {
+export function BottomTabBar({
+  activeTab,
+  onTabChange,
+  unreadCount = 0,
+}: TabBarProps) {
   const { colorMode } = useGluestack();
-  const isDark = colorMode === 'dark';
+  const isDark = colorMode === "dark";
   const insets = useSafeAreaInsets();
 
   const tabs: {
@@ -30,17 +39,22 @@ export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBar
     iconComponent: React.ComponentType<{ size?: number; color?: string }>;
     badge?: number;
   }[] = [
-    { key: 'timeline', label: 'Головна', iconComponent: ClockIcon },
-    { key: 'messages', label: 'Чат', iconComponent: ChatIcon, badge: unreadCount },
-    { key: 'cases', label: 'Справи', iconComponent: BriefcaseIcon },
-    { key: 'invoices', label: 'Рахунки', iconComponent: ReceiptIcon },
-    { key: 'services', label: 'Послуги', iconComponent: CatalogIcon },
+    { key: "timeline", label: "Головна", iconComponent: ClockIcon },
+    {
+      key: "messages",
+      label: "Чат",
+      iconComponent: ChatIcon,
+      badge: unreadCount,
+    },
+    { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
+    { key: "invoices", label: "Рахунки", iconComponent: ReceiptIcon },
+    { key: "services", label: "Послуги", iconComponent: CatalogIcon },
   ];
 
-  const bgColor = isDark ? '#1E293B' : '#FFFFFF';
-  const borderColor = isDark ? '#334155' : '#E2E8F0';
-  const activeColor = isDark ? '#60A5FA' : '#1D4ED8';
-  const inactiveColor = isDark ? '#94A3B8' : '#64748B';
+  const bgColor = isDark ? "#1E293B" : "#FFFFFF";
+  const borderColor = isDark ? "#334155" : "#E2E8F0";
+  const activeColor = isDark ? "#60A5FA" : "#1D4ED8";
+  const inactiveColor = isDark ? "#94A3B8" : "#64748B";
 
   return (
     <View
@@ -50,9 +64,10 @@ export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBar
           backgroundColor: bgColor,
           borderTopColor: borderColor,
           paddingBottom: Math.max(insets.bottom, 6),
-          height: 56 + Math.max(insets.bottom, 6),
+          height: 64 + Math.max(insets.bottom, 6),
         },
-      ]}>
+      ]}
+    >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         const Icon = tab.iconComponent;
@@ -62,9 +77,10 @@ export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBar
             key={tab.key}
             onPress={() => onTabChange(tab.key)}
             activeOpacity={0.7}
-            style={styles.tabButton}>
+            style={styles.tabButton}
+          >
             <View style={styles.iconContainer}>
-              <Icon size={21} color={isActive ? activeColor : inactiveColor} />
+              <Icon size={24} color={isActive ? activeColor : inactiveColor} />
               {Boolean(tab.badge && tab.badge > 0) && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
@@ -73,12 +89,13 @@ export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBar
             </View>
             <Text
               size="xs"
-              weight={isActive ? 'bold' : 'normal'}
+              weight={isActive ? "bold" : "normal"}
               style={{
                 color: isActive ? activeColor : inactiveColor,
                 fontSize: 11,
                 marginTop: 4,
-              }}>
+              }}
+            >
               {tab.label}
             </Text>
           </TouchableOpacity>
@@ -90,45 +107,48 @@ export function BottomTabBar({ activeTab, onTabChange, unreadCount = 0 }: TabBar
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
+    flexDirection: "row",
     height: 64,
     borderTopWidth: 1,
     paddingBottom: 6,
     paddingTop: 6,
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    alignItems: "center",
+    justifyContent: "space-around",
     elevation: 8,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.06,
     shadowRadius: 4,
   },
   tabButton: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 4,
   },
   iconContainer: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
   },
   badge: {
-    position: 'absolute',
+    position: "absolute",
     top: -4,
     right: -10,
-    backgroundColor: '#EF4444',
+    backgroundColor: "#EF4444",
     borderRadius: 9,
     minWidth: 18,
     height: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 4,
   },
   badgeText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: 'bold',
+    fontWeight: "bold",
+    paddingTop: 0,
+    alignItems: "flex-start",
+    transform: [{ translateY: -2 }],
   },
 });

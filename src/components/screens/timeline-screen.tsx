@@ -7,7 +7,7 @@ import {
   HStack,
   Text,
   useGluestack,
-  VStack
+  VStack,
 } from "@/components/ui";
 import {
   BriefcaseIcon,
@@ -16,7 +16,7 @@ import {
   CheckSquareIcon,
   ClockIcon,
   LockIcon,
-  ReceiptIcon
+  ReceiptIcon,
 } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
@@ -170,7 +170,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                     activeOpacity={0.7}
                     onPress={() => handleEventPress(event)}
                   >
-                    <Card variant="filled" style={styles.fullWidthCard}>
+                    <Card variant="elevated" style={styles.fullWidthCard}>
                       <VStack space="xs">
                         {/* Top row: badge & full timestamp */}
                         <HStack style={styles.justifyBetween}>

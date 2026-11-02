@@ -1,36 +1,28 @@
-import React, { useRef, useState } from "react";
-import {
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { StatusBar } from "expo-status-bar";
+import { AppHeader } from "@/components/app-header";
+import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
+import { CaseNavState, CasesScreen } from "@/components/screens/cases-screen";
+import { InvoicesScreen } from "@/components/screens/invoices-screen";
+import { MessagesScreen } from "@/components/screens/messages-screen";
+import { ServicesScreen } from "@/components/screens/services-screen";
+import { TimelineScreen } from "@/components/screens/timeline-screen";
+import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
 import {
   Box,
-  VStack,
+  Button,
+  ButtonText,
+  Card,
   HStack,
   Heading,
   Text,
-  Card,
-  Badge,
-  BadgeText,
-  Button,
-  ButtonText,
+  VStack,
   useGluestack,
 } from "@/components/ui";
-import { useRole } from "@/context/role-context";
-import { useAppData } from "@/context/app-data-context";
-import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
-import { AppHeader } from "@/components/app-header";
-import { TimelineScreen } from "@/components/screens/timeline-screen";
-import { MessagesScreen } from "@/components/screens/messages-screen";
-import { CasesScreen, CaseNavState } from "@/components/screens/cases-screen";
-import { InvoicesScreen } from "@/components/screens/invoices-screen";
-import { ServicesScreen } from "@/components/screens/services-screen";
-import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
 import { BriefcaseIcon, UserIcon } from "@/components/ui/icons";
+import { useAppData } from "@/context/app-data-context";
+import { useRole } from "@/context/role-context";
+import { StatusBar } from "expo-status-bar";
+import { useRef, useState } from "react";
+import { SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 
 export default function AppMainScreen() {
   const { role, selectRole, resetRole } = useRole();
@@ -48,7 +40,9 @@ export default function AppMainScreen() {
   const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
 
   // Sub-navigation state for messages (Lawyer chat with specific client)
-  const [activeChatClientId, setActiveChatClientId] = useState<string | null>(null);
+  const [activeChatClientId, setActiveChatClientId] = useState<string | null>(
+    null,
+  );
 
   // Sub-navigation state for cases
   const [caseNav, setCaseNav] = useState<CaseNavState>({
@@ -114,7 +108,9 @@ export default function AppMainScreen() {
           }
         };
       } else if (caseNav.caseTitle) {
-        headerTitle = caseNav.caseNumber ? `Справа № ${caseNav.caseNumber}` : "Справа";
+        headerTitle = caseNav.caseNumber
+          ? `Справа № ${caseNav.caseNumber}`
+          : "Справа";
         showBack = true;
         onBackAction = () => {
           if (caseNavBackRef.current) {
@@ -210,9 +206,9 @@ export default function AppMainScreen() {
             Мій адвокат
           </Heading>
 
-          <Text size="md" subtle style={styles.textCenter}>
+          {/* <Text size="md" subtle style={styles.textCenter}>
             Особистий кабінет клієнта та робочий простір адвоката
-          </Text>
+          </Text> */}
 
           <Box style={[styles.taglineBox, { backgroundColor: taglineBg }]}>
             <Text
@@ -220,7 +216,9 @@ export default function AppMainScreen() {
               weight="medium"
               style={[styles.taglineText, { color: taglineColor }]}
             >
-              Тимчасовий екран вибору ролі для тестування функціоналу додатку
+              Тимчасовий екран вибору ролі для тестування. У релізній версії,
+              застосунок автоматично визначатиме роль користувача після
+              авторизації через базу даних (розділ 1.3 ТЗ).
             </Text>
           </Box>
         </VStack>
@@ -228,11 +226,11 @@ export default function AppMainScreen() {
         {/* Action Cards: Адвокат та Клієнт */}
         <VStack space="lg" style={styles.cardsSection}>
           {/* Card 1: Адвокат */}
-          <Card variant="elevated" style={styles.lawyerCardBorder}>
+          <Card variant="elevated">
             <VStack space="md">
               <HStack style={styles.justifyBetween}>
                 <HStack space="sm">
-                  <BriefcaseIcon size={22} color="#1D4ED8" />
+                  <BriefcaseIcon size={32} color="#1D4ED8" />
                   <VStack space="2xs">
                     <Heading size="lg" weight="bold">
                       Адвокат
@@ -242,16 +240,16 @@ export default function AppMainScreen() {
                     </Text>
                   </VStack>
                 </HStack>
-                <Badge action="info">
+                {/* <Badge action="info">
                   <BadgeText action="info">Керування</BadgeText>
-                </Badge>
+                </Badge> */}
               </HStack>
 
-              <Text size="sm" subtle>
+              {/* <Text size="sm" subtle>
                 Таймлайн дій, реєстр справ, засідання, документи Drive, чати з
                 клієнтами, модерація завдань, каталог послуг та виставлення
                 рахунків.
-              </Text>
+              </Text> */}
 
               <Button
                 size="lg"
@@ -265,11 +263,11 @@ export default function AppMainScreen() {
           </Card>
 
           {/* Card 2: Клієнт */}
-          <Card variant="elevated" style={styles.clientCardBorder}>
+          <Card variant="elevated">
             <VStack space="md">
               <HStack style={styles.justifyBetween}>
                 <HStack space="sm">
-                  <UserIcon size={22} color="#0F766E" />
+                  <UserIcon size={32} color="#0F766E" />
                   <VStack space="2xs">
                     <Heading size="lg" weight="bold">
                       Клієнт
@@ -279,16 +277,16 @@ export default function AppMainScreen() {
                     </Text>
                   </VStack>
                 </HStack>
-                <Badge action="success">
+                {/* <Badge action="success">
                   <BadgeText action="success">Кабінет</BadgeText>
-                </Badge>
+                </Badge> */}
               </HStack>
 
-              <Text size="sm" subtle>
+              {/* <Text size="sm" subtle>
                 Історія справ на таймлайні, засідання, доступ до матеріалів
                 Google Drive, прямий чат з адвокатом, пропозиція завдань та
                 онлайн-оплата рахунків.
-              </Text>
+              </Text> */}
 
               <Button
                 size="lg"
@@ -303,12 +301,7 @@ export default function AppMainScreen() {
         </VStack>
 
         {/* Footer info note */}
-        <Box style={styles.footerNote}>
-          <Text size="xs" subtle style={styles.textCenter}>
-            У релізній версії застосунок автоматично визначатиме роль
-            користувача після авторизації через базу даних (розділ 1.3 ТЗ).
-          </Text>
-        </Box>
+        <Box style={styles.footerNote}></Box>
       </ScrollView>
     </SafeAreaView>
   );

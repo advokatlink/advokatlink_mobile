@@ -37,7 +37,7 @@ export function Heading({
   ...props
 }: HeadingProps) {
   const { colorMode } = useGluestack();
-  const defaultColor = colorMode === "dark" ? "#F8FAFC" : "#0F172A";
+  const defaultColor = colorMode === "dark" ? "#F8FAFC" : "#1a1e27";
 
   return (
     <RNText

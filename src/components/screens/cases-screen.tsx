@@ -1,4 +1,3 @@
-import React, { useState, useEffect } from "react";
 import {
   Badge,
   BadgeText,
@@ -28,6 +27,7 @@ import {
 import { useAppData } from "@/context/app-data-context";
 import { lawyerMockUser, useRole } from "@/context/role-context";
 import { CaseItem } from "@/data/mock-data";
+import React, { useState } from "react";
 import {
   Alert,
   Linking,
@@ -135,7 +135,10 @@ export function CasesScreen({
   const [newNoteText, setNewNoteText] = useState("");
 
   // Modal: Edit Note (Lawyer)
-  const [editingNote, setEditingNote] = useState<{ id: string; text: string } | null>(null);
+  const [editingNote, setEditingNote] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
   const [editNoteText, setEditNoteText] = useState("");
 
   // Modal: Propose Task (Client)
@@ -234,7 +237,7 @@ export function CasesScreen({
     if (activeCaseSubScreen === "docs") {
       return (
         <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="filled" style={styles.subScreenCard}>
+          <Card variant="elevated" style={styles.subScreenCard}>
             <VStack space="sm">
               <HStack style={styles.justifyBetween}>
                 <Heading size="sm">Документи</Heading>
@@ -280,14 +283,14 @@ export function CasesScreen({
         <ScrollView contentContainerStyle={styles.container}>
           <VStack space="sm">
             {currentCase.hearings.length === 0 ? (
-              <Card variant="filled" style={styles.subScreenCard}>
+              <Card variant="elevated" style={styles.subScreenCard}>
                 <Text size="xs" subtle>
                   Засідань наразі не призначено.
                 </Text>
               </Card>
             ) : (
               currentCase.hearings.map((h) => (
-                <Card key={h.id} variant="filled" style={styles.itemCard}>
+                <Card key={h.id} variant="elevated" style={styles.itemCard}>
                   <VStack space="xs">
                     <HStack style={styles.justifyBetween}>
                       <Text size="sm" weight="bold">
@@ -328,14 +331,14 @@ export function CasesScreen({
         <ScrollView contentContainerStyle={styles.container}>
           <VStack space="sm">
             {caseInvoices.length === 0 ? (
-              <Card variant="filled" style={styles.subScreenCard}>
+              <Card variant="elevated" style={styles.subScreenCard}>
                 <Text size="xs" subtle>
                   Рахунків за цією справою немає.
                 </Text>
               </Card>
             ) : (
               caseInvoices.map((inv) => (
-                <Card key={inv.id} variant="filled" style={styles.itemCard}>
+                <Card key={inv.id} variant="elevated" style={styles.itemCard}>
                   <VStack space="xs">
                     <HStack style={styles.justifyBetween}>
                       <VStack space="2xs">
@@ -376,6 +379,16 @@ export function CasesScreen({
     if (activeCaseSubScreen === "tasks") {
       return (
         <ScrollView contentContainerStyle={styles.container}>
+          {role === "lawyer" && (
+            <Button
+              size="xs"
+              action="primary"
+              onPress={() => setIsProposeTaskOpen(true)}
+              style={{ marginBottom: 12 }}
+            >
+              <ButtonText>+ Додати задачу</ButtonText>
+            </Button>
+          )}
           <VStack space="sm">
             {role === "client" && (
               <HStack style={[styles.justifyBetween, styles.mb2]}>
@@ -395,50 +408,53 @@ export function CasesScreen({
             {currentCase.tasks
               .filter((t) => (role === "client" ? !t.isInternal : true))
               .map((task) => (
-                <Card key={task.id} variant="filled" style={styles.itemCard}>
+                <Card key={task.id} variant="elevated" style={styles.itemCard}>
                   <VStack space="xs">
                     <HStack style={styles.justifyBetween}>
                       <VStack space="2xs" style={styles.flex1}>
-                        <Text size="xs" weight="semibold">
+                        <HStack space="2xs" style={styles.taskStackHeader}>
+                          <HStack>
+                            {task.isInternal && (
+                              <LockIcon size={14} color="#868686" />
+                            )}
+                            <Badge
+                              action={
+                                task.status === "Виконано"
+                                  ? "success"
+                                  : task.status === "Очікує погодження"
+                                    ? "warning"
+                                    : "info"
+                              }
+                            >
+                              <BadgeText
+                                action={
+                                  task.status === "Виконано"
+                                    ? "success"
+                                    : task.status === "Очікує погодження"
+                                      ? "warning"
+                                      : "info"
+                                }
+                              >
+                                {task.status}
+                              </BadgeText>
+                            </Badge>
+                          </HStack>
+
+                          <Text size="xs" subtle>
+                            До: {task.dueDate}
+                          </Text>
+                        </HStack>
+                        <Text
+                          size="sm"
+                          weight="semibold"
+                          style={{ marginTop: 8 }}
+                        >
                           {task.title}
                         </Text>
-                        <Text size="2xs" subtle>
-                          Дедлайн: {task.dueDate}
-                        </Text>
-                      </VStack>
-
-                      <VStack space="2xs" style={styles.alignEnd}>
-                        <Badge
-                          action={
-                            task.status === "Виконано"
-                              ? "success"
-                              : task.status === "Очікує погодження"
-                                ? "warning"
-                                : "info"
-                          }
-                        >
-                          <BadgeText
-                            action={
-                              task.status === "Виконано"
-                                ? "success"
-                                : task.status === "Очікує погодження"
-                                  ? "warning"
-                                  : "info"
-                            }
-                          >
-                            {task.status}
-                          </BadgeText>
-                        </Badge>
-
-                        {task.isInternal && (
-                          <Badge action="error">
-                            <BadgeText action="error">Внутрішня</BadgeText>
-                          </Badge>
-                        )}
                       </VStack>
                     </HStack>
 
-                    {role === "lawyer" &&
+                    {role === "client" &&
                       task.status === "Очікує погодження" && (
                         <HStack space="xs" style={styles.mt2}>
                           <Button
@@ -513,26 +529,140 @@ export function CasesScreen({
           </Text>
         </VStack>
 
-        {/* 2. CARD: PUBLIC CASE STATE */}
-        <Card variant="filled" style={styles.stateCard}>
-          <VStack space="sm">
-            <HStack style={styles.justifyBetween}>
-              <Badge action="success">
-                <BadgeText action="success">Стан справи</BadgeText>
-              </Badge>
-              <Text size="2xs" subtle>
-                {currentCase.stateUpdatedAt}
+        {/* 3. CARDS / BUTTONS ROW: ДОКУМЕНТИ | ЗАСІДАННЯ | РАХУНКИ | ЗАДАЧІ */}
+        <HStack space="xs" style={styles.sectionButtonsRow}>
+          {/* 1. Документи */}
+          <TouchableOpacity
+            onPress={() => setActiveCaseSubScreen("docs")}
+            activeOpacity={0.7}
+            style={[
+              styles.sectionButton,
+              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
+            ]}
+          >
+            <HStack style={styles.caseButtons}>
+              <Box style={styles.caseButtonIcon}>
+                <FileTextIcon
+                  size={24}
+                  color={isDark ? "#94A3B8" : "#64748B"}
+                />
+              </Box>
+              <View style={styles.itemCountBadge}>
+                <Text size="2xs" weight="bold" style={styles.itemCountText}>
+                  {currentCase.documents.length}
+                </Text>
+              </View>
+            </HStack>
+            <HStack>
+              <Text size="xs" weight="medium">
+                Документи
               </Text>
             </HStack>
+          </TouchableOpacity>
 
-            <Text size="sm" style={styles.stateText}>
-              «{currentCase.currentPublicState}»
+          {/* 2. Засідання */}
+          <TouchableOpacity
+            onPress={() => setActiveCaseSubScreen("hearings")}
+            activeOpacity={0.7}
+            style={[
+              styles.sectionButton,
+              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
+            ]}
+          >
+            <HStack style={styles.caseButtons}>
+              <Box style={styles.caseButtonIcon}>
+                <CalendarIcon
+                  size={24}
+                  color={isDark ? "#94A3B8" : "#64748B"}
+                />
+              </Box>
+              <View style={styles.itemCountBadge}>
+                <Text size="2xs" weight="bold" style={styles.itemCountText}>
+                  {currentCase.hearings.length}
+                </Text>
+              </View>
+            </HStack>
+            <HStack>
+              <Text size="xs" weight="medium">
+                Засідання
+              </Text>
+            </HStack>
+          </TouchableOpacity>
+
+          {/* 3. Рахунки */}
+          <TouchableOpacity
+            onPress={() => setActiveCaseSubScreen("invoices")}
+            activeOpacity={0.7}
+            style={[
+              styles.sectionButton,
+              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
+            ]}
+          >
+            <HStack style={styles.caseButtons}>
+              <Box style={styles.caseButtonIcon}>
+                <ReceiptIcon size={24} color={isDark ? "#94A3B8" : "#64748B"} />
+              </Box>
+              <View style={styles.itemCountBadge}>
+                <Text size="2xs" weight="bold" style={styles.itemCountText}>
+                  {caseInvoices.length}
+                </Text>
+              </View>
+            </HStack>
+            <HStack>
+              <Text size="xs" weight="medium">
+                Рахунки
+              </Text>
+            </HStack>
+          </TouchableOpacity>
+
+          {/* 4. Задачі */}
+          <TouchableOpacity
+            onPress={() => setActiveCaseSubScreen("tasks")}
+            activeOpacity={0.7}
+            style={[
+              styles.sectionButton,
+              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
+            ]}
+          >
+            <HStack style={styles.caseButtons}>
+              <Box style={styles.caseButtonIcon}>
+                <CheckSquareIcon
+                  size={24}
+                  color={isDark ? "#94A3B8" : "#64748B"}
+                />
+              </Box>
+              <View style={styles.itemCountBadge}>
+                <Text size="2xs" weight="bold" style={styles.itemCountText}>
+                  {currentCase.tasks.length}
+                </Text>
+              </View>
+            </HStack>
+            <HStack>
+              <Text size="xs" weight="medium">
+                Задачі
+              </Text>
+            </HStack>
+          </TouchableOpacity>
+        </HStack>
+
+        <Heading size="xs" style={styles.subHeading}>
+          Стан справи
+        </Heading>
+        {/* 2. CARD: PUBLIC CASE STATE */}
+        <Card variant="elevated" style={styles.stateCard}>
+          <VStack space="sm">
+            <HStack style={{ alignItems: "flex-start" }}>
+              <Text size="sm" style={styles.stateText}>
+                «{currentCase.currentPublicState}»
+              </Text>
+            </HStack>
+            <Text size="2xs" subtle>
+              {currentCase.stateUpdatedAt}
             </Text>
-
             {role === "lawyer" && (
               <Button
                 size="xs"
-                action="primary"
+                action="default"
                 variant="outline"
                 onPress={() => {
                   setNewStateText(currentCase.currentPublicState);
@@ -545,96 +675,23 @@ export function CasesScreen({
           </VStack>
         </Card>
 
-        {/* 3. CARDS / BUTTONS ROW: ДОКУМЕНТИ | ЗАСІДАННЯ | РАХУНКИ | ЗАДАЧІ */}
-        <HStack space="xs" style={styles.sectionButtonsRow}>
-          {/* 1. Документи */}
-          <TouchableOpacity
-            onPress={() => setActiveCaseSubScreen("docs")}
-            activeOpacity={0.7}
-            style={[
-              styles.sectionButton,
-              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
-            ]}
-          >
-            <FileTextIcon size={18} color={isDark ? "#94A3B8" : "#64748B"} />
-            <Text size="xs" weight="medium">
-              Документи
-            </Text>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {currentCase.documents.length}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* 2. Засідання */}
-          <TouchableOpacity
-            onPress={() => setActiveCaseSubScreen("hearings")}
-            activeOpacity={0.7}
-            style={[
-              styles.sectionButton,
-              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
-            ]}
-          >
-            <CalendarIcon size={18} color={isDark ? "#94A3B8" : "#64748B"} />
-            <Text size="xs" weight="medium">
-              Засідання
-            </Text>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {currentCase.hearings.length}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* 3. Рахунки */}
-          <TouchableOpacity
-            onPress={() => setActiveCaseSubScreen("invoices")}
-            activeOpacity={0.7}
-            style={[
-              styles.sectionButton,
-              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
-            ]}
-          >
-            <ReceiptIcon size={18} color={isDark ? "#94A3B8" : "#64748B"} />
-            <Text size="xs" weight="medium">
-              Рахунки
-            </Text>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {caseInvoices.length}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* 4. Задачі */}
-          <TouchableOpacity
-            onPress={() => setActiveCaseSubScreen("tasks")}
-            activeOpacity={0.7}
-            style={[
-              styles.sectionButton,
-              { backgroundColor: sectionBtnBg, borderColor: sectionBtnBorder },
-            ]}
-          >
-            <CheckSquareIcon size={18} color={isDark ? "#94A3B8" : "#64748B"} />
-            <Text size="xs" weight="medium">
-              Задачі
-            </Text>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {currentCase.tasks.length}
-              </Text>
-            </View>
-          </TouchableOpacity>
+        <HStack>
+          {role === "client" ? (
+            <Heading size="xs" style={styles.subHeading}>
+              Адвокат
+            </Heading>
+          ) : (
+            <Heading size="xs" style={styles.subHeading}>
+              Клієнт
+            </Heading>
+          )}
         </HStack>
-
         {/* 4. КАРТКА: КЛІЄНТ (для адвоката) або АДВОКАТ (для клієнта з діями) */}
         {role === "client" ? (
-          <Card variant="filled" style={styles.clientSectionCard}>
+          <Card variant="elevated" style={styles.clientSectionCard}>
             <VStack space="sm">
               <HStack space="xs" style={styles.alignCenter}>
                 <UserIcon size={18} color="#2563EB" />
-                <Heading size="sm">Адвокат</Heading>
               </HStack>
               <Text size="sm" weight="semibold">
                 {lawyerMockUser.name}
@@ -714,15 +771,16 @@ export function CasesScreen({
             </VStack>
           </Card>
         ) : (
-          <Card variant="filled" style={styles.clientSectionCard}>
+          <Card variant="elevated" style={styles.clientSectionCard}>
             <VStack space="sm">
-              <HStack space="xs" style={styles.alignCenter}>
-                <UserIcon size={18} color="#2563EB" />
-                <Heading size="sm">Клієнт</Heading>
+              <HStack>
+                <View style={styles.clientIconCircle}>
+                  <UserIcon size={20} color="#2563EB" />
+                </View>
+                <Text size="md" weight="semibold">
+                  {currentCase.clientName}
+                </Text>
               </HStack>
-              <Text size="sm" weight="semibold">
-                {currentCase.clientName}
-              </Text>
               <Text size="xs" subtle>
                 Тел: {currentCase.clientPhone} • {currentCase.clientEmail}
               </Text>
@@ -753,13 +811,12 @@ export function CasesScreen({
                   action="default"
                   style={styles.flex1}
                   onPress={() =>
-                    Linking.openURL(
-                      `mailto:${currentCase.clientEmail}`,
-                    ).catch(() =>
-                      Alert.alert(
-                        "Помилка",
-                        "Не вдалося відкрити поштовий клієнт",
-                      ),
+                    Linking.openURL(`mailto:${currentCase.clientEmail}`).catch(
+                      () =>
+                        Alert.alert(
+                          "Помилка",
+                          "Не вдалося відкрити поштовий клієнт",
+                        ),
                     )
                   }
                 >
@@ -778,10 +835,9 @@ export function CasesScreen({
                   action="default"
                   style={styles.flex1}
                   onPress={() =>
-                    Linking.openURL(
-                      `tel:${currentCase.clientPhone}`,
-                    ).catch(() =>
-                      Alert.alert("Помилка", "Не вдалося здійснити дзвінок"),
+                    Linking.openURL(`tel:${currentCase.clientPhone}`).catch(
+                      () =>
+                        Alert.alert("Помилка", "Не вдалося здійснити дзвінок"),
                     )
                   }
                 >
@@ -800,7 +856,7 @@ export function CasesScreen({
 
         {/* 5. НОТАТКИ ПО СПРАВІ ТА КНОПКА ДОДАТИ НОТАТКУ (Lawyer) */}
         {role === "lawyer" && (
-          <Card variant="filled" style={styles.notesSectionCard}>
+          <Card variant="elevated" style={styles.notesSectionCard}>
             <VStack space="sm">
               <HStack style={styles.justifyBetween}>
                 <HStack space="xs" style={styles.alignCenter}>
@@ -1024,8 +1080,8 @@ export function CasesScreen({
       {/* Top action button (Lawyer create case) */}
       {role === "lawyer" && (
         <HStack style={[styles.justifyBetween, styles.mb4]}>
-          <Text size="xs" subtle weight="semibold">
-            Реєстр справ
+          <Text size="md" subtle weight="semibold">
+            Всі справи
           </Text>
           <Button
             size="sm"
@@ -1047,7 +1103,7 @@ export function CasesScreen({
             onPress={() => setSelectedCase(c)}
             activeOpacity={0.7}
           >
-            <Card variant="filled" style={styles.caseCard}>
+            <Card variant="elevated" style={styles.caseCard}>
               <VStack space="sm">
                 <HStack style={styles.justifyBetween}>
                   <Badge action="info">
@@ -1186,6 +1242,16 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 40,
   },
+  caseButtons: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+  },
+  caseButtonIcon: {
+    padding: 8,
+    borderRadius: 100,
+    backgroundColor: "#ffffff1f",
+  },
   justifyBetween: {
     justifyContent: "space-between",
     alignItems: "center",
@@ -1217,13 +1283,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   caseNumberText: {
-    color: "#2563EB",
+    color: "#5675a8",
   },
   stateCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#16A34A",
-    padding: 14,
+    // borderLeftWidth: 4,
+    // borderLeftColor: "#16A34A",
+    // padding: 14,
     marginBottom: 14,
+    // backgroundColor: "#16A34A20",
+    // borderColor: "#16A34A",
+    // borderWidth: 1,
   },
   stateText: {
     lineHeight: 22,
@@ -1236,22 +1305,23 @@ const styles = StyleSheet.create({
   sectionButton: {
     flex: 1,
     paddingVertical: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 10,
     borderRadius: 12,
     borderWidth: 1,
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "center",
-    gap: 4,
+    gap: 8,
   },
   itemCountBadge: {
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#e2e8f018",
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 10,
-    marginTop: 2,
+    alignSelf: "flex-start",
+    alignItems: "flex-start",
   },
   itemCountText: {
-    color: "#1E293B",
+    color: "#89a1c7",
   },
   activeSectionContainer: {
     marginBottom: 14,
@@ -1286,6 +1356,15 @@ const styles = StyleSheet.create({
   clientSectionCard: {
     padding: 14,
     marginBottom: 14,
+  },
+  clientIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#2563EB20",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 0,
   },
   notesSectionCard: {
     padding: 14,
@@ -1329,6 +1408,8 @@ const styles = StyleSheet.create({
   },
   alignCenter: {
     alignItems: "center",
+    gap: 6,
+    justifyContent: "space-between",
   },
   modalOverlay: {
     flex: 1,
@@ -1368,7 +1449,17 @@ const styles = StyleSheet.create({
   flex1: {
     flex: 1,
   },
-  alignEnd: {
-    alignItems: "flex-end",
+  taskStackHeader: {
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  assignedPerson: {
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0,0,0,0.1)",
+    justifyContent: "space-between",
+    paddingBottom: 10,
+  },
+  subHeading: {
+    paddingBottom: 8,
   },
 });
