@@ -12,13 +12,16 @@ export interface TimelineEvent {
 
 export interface HearingItem {
   id: string;
+  hearingType?: string; // наприклад, "Підготовче засідання", "Розгляд по суті", "Апеляційний розгляд", "Судові дебати"
   date: string;
-  time: string;
+  time: string; // або діапазон, наприклад "10:00 - 11:30"
   court: string;
   room: string;
+  address?: string; // адреса суду
+  videoConferenceUrl?: string; // посилання на ВКЗ (не відображається на картці списку)
   format: "Очно" | "В режимі ВКЗ";
-  judge?: string;
-  status: "Призначено" | "Відбулося" | "Відкладено";
+  judge?: string; // ПІБ головуючого або склад колегії
+  status: "Заплановано" | "Відбулося" | "Перенесено" | "Скасовано";
 }
 
 export interface TaskItem {
@@ -30,6 +33,14 @@ export interface TaskItem {
   proposedByClient?: boolean;
 }
 
+export type InvoiceStatus =
+  | "Чернетка"
+  | "Виставлено"
+  | "Сплачено"
+  | "Частково сплачено"
+  | "Протерміновано"
+  | "Скасовано";
+
 export interface InvoiceItem {
   id: string;
   number: string;
@@ -40,7 +51,7 @@ export interface InvoiceItem {
   amount: number;
   date: string;
   dueDate: string;
-  status: "Оплачено" | "Очікує оплати" | "Скасовано";
+  status: InvoiceStatus;
   serviceTitle: string;
   paymentLink?: string;
   iban?: string;
@@ -232,7 +243,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
 export const INITIAL_INVOICES: InvoiceItem[] = [
   {
     id: "inv-1",
-    number: "СФ-0042",
+    number: "INV-2026-0042",
     caseId: "case-1",
     caseTitle: "Справа № 757/12842/26",
     clientId: "client-kovalenko",
@@ -240,14 +251,14 @@ export const INITIAL_INVOICES: InvoiceItem[] = [
     amount: 15000,
     date: "2026-11-02",
     dueDate: "2026-11-10",
-    status: "Очікує оплати",
+    status: "Виставлено",
     serviceTitle: "Комплексне представництво в суді першої інстанції",
     paymentLink: "https://pay.example.com/inv-0042",
     iban: "UA683052990000026001234567890",
   },
   {
     id: "inv-2",
-    number: "СФ-0038",
+    number: "INV-2026-0038",
     caseId: "case-1",
     caseTitle: "Справа № 757/12842/26",
     clientId: "client-kovalenko",
@@ -255,13 +266,13 @@ export const INITIAL_INVOICES: InvoiceItem[] = [
     amount: 2000,
     date: "2026-10-26",
     dueDate: "2026-10-29",
-    status: "Оплачено",
+    status: "Сплачено",
     serviceTitle: "Складання адвокатського запиту",
     iban: "UA683052990000026001234567890",
   },
   {
     id: "inv-3",
-    number: "СФ-0035",
+    number: "INV-2026-0035",
     caseId: "case-2",
     caseTitle: "Справа № 910/3421/26",
     clientId: "client-melnyk",
@@ -269,7 +280,7 @@ export const INITIAL_INVOICES: InvoiceItem[] = [
     amount: 25000,
     date: "2026-10-15",
     dueDate: "2026-10-25",
-    status: "Оплачено",
+    status: "Сплачено",
     serviceTitle: "Господарський спір: договірне право",
     iban: "UA683052990000026001234567890",
   },
@@ -307,20 +318,25 @@ export const INITIAL_CASES: CaseItem[] = [
     hearings: [
       {
         id: "h-1",
+        hearingType: "Розгляд справи по суті",
         date: "2026-11-15",
-        time: "14:30",
+        time: "14:30 - 15:30",
         court: "Печерський районний суд м. Києва",
+        address: "м. Київ, вул. Володимирська, 15",
         room: "Зал 14",
         format: "Очно",
         judge: "Суддя Вовк С.В.",
-        status: "Призначено",
+        status: "Заплановано",
       },
       {
         id: "h-2",
+        hearingType: "Підготовче засідання",
         date: "2026-10-20",
-        time: "11:00",
+        time: "11:00 - 11:45",
         court: "Печерський районний суд м. Києва",
+        address: "м. Київ, вул. Володимирська, 15",
         room: "Зал 10",
+        videoConferenceUrl: "https://vkz.court.gov.ua/hearing/pech-12842",
         format: "В режимі ВКЗ",
         judge: "Суддя Вовк С.В.",
         status: "Відбулося",
@@ -406,13 +422,16 @@ export const INITIAL_CASES: CaseItem[] = [
     hearings: [
       {
         id: "h-3",
+        hearingType: "Підготовче засідання",
         date: "2026-11-20",
-        time: "10:00",
+        time: "10:00 - 11:00",
         court: "Господарський суд міста Києва",
+        address: "м. Київ, вул. Богдана Хмельницького, 44-Б",
         room: "Зал 204",
+        videoConferenceUrl: "https://vkz.court.gov.ua/hearing/kiev-3421",
         format: "В режимі ВКЗ",
         judge: "Суддя Смирнова О.М.",
-        status: "Призначено",
+        status: "Заплановано",
       },
     ],
     tasks: [

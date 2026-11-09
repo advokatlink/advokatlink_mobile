@@ -2,22 +2,30 @@ import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HStack, Heading, useGluestack } from '@/components/ui';
-import { ArrowLeftIcon, UserIcon } from '@/components/ui/icons';
+import {
+  ArrowLeftIcon,
+  EditIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  UserIcon,
+} from '@/components/ui/icons';
+
+export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'none';
 
 export interface AppHeaderProps {
   title: string;
   showBack?: boolean;
   onBack?: () => void;
-  showProfile?: boolean;
-  onProfilePress?: () => void;
+  rightAction?: HeaderRightAction;
+  onRightPress?: () => void;
 }
 
 export function AppHeader({
   title,
   showBack = false,
   onBack,
-  showProfile = true,
-  onProfilePress,
+  rightAction = 'none',
+  onRightPress,
 }: AppHeaderProps) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === 'dark';
@@ -26,6 +34,63 @@ export function AppHeader({
   const bgColor = isDark ? '#1E293B' : '#FFFFFF';
   const borderColor = isDark ? '#334155' : '#E2E8F0';
   const iconColor = isDark ? '#F8FAFC' : '#0F172A';
+  const neutralBtnBg = isDark ? '#334155' : '#F1F5F9';
+
+  const renderRightButton = () => {
+    if (rightAction === 'none' || !onRightPress) {
+      return null;
+    }
+
+    if (rightAction === 'add') {
+      return (
+        <TouchableOpacity
+          onPress={onRightPress}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.7}
+          style={[styles.circleBtn, { backgroundColor: '#2563EB' }]}>
+          <PlusIcon size={20} color="#FFFFFF" />
+        </TouchableOpacity>
+      );
+    }
+
+    if (rightAction === 'edit') {
+      return (
+        <TouchableOpacity
+          onPress={onRightPress}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.7}
+          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
+          <EditIcon size={18} color={iconColor} />
+        </TouchableOpacity>
+      );
+    }
+
+    if (rightAction === 'more') {
+      return (
+        <TouchableOpacity
+          onPress={onRightPress}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.7}
+          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
+          <MoreHorizontalIcon size={18} color={iconColor} />
+        </TouchableOpacity>
+      );
+    }
+
+    if (rightAction === 'profile') {
+      return (
+        <TouchableOpacity
+          onPress={onRightPress}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          activeOpacity={0.7}
+          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
+          <UserIcon size={18} color={iconColor} />
+        </TouchableOpacity>
+      );
+    }
+
+    return null;
+  };
 
   return (
     <View
@@ -58,21 +123,8 @@ export function AppHeader({
           </Heading>
         </View>
 
-        {/* Right item: User icon or empty placeholder */}
-        <View style={styles.sideItemRight}>
-          {showProfile && onProfilePress ? (
-            <TouchableOpacity
-              onPress={onProfilePress}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              activeOpacity={0.7}
-              style={[
-                styles.profileBtn,
-                { backgroundColor: isDark ? '#334155' : '#F1F5F9' },
-              ]}>
-              <UserIcon size={18} color={iconColor} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        {/* Right item: Contextual button or empty placeholder */}
+        <View style={styles.sideItemRight}>{renderRightButton()}</View>
       </HStack>
     </View>
   );
@@ -116,7 +168,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  profileBtn: {
+  circleBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,

@@ -48,8 +48,8 @@ export function InvoicesScreen() {
       : invoices;
 
   const filteredInvoices = roleInvoices.filter((inv) => {
-    if (filter === "unpaid") return inv.status === "Очікує оплати";
-    if (filter === "paid") return inv.status === "Оплачено";
+    if (filter === "unpaid") return inv.status !== "Сплачено";
+    if (filter === "paid") return inv.status === "Сплачено";
     return true;
   });
 
@@ -139,7 +139,7 @@ export function InvoicesScreen() {
       {/* Invoices list */}
       <VStack space="md" style={styles.mt4}>
         {filteredInvoices.map((inv) => {
-          const isPaid = inv.status === "Оплачено";
+          const isPaid = inv.status === "Сплачено";
 
           return (
             <Card key={inv.id} variant="elevated" style={styles.invoiceCard}>

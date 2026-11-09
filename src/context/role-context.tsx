@@ -9,6 +9,9 @@ export interface UserProfile {
   details: string;
   email?: string;
   phone?: string;
+  certificateNumber?: string;
+  certificateDate?: string;
+  certificateIssuedBy?: string;
 }
 
 interface RoleContextType {
@@ -32,6 +35,9 @@ export const lawyerMockUser: UserProfile = {
   details: 'Адвокат',
   phone: '+380501234567',
   email: 'advokat@example.com',
+  certificateNumber: '№ 004812',
+  certificateDate: '15.04.2018',
+  certificateIssuedBy: 'Рада адвокатів міста Києва',
 };
 
 export const clientMockUser: UserProfile = {

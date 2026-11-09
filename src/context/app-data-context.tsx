@@ -3,13 +3,16 @@ import {
   CaseItem,
   CaseNote,
   ClientContact,
+  HearingItem,
   INITIAL_CASES,
   INITIAL_CLIENTS,
   INITIAL_INVOICES,
   INITIAL_SERVICES,
   INITIAL_TIMELINE_EVENTS,
   InvoiceItem,
+  InvoiceStatus,
   ServiceItem,
+  TaskItem,
   TimelineEvent,
 } from '@/data/mock-data';
 
@@ -30,17 +33,27 @@ interface AppDataContextType {
     clientName: string;
     clientPhone?: string;
     clientEmail?: string;
+    status?: 'В провадженні' | 'Зупинено' | 'Завершено';
   }) => void;
+  updateCase: (caseId: string, updated: Partial<CaseItem>) => void;
+  addHearingToCase: (caseId: string, hearing: Omit<HearingItem, 'id'>) => void;
+  updateHearingInCase: (caseId: string, hearingId: string, updated: Partial<HearingItem>) => void;
   proposeTask: (caseId: string, taskTitle: string, dueDate?: string) => void;
   approveTask: (caseId: string, taskId: string) => void;
+  updateTaskInCase: (caseId: string, taskId: string, updated: Partial<TaskItem>) => void;
   createInvoice: (invoiceData: {
     caseId: string;
     clientName: string;
     amount: number;
     serviceTitle: string;
     dueDate?: string;
+    number?: string;
+    status?: InvoiceStatus;
+    iban?: string;
   }) => void;
+  updateInvoice: (invoiceId: string, updated: Partial<InvoiceItem>) => void;
   markInvoicePaid: (invoiceId: string) => void;
+  cancelInvoice: (invoiceId: string) => void;
   sendMessage: (clientId: string, text: string, senderRole: 'lawyer' | 'client') => void;
   addService: (service: Omit<ServiceItem, 'id'>) => void;
   updateService: (id: string, updated: Partial<ServiceItem>) => void;
@@ -160,6 +173,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     clientName: string;
     clientPhone?: string;
     clientEmail?: string;
+    status?: 'В провадженні' | 'Зупинено' | 'Завершено';
   }) => {
     const nowStr = `${new Date().toISOString().split('T')[0]} ${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
     const newCaseId = `case-${Date.now()}`;
@@ -183,7 +197,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       linkedServices: ['Комплексне представництво'],
       documents: [],
       invoicesCount: 0,
-      status: 'В провадженні',
+      status: newCaseData.status ?? 'В провадженні',
     };
 
     setCases((prev) => [newCase, ...prev]);
@@ -195,6 +209,51 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       caseId: newCaseId,
       clientId: newCase.clientId,
     });
+  };
+
+  const updateCase = (caseId: string, updated: Partial<CaseItem>) => {
+    setCases((prev) =>
+      prev.map((c) => (c.id === caseId ? { ...c, ...updated } : c))
+    );
+    addTimelineEvent({
+      title: `Оновлено дані справи`,
+      description: `Внесено зміни в інформацію про справу.`,
+      type: 'case',
+      caseId,
+    });
+  };
+
+  const addHearingToCase = (caseId: string, hearing: Omit<HearingItem, 'id'>) => {
+    const newHearing: HearingItem = {
+      id: `h-${Date.now()}`,
+      ...hearing,
+    };
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId ? { ...c, hearings: [newHearing, ...c.hearings] } : c
+      )
+    );
+    addTimelineEvent({
+      title: `Додано нове засідання`,
+      description: `${newHearing.hearingType || 'Судове засідання'}: ${newHearing.date} о ${newHearing.time} (${newHearing.court}).`,
+      type: 'hearing',
+      caseId,
+    });
+  };
+
+  const updateHearingInCase = (caseId: string, hearingId: string, updated: Partial<HearingItem>) => {
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? {
+              ...c,
+              hearings: c.hearings.map((h) =>
+                h.id === hearingId ? { ...h, ...updated } : h
+              ),
+            }
+          : c
+      )
+    );
   };
 
   const proposeTask = (caseId: string, taskTitle: string, dueDate: string = '2026-11-12') => {
@@ -248,17 +307,36 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const updateTaskInCase = (caseId: string, taskId: string, updated: Partial<TaskItem>) => {
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? {
+              ...c,
+              tasks: c.tasks.map((t) =>
+                t.id === taskId ? { ...t, ...updated } : t
+              ),
+            }
+          : c
+      )
+    );
+  };
+
   const createInvoice = (data: {
     caseId: string;
     clientName: string;
     amount: number;
     serviceTitle: string;
     dueDate?: string;
+    number?: string;
+    status?: InvoiceStatus;
+    iban?: string;
   }) => {
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
     const targetCase = cases.find((c) => c.id === data.caseId);
-    const nextNumber = `СФ-${String(invoices.length + 45).padStart(4, '0')}`;
+    const nextNumber =
+      data.number ?? `INV-2026-${String(invoices.length + 45).padStart(4, '0')}`;
 
     const newInvoice: InvoiceItem = {
       id: `inv-${Date.now()}`,
@@ -270,10 +348,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       amount: data.amount,
       date: dateStr,
       dueDate: data.dueDate ?? '2026-11-20',
-      status: 'Очікує оплати',
+      status: data.status ?? 'Виставлено',
       serviceTitle: data.serviceTitle,
       paymentLink: 'https://pay.example.com/inv-new',
-      iban: 'UA683052990000026001234567890',
+      iban: data.iban ?? 'UA683052990000026001234567890',
     };
 
     setInvoices((prev) => [newInvoice, ...prev]);
@@ -294,10 +372,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const updateInvoice = (invoiceId: string, updated: Partial<InvoiceItem>) => {
+    setInvoices((prev) =>
+      prev.map((inv) => (inv.id === invoiceId ? { ...inv, ...updated } : inv))
+    );
+  };
+
   const markInvoicePaid = (invoiceId: string) => {
     setInvoices((prev) =>
       prev.map((inv) =>
-        inv.id === invoiceId ? { ...inv, status: 'Оплачено' as const } : inv
+        inv.id === invoiceId ? { ...inv, status: 'Сплачено' as const } : inv
       )
     );
 
@@ -305,6 +389,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addTimelineEvent({
       title: `Підтверджено оплату рахунку ${targetInvoice?.number ?? ''}`,
       description: `Сума: ${targetInvoice?.amount.toLocaleString()} грн (${targetInvoice?.clientName ?? ''}).`,
+      type: 'invoice',
+      caseId: targetInvoice?.caseId,
+      clientId: targetInvoice?.clientId,
+    });
+  };
+
+  const cancelInvoice = (invoiceId: string) => {
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === invoiceId ? { ...inv, status: 'Скасовано' as const } : inv
+      )
+    );
+
+    const targetInvoice = invoices.find((inv) => inv.id === invoiceId);
+    addTimelineEvent({
+      title: `Скасовано рахунок ${targetInvoice?.number ?? ''}`,
+      description: `Рахунок переведено у статус «Скасовано».`,
       type: 'invoice',
       caseId: targetInvoice?.caseId,
       clientId: targetInvoice?.clientId,
@@ -380,10 +481,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         addNoteToCase,
         updateNoteInCase,
         addCase,
+        updateCase,
+        addHearingToCase,
+        updateHearingInCase,
         proposeTask,
         approveTask,
+        updateTaskInCase,
         createInvoice,
+        updateInvoice,
         markInvoicePaid,
+        cancelInvoice,
         sendMessage,
         addService,
         updateService,

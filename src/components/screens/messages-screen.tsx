@@ -1,6 +1,4 @@
 import {
-  Badge,
-  BadgeText,
   Button,
   ButtonText,
   Card,
@@ -21,7 +19,7 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 
 interface MessagesScreenProps {
@@ -111,9 +109,6 @@ export function MessagesScreen({
                       <Heading size="sm" weight="semibold">
                         {contact.name}
                       </Heading>
-                      <Text size="xs" subtle>
-                        Справа № {contact.activeCaseNumber}
-                      </Text>
                       <Text
                         size="xs"
                         numberOfLines={1}
@@ -129,11 +124,11 @@ export function MessagesScreen({
                       {contact.lastMessageTime}
                     </Text>
                     {Boolean(contact.unreadCount > 0) && (
-                      <Badge action="error">
-                        <BadgeText action="error">
-                          {contact.unreadCount} нове
-                        </BadgeText>
-                      </Badge>
+                      <View style={styles.unreadBadgeCircle}>
+                        <Text style={styles.unreadBadgeText}>
+                          {contact.unreadCount}
+                        </Text>
+                      </View>
                     )}
                   </VStack>
                 </HStack>
@@ -145,32 +140,12 @@ export function MessagesScreen({
     );
   }
 
-  // CHAT VIEW (For Client directly, or Lawyer inside a selected client)
+  // CHAT VIEW (Without top subheader bar, with avatars opposite messages)
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={styles.chatContainer}
     >
-      {/* Subheader context bar (only small case reference) */}
-      <View style={[styles.chatHeader, { borderBottomColor: inputBorder }]}>
-        <HStack style={styles.justifyBetween}>
-          <VStack space="2xs">
-            <Text size="xs" weight="semibold">
-              {role === "lawyer" ? activeClient?.name : "Чат з адвокатом"}
-            </Text>
-            <Text size="2xs" subtle>
-              {role === "lawyer"
-                ? `Справа № ${activeClient?.activeCaseNumber}`
-                : "Прямий канал зв’язку"}
-            </Text>
-          </VStack>
-
-          <Badge action="success">
-            <BadgeText action="success">Онлайн</BadgeText>
-          </Badge>
-        </HStack>
-      </View>
-
       {/* Messages list */}
       <ScrollView
         contentContainerStyle={styles.messagesList}
@@ -190,6 +165,18 @@ export function MessagesScreen({
               : "#E2E8F0";
 
           const textColor = isMe ? "#FFFFFF" : isDark ? "#F8FAFC" : "#0F172A";
+          const avatarBg = isMe
+            ? isDark
+              ? "#1E3A8A"
+              : "#DBEAFE"
+            : isDark
+              ? "#1E293B"
+              : "#E2E8F0";
+          const avatarIconColor = isMe
+            ? "#2563EB"
+            : isDark
+              ? "#CBD5E1"
+              : "#475569";
 
           return (
             <View
@@ -199,6 +186,12 @@ export function MessagesScreen({
                 isMe ? styles.alignRight : styles.alignLeft,
               ]}
             >
+              {!isMe && (
+                <View style={[styles.msgAvatar, { backgroundColor: avatarBg }]}>
+                  <UserIcon size={16} color={avatarIconColor} />
+                </View>
+              )}
+
               <View
                 style={[styles.messageBubble, { backgroundColor: bubbleBg }]}
               >
@@ -222,6 +215,12 @@ export function MessagesScreen({
                   {msg.timestamp}
                 </Text>
               </View>
+
+              {isMe && (
+                <View style={[styles.msgAvatar, { backgroundColor: avatarBg }]}>
+                  <UserIcon size={16} color={avatarIconColor} />
+                </View>
+              )}
             </View>
           );
         })}
@@ -265,9 +264,6 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 40,
   },
-  header: {
-    marginBottom: 20,
-  },
   justifyBetween: {
     justifyContent: "space-between",
     alignItems: "center",
@@ -284,9 +280,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    fontSize: 20,
-  },
   lastMsgText: {
     maxWidth: 200,
     marginTop: 2,
@@ -297,18 +290,6 @@ const styles = StyleSheet.create({
   chatContainer: {
     flex: 1,
   },
-  chatHeader: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: "#F1F5F9",
-    borderRadius: 6,
-    marginRight: 6,
-  },
   messagesList: {
     padding: 16,
     gap: 12,
@@ -316,6 +297,8 @@ const styles = StyleSheet.create({
   bubbleWrapper: {
     width: "100%",
     flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
   },
   alignRight: {
     justifyContent: "flex-end",
@@ -323,8 +306,15 @@ const styles = StyleSheet.create({
   alignLeft: {
     justifyContent: "flex-start",
   },
+  msgAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   messageBubble: {
-    maxWidth: "82%",
+    maxWidth: "75%",
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 16,
@@ -332,6 +322,22 @@ const styles = StyleSheet.create({
   timeLabel: {
     alignSelf: "flex-end",
     marginTop: 4,
+  },
+  unreadBadgeCircle: {
+    backgroundColor: "#EF4444",
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  unreadBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 14,
   },
   inputContainer: {
     flexDirection: "row",

@@ -5,8 +5,8 @@ import { useGluestack } from "./ui/gluestack-ui-provider";
 import {
   BriefcaseIcon,
   CatalogIcon,
+  CheckSquareIcon,
   ClockIcon,
-  ReceiptIcon,
   UserIcon,
 } from "./ui/icons";
 import { Text } from "./ui/text";
@@ -20,40 +20,51 @@ export type AppTabKey =
   | "tasks"
   | "services";
 
+interface TabItemConfig {
+  key: AppTabKey;
+  label: string;
+  iconComponent: React.ComponentType<{ size?: number; color?: string }>;
+  badge?: number;
+}
+
 interface TabBarProps {
   activeTab: AppTabKey;
   onTabChange: (tab: AppTabKey) => void;
   unreadCount?: number;
+  role?: "lawyer" | "client" | null;
 }
 
-export function BottomTabBar({
+// Configured tabs for lawyer
+export const LAWYER_TABS: TabItemConfig[] = [
+  { key: "timeline", label: "Головна", iconComponent: ClockIcon },
+  { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
+  { key: "clients", label: "Клієнти", iconComponent: UserIcon },
+  { key: "services", label: "Послуги", iconComponent: CatalogIcon },
+  { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
+];
+
+// Configured tabs for client (identical for now as requested, separated in code)
+export const CLIENT_TABS: TabItemConfig[] = [
+  { key: "timeline", label: "Головна", iconComponent: ClockIcon },
+  { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
+  { key: "clients", label: "Клієнти", iconComponent: UserIcon },
+  { key: "services", label: "Послуги", iconComponent: CatalogIcon },
+  { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
+];
+
+// Reusable Tab Bar Renderer
+export function CommonTabBar({
+  tabs,
   activeTab,
   onTabChange,
-  unreadCount = 0,
-}: TabBarProps) {
+}: {
+  tabs: TabItemConfig[];
+  activeTab: AppTabKey;
+  onTabChange: (tab: AppTabKey) => void;
+}) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
   const insets = useSafeAreaInsets();
-
-  const tabs: {
-    key: AppTabKey;
-    label: string;
-    iconComponent: React.ComponentType<{ size?: number; color?: string }>;
-    badge?: number;
-  }[] = [
-    { key: "timeline", label: "Головна", iconComponent: ClockIcon },
-    // {
-    //   key: "messages",
-    //   label: "Чат",
-    //   iconComponent: ChatIcon,
-    //   badge: unreadCount,
-    // },
-    { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
-    { key: "clients", label: "Клієнти", iconComponent: UserIcon },
-    { key: "services", label: "Послуги", iconComponent: CatalogIcon },
-    // { key: "invoices", label: "Рахунки", iconComponent: ReceiptIcon },
-    { key: "tasks", label: "Завдання", iconComponent: ReceiptIcon },
-  ];
 
   const bgColor = isDark ? "#1E293B" : "#FFFFFF";
   const borderColor = isDark ? "#334155" : "#E2E8F0";
@@ -106,6 +117,62 @@ export function BottomTabBar({
         );
       })}
     </View>
+  );
+}
+
+// Lawyer specific Tab Bar
+export function LawyerTabBar({
+  activeTab,
+  onTabChange,
+  unreadCount = 0,
+}: TabBarProps) {
+  return (
+    <CommonTabBar
+      tabs={LAWYER_TABS}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+    />
+  );
+}
+
+// Client specific Tab Bar
+export function ClientTabBar({
+  activeTab,
+  onTabChange,
+  unreadCount = 0,
+}: TabBarProps) {
+  return (
+    <CommonTabBar
+      tabs={CLIENT_TABS}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+    />
+  );
+}
+
+// Root BottomTabBar component that delegates to LawyerTabBar or ClientTabBar
+export function BottomTabBar({
+  activeTab,
+  onTabChange,
+  unreadCount = 0,
+  role = "lawyer",
+}: TabBarProps) {
+  if (role === "client") {
+    return (
+      <ClientTabBar
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        unreadCount={unreadCount}
+      />
+    );
+  }
+
+  return (
+    <LawyerTabBar
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+      unreadCount={unreadCount}
+    />
   );
 }
 

@@ -551,3 +551,108 @@ export function LogoutIcon({
     </Svg>
   );
 }
+
+// 19. SEARCH
+export function SearchIcon({
+  size = 20,
+  color = "currentColor",
+  strokeWidth = 2,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="11" cy="11" r="8" stroke={color} strokeWidth={strokeWidth} />
+      <Line
+        x1="21"
+        y1="21"
+        x2="16.65"
+        y2="16.65"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+// 20. CHEVRON DOWN
+export function ChevronDownIcon({
+  size = 20,
+  color = "currentColor",
+  strokeWidth = 2,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="6 9 12 15 18 9"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+// 21. CHEVRON UP
+export function ChevronUpIcon({
+  size = 20,
+  color = "currentColor",
+  strokeWidth = 2,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="18 15 12 9 6 15"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+// 22. CLOSE / X
+export function XIcon({
+  size = 20,
+  color = "currentColor",
+  strokeWidth = 2,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Line
+        x1="18"
+        y1="6"
+        x2="6"
+        y2="18"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+      <Line
+        x1="6"
+        y1="6"
+        x2="18"
+        y2="18"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+// 23. MORE / THREE DOTS
+export function MoreHorizontalIcon({
+  size = 20,
+  color = "currentColor",
+  strokeWidth = 2,
+}: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="1.5" fill={color} stroke={color} strokeWidth={strokeWidth} />
+      <Circle cx="19" cy="12" r="1.5" fill={color} stroke={color} strokeWidth={strokeWidth} />
+      <Circle cx="5" cy="12" r="1.5" fill={color} stroke={color} strokeWidth={strokeWidth} />
+    </Svg>
+  );
+}
