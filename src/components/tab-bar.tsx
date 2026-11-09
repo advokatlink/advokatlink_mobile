@@ -5,17 +5,19 @@ import { useGluestack } from "./ui/gluestack-ui-provider";
 import {
   BriefcaseIcon,
   CatalogIcon,
-  ChatIcon,
   ClockIcon,
   ReceiptIcon,
+  UserIcon,
 } from "./ui/icons";
 import { Text } from "./ui/text";
 
 export type AppTabKey =
   | "timeline"
   | "messages"
+  | "clients"
   | "cases"
   | "invoices"
+  | "tasks"
   | "services";
 
 interface TabBarProps {
@@ -40,15 +42,17 @@ export function BottomTabBar({
     badge?: number;
   }[] = [
     { key: "timeline", label: "Головна", iconComponent: ClockIcon },
-    {
-      key: "messages",
-      label: "Чат",
-      iconComponent: ChatIcon,
-      badge: unreadCount,
-    },
+    // {
+    //   key: "messages",
+    //   label: "Чат",
+    //   iconComponent: ChatIcon,
+    //   badge: unreadCount,
+    // },
     { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
-    { key: "invoices", label: "Рахунки", iconComponent: ReceiptIcon },
+    { key: "clients", label: "Клієнти", iconComponent: UserIcon },
     { key: "services", label: "Послуги", iconComponent: CatalogIcon },
+    // { key: "invoices", label: "Рахунки", iconComponent: ReceiptIcon },
+    { key: "tasks", label: "Завдання", iconComponent: ReceiptIcon },
   ];
 
   const bgColor = isDark ? "#1E293B" : "#FFFFFF";
