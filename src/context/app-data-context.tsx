@@ -55,6 +55,12 @@ interface AppDataContextType {
   markInvoicePaid: (invoiceId: string) => void;
   cancelInvoice: (invoiceId: string) => void;
   sendMessage: (clientId: string, text: string, senderRole: 'lawyer' | 'client') => void;
+  addClient: (client: {
+    name: string;
+    phone: string;
+    email: string;
+    activeCaseNumber?: string;
+  }) => void;
   addService: (service: Omit<ServiceItem, 'id'>) => void;
   updateService: (id: string, updated: Partial<ServiceItem>) => void;
 }
@@ -447,6 +453,34 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const addClient = (newClient: {
+    name: string;
+    phone: string;
+    email: string;
+    activeCaseNumber?: string;
+  }) => {
+    const client: ClientContact = {
+      id: `client-${Date.now()}`,
+      name: newClient.name,
+      phone: newClient.phone,
+      email: newClient.email,
+      activeCaseNumber: newClient.activeCaseNumber ?? '',
+      unreadCount: 0,
+      lastMessage: '',
+      lastMessageTime: '',
+      messages: [],
+    };
+    setClients((prev) => [client, ...prev]);
+
+    addTimelineEvent({
+      title: 'Додано нового клієнта',
+      description: `Зареєстровано клієнта: ${client.name}.`,
+      type: 'system',
+      lawyerOnly: true,
+      clientId: client.id,
+    });
+  };
+
   const addService = (newSrv: Omit<ServiceItem, 'id'>) => {
     const item: ServiceItem = {
       id: `srv-${Date.now()}`,
@@ -492,6 +526,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         markInvoicePaid,
         cancelInvoice,
         sendMessage,
+        addClient,
         addService,
         updateService,
       }}>

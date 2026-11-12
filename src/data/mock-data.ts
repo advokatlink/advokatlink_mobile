@@ -62,6 +62,7 @@ export interface ServiceItem {
   title: string;
   description: string;
   category: "Судовий процес" | "Консультації" | "Документи" | "Слідчі дії";
+  subcategory?: string;
   price: number;
   priceNote?: string;
 }
@@ -136,6 +137,16 @@ export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
     clientId: "client-kovalenko",
   },
   {
+    id: "evt-t1",
+    date: "2026-11-02",
+    time: "13:10",
+    title: "Подати клопотання про витребування оригіналів актів",
+    description: "Підготувати пакет документів для подання через Електронний суд.",
+    type: "task",
+    caseId: "case-2",
+    clientId: "client-melnyk",
+  },
+  {
     id: "evt-2",
     date: "2026-11-02",
     time: "11:40",
@@ -158,16 +169,36 @@ export const INITIAL_TIMELINE_EVENTS: TimelineEvent[] = [
     clientId: "client-kovalenko",
   },
   {
+    id: "evt-t2",
+    date: "2026-11-01",
+    time: "12:30",
+    title: "Подати клопотання про залучення свідка",
+    description: "Узгодити контактні дані та явку свідка на наступне засідання.",
+    type: "task",
+    caseId: "case-1",
+    clientId: "client-kovalenko",
+  },
+  {
     id: "evt-4",
     date: "2026-10-30",
     time: "18:20",
-    title: "Додано внутрішню нотатку адвоката",
+    title: "Підготувати тези виступу до судових дебатів",
     description:
       "Звірено докази згідно з матеріалами судової практики ВСУ у справі № 910/4412/25.",
     type: "task",
     lawyerOnly: true,
     caseId: "case-1",
     clientId: "client-kovalenko",
+  },
+  {
+    id: "evt-t3",
+    date: "2026-10-29",
+    time: "15:45",
+    title: "Надіслати клієнту проєкт мирової угоди",
+    description: "Підготовлено фінальну редакцію умов реструктуризації заборгованості.",
+    type: "task",
+    caseId: "case-2",
+    clientId: "client-melnyk",
   },
   {
     id: "evt-5",
@@ -200,6 +231,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     description:
       "Вивчення матеріалів, підготовка позовної заяви/відзиву, збір доказів, участь у засіданнях.",
     category: "Судовий процес",
+    subcategory: "Перша інстанція",
     price: 15000,
     priceNote: "від 15 000 грн",
   },
@@ -208,6 +240,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     title: "Участь у судовому засіданні (1 суднодень)",
     description: "Представництво інтересів клієнта очно або у форматі ВКЗ.",
     category: "Судовий процес",
+    subcategory: "Перша інстанція",
     price: 3500,
     priceNote: "3 500 грн / засідання",
   },
@@ -217,6 +250,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     description:
       "Формування офіційного запиту до органів держвлади чи юросіб зі строком відповіді до 5 днів.",
     category: "Документи",
+    subcategory: "Запити та звернення",
     price: 2000,
     priceNote: "2 000 грн",
   },
@@ -226,6 +260,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     description:
       "Правовий аналіз рішення суду, виявлення порушень норм матеріального/процесуального права.",
     category: "Судовий процес",
+    subcategory: "Апеляція та касація",
     price: 12000,
     priceNote: "від 12 000 грн",
   },
@@ -235,8 +270,29 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     description:
       "Аналіз ситуації клієнта, розробка покрокової стратегії захисту прав (до 60 хв).",
     category: "Консультації",
+    subcategory: "Правовий аналіз",
     price: 1500,
     priceNote: "1 500 грн / год",
+  },
+  {
+    id: "srv-6",
+    title: "Підготовка позовної заяви / відзиву",
+    description:
+      "Складання процесуального документа з обґрунтуванням правової позиції та підбором судової практики.",
+    category: "Документи",
+    subcategory: "Процесуальні документи",
+    price: 5000,
+    priceNote: "від 5 000 грн",
+  },
+  {
+    id: "srv-7",
+    title: "Супровід під час допиту або обшуку",
+    description:
+      "Терміновий виїзд адвоката та захист прав клієнта під час проведення слідчих дій.",
+    category: "Слідчі дії",
+    subcategory: "Невідкладні дії",
+    price: 6000,
+    priceNote: "6 000 грн",
   },
 ];
 
@@ -440,6 +496,20 @@ export const INITIAL_CASES: CaseItem[] = [
         title: "Сплатити судовий збір за розгляд заяви про забезпечення",
         dueDate: "2026-11-05",
         status: "Виконано",
+        isInternal: false,
+      },
+      {
+        id: "t-5",
+        title: "Подати клопотання про витребування оригіналів актів",
+        dueDate: "2026-11-12",
+        status: "В процесі",
+        isInternal: false,
+      },
+      {
+        id: "t-6",
+        title: "Надіслати клієнту проєкт мирової угоди",
+        dueDate: "2026-11-15",
+        status: "В процесі",
         isInternal: false,
       },
     ],

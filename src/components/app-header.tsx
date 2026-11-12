@@ -11,11 +11,14 @@ import {
 } from '@/components/ui/icons';
 
 export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'none';
+export type HeaderLeftAction = 'add' | 'none';
 
 export interface AppHeaderProps {
   title: string;
   showBack?: boolean;
   onBack?: () => void;
+  leftAction?: HeaderLeftAction;
+  onLeftPress?: () => void;
   rightAction?: HeaderRightAction;
   onRightPress?: () => void;
 }
@@ -24,6 +27,8 @@ export function AppHeader({
   title,
   showBack = false,
   onBack,
+  leftAction = 'none',
+  onLeftPress,
   rightAction = 'none',
   onRightPress,
 }: AppHeaderProps) {
@@ -103,7 +108,7 @@ export function AppHeader({
         },
       ]}>
       <HStack style={styles.bar}>
-        {/* Left item: Back button or empty placeholder */}
+        {/* Left item: Back button, leftAction (+), or empty placeholder */}
         <View style={styles.sideItem}>
           {showBack && onBack ? (
             <TouchableOpacity
@@ -112,6 +117,14 @@ export function AppHeader({
               activeOpacity={0.7}
               style={styles.actionBtn}>
               <ArrowLeftIcon size={22} color={iconColor} />
+            </TouchableOpacity>
+          ) : leftAction === 'add' && onLeftPress ? (
+            <TouchableOpacity
+              onPress={onLeftPress}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              activeOpacity={0.7}
+              style={[styles.circleBtn, { backgroundColor: '#2563EB' }]}>
+              <PlusIcon size={20} color="#FFFFFF" />
             </TouchableOpacity>
           ) : null}
         </View>

@@ -10,7 +10,16 @@ import {
   useGluestack,
   VStack,
 } from "@/components/ui";
-import { ChatIcon, MailIcon, PhoneIcon, UserIcon } from "@/components/ui/icons";
+import {
+  ChatIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MailIcon,
+  PhoneIcon,
+  SearchIcon,
+  UserIcon,
+  XIcon,
+} from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { ClientContact } from "@/data/mock-data";
 import React, { useCallback, useEffect, useState } from "react";
@@ -19,12 +28,14 @@ import {
   Linking,
   ScrollView,
   StyleSheet,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 
 export interface ClientNavState {
   clientName: string | null;
+  isCreating?: boolean;
 }
 
 interface ClientsScreenProps {
@@ -34,6 +45,15 @@ interface ClientsScreenProps {
   onClientNavChange?: (nav: ClientNavState) => void;
   activeClientNavRef?: React.MutableRefObject<(() => boolean) | null>;
   moreTriggerRef?: React.MutableRefObject<(() => void) | null>;
+  addTriggerRef?: React.MutableRefObject<(() => void) | null>;
+}
+
+function getClientInitials(name: string): string {
+  const cleaned = name.replace(/[«»"'()]/g, " ").trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
 export function ClientsScreen({
@@ -43,10 +63,25 @@ export function ClientsScreen({
   onClientNavChange,
   activeClientNavRef,
   moreTriggerRef,
+  addTriggerRef,
 }: ClientsScreenProps) {
-  const { clients, cases } = useAppData();
+  const { clients, cases, addClient } = useAppData();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
+
+  // Top filter & search bar state
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [clientFilter, setClientFilter] = useState<
+    "Всі" | "Зі справами" | "Без справ"
+  >("Всі");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Create client form state
+  const [isCreatingClient, setIsCreatingClient] = useState(false);
+  const [newClientName, setNewClientName] = useState("");
+  const [newClientPhone, setNewClientPhone] = useState("");
+  const [newClientEmail, setNewClientEmail] = useState("");
 
   const [selectedClient, setSelectedClient] = useState<ClientContact | null>(
     () => {
@@ -58,23 +93,47 @@ export function ClientsScreen({
   );
 
   const handleBackToList = useCallback(() => {
-    setSelectedClient(null);
-    return true;
-  }, []);
+    if (isCreatingClient) {
+      setIsCreatingClient(false);
+      return true;
+    }
+    if (selectedClient) {
+      setSelectedClient(null);
+      return true;
+    }
+    return false;
+  }, [isCreatingClient, selectedClient]);
 
-  // Always sync header state with selectedClient (fixes stale header bug on remount/tab switch)
+  // Always sync header state with selectedClient / isCreatingClient
   useEffect(() => {
     onClientNavChange?.({
       clientName: selectedClient ? selectedClient.name : null,
+      isCreating: isCreatingClient,
     });
-  }, [selectedClient, onClientNavChange]);
+  }, [selectedClient, isCreatingClient, onClientNavChange]);
 
   // Assign back handler to parent ref so AppHeader back button works safely
   useEffect(() => {
     if (activeClientNavRef) {
-      activeClientNavRef.current = selectedClient ? handleBackToList : null;
+      activeClientNavRef.current =
+        selectedClient || isCreatingClient ? handleBackToList : null;
     }
-  }, [activeClientNavRef, selectedClient, handleBackToList]);
+  }, [activeClientNavRef, selectedClient, isCreatingClient, handleBackToList]);
+
+  // Assign add handler to parent ref so AppHeader left (+) button works
+  useEffect(() => {
+    if (addTriggerRef) {
+      addTriggerRef.current =
+        !selectedClient && !isCreatingClient
+          ? () => {
+              setNewClientName("");
+              setNewClientPhone("");
+              setNewClientEmail("");
+              setIsCreatingClient(true);
+            }
+          : null;
+    }
+  }, [addTriggerRef, selectedClient, isCreatingClient]);
 
   // Assign three-dots action handler to parent ref
   useEffect(() => {
@@ -99,6 +158,120 @@ export function ClientsScreen({
 
   // Theme colors
   const iconBg = isDark ? "#1E293B" : "#EFF6FF";
+  const iosAvatarBg = isDark ? "#636366" : "#8E8E93";
+  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
+  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
+  const inputBorder = isDark ? "#334155" : "#CBD5E1";
+
+  const handleCreateClient = () => {
+    if (!newClientName.trim()) {
+      Alert.alert("Помилка", "Вкажіть ПІБ або назву клієнта");
+      return;
+    }
+    addClient({
+      name: newClientName.trim(),
+      phone: newClientPhone.trim() || "Не вказано",
+      email: newClientEmail.trim() || "Не вказано",
+    });
+    setIsCreatingClient(false);
+    Alert.alert("Додано", "Нового клієнта успішно додано!");
+  };
+
+  // CREATE CLIENT FORM VIEW
+  if (isCreatingClient) {
+    return (
+      <ScrollView contentContainerStyle={styles.container}>
+        <Card variant="elevated" style={styles.clientCard}>
+          <VStack space="md">
+            <Heading size="md">Новий клієнт</Heading>
+
+            <VStack space="xs">
+              <Text size="xs" subtle weight="semibold">
+                ПІБ або назва компанії:
+              </Text>
+              <TextInput
+                placeholder="напр. Іван Петренко"
+                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                value={newClientName}
+                onChangeText={setNewClientName}
+                style={[
+                  styles.formInput,
+                  {
+                    backgroundColor: inputBg,
+                    color: inputColor,
+                    borderColor: inputBorder,
+                  },
+                ]}
+              />
+            </VStack>
+
+            <VStack space="xs">
+              <Text size="xs" subtle weight="semibold">
+                Телефон:
+              </Text>
+              <TextInput
+                placeholder="+380..."
+                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                keyboardType="phone-pad"
+                value={newClientPhone}
+                onChangeText={setNewClientPhone}
+                style={[
+                  styles.formInput,
+                  {
+                    backgroundColor: inputBg,
+                    color: inputColor,
+                    borderColor: inputBorder,
+                  },
+                ]}
+              />
+            </VStack>
+
+            <VStack space="xs">
+              <Text size="xs" subtle weight="semibold">
+                Email:
+              </Text>
+              <TextInput
+                placeholder="client@example.com"
+                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={newClientEmail}
+                onChangeText={setNewClientEmail}
+                style={[
+                  styles.formInput,
+                  {
+                    backgroundColor: inputBg,
+                    color: inputColor,
+                    borderColor: inputBorder,
+                  },
+                ]}
+              />
+            </VStack>
+
+            <HStack space="sm" style={styles.formButtons}>
+              <Button
+                size="sm"
+                variant="outline"
+                action="default"
+                style={styles.flex1}
+                onPress={() => setIsCreatingClient(false)}
+              >
+                <ButtonText>Скасувати</ButtonText>
+              </Button>
+              <Button
+                size="sm"
+                action="primary"
+                style={styles.flex1}
+                onPress={handleCreateClient}
+              >
+                <ButtonText>Додати клієнта</ButtonText>
+              </Button>
+            </HStack>
+          </VStack>
+        </Card>
+      </ScrollView>
+    );
+  }
 
   // DETAIL VIEW
   if (selectedClient) {
@@ -293,25 +466,175 @@ export function ClientsScreen({
     );
   }
 
-  // LIST VIEW: Simple list of client cards
+  const getClientCasesCount = (client: ClientContact) =>
+    cases.filter(
+      (c) =>
+        c.clientId === client.id ||
+        c.clientName.toLowerCase() === client.name.toLowerCase() ||
+        (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber)
+    ).length;
+
+  const filteredClients = clients.filter((client) => {
+    const casesCount = getClientCasesCount(client);
+    if (clientFilter === "Зі справами" && casesCount === 0) return false;
+    if (clientFilter === "Без справ" && casesCount > 0) return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchName = client.name.toLowerCase().includes(q);
+      const matchPhone = client.phone.toLowerCase().includes(q);
+      const matchEmail = client.email.toLowerCase().includes(q);
+      const matchCase = client.activeCaseNumber.toLowerCase().includes(q);
+      if (!matchName && !matchPhone && !matchEmail && !matchCase) return false;
+    }
+    return true;
+  });
+
+  // LIST VIEW: Standard filter/search bar + client cards
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      {/* Top Bar: Left = Filter Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
+      <HStack space="xs" style={styles.topActionsRow}>
+        {isSearchOpen ? (
+          <HStack
+            space="xs"
+            style={[
+              styles.slidingSearchBar,
+              {
+                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
+                borderColor: "#2563EB",
+              },
+            ]}
+          >
+            <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+            <TextInput
+              autoFocus
+              placeholder="Пошук клієнта, телефону, email..."
+              placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              style={[styles.searchInput, { color: inputColor }]}
+            />
+          </HStack>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
+            style={styles.filterExpandBtn}
+          >
+            <HStack space="xs" style={styles.alignCenterY}>
+              <Text size="sm" weight="bold">
+                {clientFilter === "Всі"
+                  ? `Всі клієнти (${clients.length})`
+                  : `${clientFilter} (${filteredClients.length})`}
+              </Text>
+              {isFilterPanelOpen ? (
+                <ChevronUpIcon
+                  size={18}
+                  color={isDark ? "#94A3B8" : "#64748B"}
+                />
+              ) : (
+                <ChevronDownIcon
+                  size={18}
+                  color={isDark ? "#94A3B8" : "#64748B"}
+                />
+              )}
+            </HStack>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => {
+            if (isSearchOpen) {
+              setSearchQuery("");
+              setIsSearchOpen(false);
+            } else {
+              setIsSearchOpen(true);
+            }
+          }}
+          style={[
+            styles.circleSearchBtn,
+            {
+              backgroundColor: isSearchOpen
+                ? isDark
+                  ? "#334155"
+                  : "#E2E8F0"
+                : isDark
+                ? "#1E293B"
+                : "#F1F5F9",
+              borderColor: inputBorder,
+            },
+          ]}
+        >
+          {isSearchOpen ? (
+            <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+          ) : (
+            <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
+          )}
+        </TouchableOpacity>
+      </HStack>
+
+      {/* Expandable Filter Panel */}
+      {isFilterPanelOpen && (
+        <View style={styles.filterPanelCard}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <HStack space="xs">
+              {(["Всі", "Зі справами", "Без справ"] as const).map((flt) => {
+                const isActive = clientFilter === flt;
+                return (
+                  <TouchableOpacity
+                    key={flt}
+                    onPress={() => setClientFilter(flt)}
+                    activeOpacity={0.7}
+                    style={[
+                      styles.filterChip,
+                      {
+                        backgroundColor: isActive
+                          ? isDark
+                            ? "#1E3A8A"
+                            : "#DBEAFE"
+                          : inputBg,
+                        borderColor: isActive ? "#2563EB" : inputBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      size="xs"
+                      weight={isActive ? "bold" : "normal"}
+                      style={{
+                        color: isActive
+                          ? isDark
+                            ? "#93C5FD"
+                            : "#1D4ED8"
+                          : isDark
+                          ? "#CBD5E1"
+                          : "#475569",
+                      }}
+                    >
+                      {flt}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </HStack>
+          </ScrollView>
+        </View>
+      )}
+
       <VStack space="sm">
-        {clients.length === 0 ? (
+        {filteredClients.length === 0 ? (
           <Card variant="elevated">
             <Text size="sm" subtle>
-              Список клієнтів порожній.
+              {clients.length === 0
+                ? "Список клієнтів порожній."
+                : "Клієнтів за цими критеріями не знайдено."}
             </Text>
           </Card>
         ) : (
-          clients.map((client) => {
-            const clientCasesCount = cases.filter(
-              (c) =>
-                c.clientId === client.id ||
-                c.clientName.toLowerCase() === client.name.toLowerCase() ||
-                (client.activeCaseNumber &&
-                  c.caseNumber === client.activeCaseNumber)
-            ).length;
+          filteredClients.map((client) => {
+            const clientCasesCount = getClientCasesCount(client);
+            const initials = getClientInitials(client.name);
 
             return (
               <TouchableOpacity
@@ -322,9 +645,22 @@ export function ClientsScreen({
                 <Card variant="elevated" style={styles.listItemCard}>
                   <HStack space="md" style={styles.alignCenterY}>
                     <View
-                      style={[styles.avatarCircle, { backgroundColor: iconBg }]}
+                      style={[
+                        styles.iosAvatarCircle,
+                        { backgroundColor: iosAvatarBg },
+                      ]}
                     >
-                      <UserIcon size={22} color="#2563EB" />
+                      {initials ? (
+                        <Text
+                          size="md"
+                          weight="semibold"
+                          style={styles.iosAvatarText}
+                        >
+                          {initials}
+                        </Text>
+                      ) : (
+                        <UserIcon size={22} color="#FFFFFF" />
+                      )}
                     </View>
                     <VStack space="2xs" style={styles.flex1}>
                       <Text size="md" weight="bold">
@@ -339,9 +675,6 @@ export function ClientsScreen({
                         </Text>
                       )}
                     </VStack>
-                    <Text size="sm" subtle>
-                      ›
-                    </Text>
                   </HStack>
                 </Card>
               </TouchableOpacity>
@@ -375,6 +708,66 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+  },
+  iosAvatarCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iosAvatarText: {
+    color: "#FFFFFF",
+    letterSpacing: 0.3,
+  },
+  topActionsRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  filterExpandBtn: {
+    paddingHorizontal: 2,
+    paddingVertical: 6,
+  },
+  slidingSearchBar: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  circleSearchBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterPanelCard: {
+    marginBottom: 12,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    paddingVertical: 2,
+  },
+  formInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  formButtons: {
+    marginTop: 8,
   },
   contactDetails: {
     marginTop: 6,

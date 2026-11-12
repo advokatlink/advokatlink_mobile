@@ -50,7 +50,7 @@ interface TimelineScreenProps {
 }
 
 export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
-  const { timeline } = useAppData();
+  const { timeline, cases } = useAppData();
   const { role } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
@@ -85,7 +85,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
       case "hearing":
         return {
           label: "Засідання",
-          action: "warning" as const,
+          action: "purple" as const,
           Icon: CalendarIcon,
         };
       case "invoice":
@@ -161,6 +161,76 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
             {/* Full-width Cards for this date */}
             <VStack space="sm" style={styles.cardsList}>
               {group.events.map((event) => {
+                if (event.type === "task") {
+                  const linkedCase = event.caseId
+                    ? cases.find((c) => c.id === event.caseId)
+                    : undefined;
+                  const orangeTextColor = isDark ? "#FB923C" : "#EA580C";
+                  const orangeBadgeBg = isDark
+                    ? "rgba(249, 115, 22, 0.22)"
+                    : "rgba(234, 88, 12, 0.14)";
+
+                  return (
+                    <TouchableOpacity
+                      key={event.id}
+                      activeOpacity={0.7}
+                      onPress={() => handleEventPress(event)}
+                    >
+                      <Card variant="elevated" style={styles.compactTaskCard}>
+                        <VStack space="xs">
+                          {/* Top row: Left = Orange "Завдання" badge with icon (+ Lock if internal); Right = Date */}
+                          <HStack style={styles.justifyBetween}>
+                            <HStack space="xs" style={styles.alignCenter}>
+                              <View
+                                style={[
+                                  styles.orangeTaskBadge,
+                                  { backgroundColor: orangeBadgeBg },
+                                ]}
+                              >
+                                <CheckSquareIcon
+                                  size={14}
+                                  color={orangeTextColor}
+                                />
+                                <Text
+                                  size="xs"
+                                  weight="semibold"
+                                  style={{ color: orangeTextColor }}
+                                >
+                                  Завдання
+                                </Text>
+                              </View>
+                              {event.lawyerOnly && (
+                                <LockIcon size={14} color="#868686" />
+                              )}
+                            </HStack>
+
+                            <Text size="xs" subtle weight="semibold">
+                              {event.time} • {event.date}
+                            </Text>
+                          </HStack>
+
+                          {/* Title */}
+                          <Text
+                            size="md"
+                            weight="semibold"
+                            numberOfLines={2}
+                            style={styles.taskTitle}
+                          >
+                            {event.title}
+                          </Text>
+
+                          {/* Linked Case (grayish) */}
+                          {linkedCase ? (
+                            <Text size="xs" subtle numberOfLines={1}>
+                              № {linkedCase.caseNumber} ({linkedCase.title})
+                            </Text>
+                          ) : null}
+                        </VStack>
+                      </Card>
+                    </TouchableOpacity>
+                  );
+                }
+
                 const badgeInfo = getEventBadge(event.type);
                 const IconComponent = badgeInfo.Icon;
 
@@ -181,10 +251,20 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                                   size={14}
                                   color={
                                     badgeInfo.action === "info"
-                                      ? "#1D4ED8"
+                                      ? isDark
+                                        ? "#93C5FD"
+                                        : "#1D4ED8"
                                       : badgeInfo.action === "success"
-                                        ? "#15803D"
-                                        : "#A16207"
+                                        ? isDark
+                                          ? "#86EFAC"
+                                          : "#15803D"
+                                        : badgeInfo.action === "purple"
+                                          ? isDark
+                                            ? "#D8B4FE"
+                                            : "#7E22CE"
+                                          : isDark
+                                            ? "#CBD5E1"
+                                            : "#475569"
                                   }
                                 />
                                 <BadgeText action={badgeInfo.action}>
@@ -272,6 +352,27 @@ const styles = StyleSheet.create({
   fullWidthCard: {
     width: "100%",
     padding: 14,
+  },
+  compactTaskCard: {
+    width: "100%",
+    padding: 14,
+    borderRadius: 12,
+  },
+  orangeTaskBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    gap: 4,
+  },
+  taskTitle: {
+    marginTop: 4,
+    marginBottom: 2,
+  },
+  alignCenter: {
+    alignItems: "center",
+    gap: 5,
   },
   justifyBetween: {
     justifyContent: "space-between",

@@ -1,4 +1,4 @@
-import { AppHeader, HeaderRightAction } from "@/components/app-header";
+import { AppHeader, HeaderLeftAction, HeaderRightAction } from "@/components/app-header";
 import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
 import { CaseNavState, CasesScreen } from "@/components/screens/cases-screen";
 import {
@@ -78,9 +78,11 @@ export default function AppMainScreen() {
   // Sub-navigation state for clients
   const [clientNav, setClientNav] = useState<ClientNavState>({
     clientName: null,
+    isCreating: false,
   });
   const clientNavBackRef = useRef<(() => boolean) | null>(null);
   const clientMoreActionRef = useRef<(() => void) | null>(null);
+  const clientAddActionRef = useRef<(() => void) | null>(null);
 
   // Sub-navigation state & refs for tasks
   const [tasksNav, setTasksNav] = useState<TasksNavState>({
@@ -138,6 +140,8 @@ export default function AppMainScreen() {
     let headerTitle = "Мій адвокат";
     let showBack = false;
     let onBackAction: (() => void) | undefined = undefined;
+    let leftAction: HeaderLeftAction = "none";
+    let onLeftPress: (() => void) | undefined = undefined;
     let rightAction: HeaderRightAction = "none";
     let onRightPress: (() => void) | undefined = undefined;
 
@@ -251,7 +255,14 @@ export default function AppMainScreen() {
         onRightPress = () => caseHeaderActionRef.current?.();
       }
     } else if (activeTab === "clients") {
-      if (clientNav.clientName) {
+      if (clientNav.isCreating) {
+        headerTitle = "Новий клієнт";
+        showBack = true;
+        onBackAction = () => {
+          clientNavBackRef.current?.();
+        };
+        rightAction = "none";
+      } else if (clientNav.clientName) {
         headerTitle = clientNav.clientName;
         showBack = true;
         onBackAction = () => {
@@ -264,7 +275,8 @@ export default function AppMainScreen() {
         onRightPress = () => clientMoreActionRef.current?.();
       } else {
         headerTitle = "Клієнти";
-        rightAction = "none";
+        rightAction = "add";
+        onRightPress = () => clientAddActionRef.current?.();
       }
     } else if (activeTab === "tasks") {
       if (tasksNav.mode === "create") {
@@ -337,6 +349,8 @@ export default function AppMainScreen() {
           title={headerTitle}
           showBack={showBack}
           onBack={onBackAction}
+          leftAction={leftAction}
+          onLeftPress={onLeftPress}
           rightAction={rightAction}
           onRightPress={onRightPress}
         />
@@ -400,6 +414,7 @@ export default function AppMainScreen() {
                   onClientNavChange={setClientNav}
                   activeClientNavRef={clientNavBackRef}
                   moreTriggerRef={clientMoreActionRef}
+                  addTriggerRef={clientAddActionRef}
                 />
               )}
               {activeTab === "tasks" && (
@@ -445,8 +460,14 @@ export default function AppMainScreen() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <ScrollView contentContainerStyle={styles.scrollContainer}>
-        {/* Header section without workspace badge */}
+        {/* Header section with DEV version badge */}
         <VStack space="sm" style={styles.headerSection}>
+          <Box style={styles.devBadgeBox}>
+            <Text size="xs" weight="bold" style={styles.devBadgeText}>
+              DEV V1.0.2
+            </Text>
+          </Box>
+
           <Heading size="3xl" weight="extrabold" style={styles.textCenter}>
             Мій адвокат
           </Heading>
@@ -562,6 +583,17 @@ const styles = StyleSheet.create({
   headerSection: {
     alignItems: "center",
     marginBottom: 28,
+  },
+  devBadgeBox: {
+    backgroundColor: "#EA580C",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+  devBadgeText: {
+    color: "#FFFFFF",
+    letterSpacing: 0.6,
   },
   textCenter: {
     textAlign: "center",

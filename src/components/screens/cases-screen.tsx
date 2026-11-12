@@ -27,6 +27,12 @@ import {
   UserIcon,
   XIcon,
 } from "@/components/ui/icons";
+import {
+  getLocalTodayStr,
+  TASK_FILTERS,
+  TaskCardItem,
+  TaskFilter,
+} from "@/components/screens/tasks-screen";
 import { useAppData } from "@/context/app-data-context";
 import { lawyerMockUser, useRole } from "@/context/role-context";
 import {
@@ -136,6 +142,13 @@ export function CasesScreen({
   const [isInvoiceSearchOpen, setIsInvoiceSearchOpen] = useState(false);
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>("Всі");
   const [invoiceSearchQuery, setInvoiceSearchQuery] = useState("");
+
+  // Tasks subscreen filter and search bar state (matches TasksScreen)
+  const [isCaseTaskFilterPanelOpen, setIsCaseTaskFilterPanelOpen] =
+    useState(false);
+  const [isCaseTaskSearchOpen, setIsCaseTaskSearchOpen] = useState(false);
+  const [caseTaskFilter, setCaseTaskFilter] = useState<TaskFilter>("Актуальні");
+  const [caseTaskSearchQuery, setCaseTaskSearchQuery] = useState("");
 
   // Form screens state (instead of Modal popups)
   // Form: Create Case
@@ -2293,13 +2306,7 @@ export function CasesScreen({
                   onPress={() =>
                     setIsInvoiceFilterPanelOpen(!isInvoiceFilterPanelOpen)
                   }
-                  style={[
-                    styles.filterExpandBtn,
-                    {
-                      backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                      borderColor: inputBorder,
-                    },
-                  ]}
+                  style={styles.filterExpandBtn}
                 >
                   <HStack space="xs" style={styles.alignCenter}>
                     <Text size="xs" weight="bold">
@@ -2359,7 +2366,7 @@ export function CasesScreen({
 
             {/* Expandable status filter chips (no search bar inside) */}
             {isInvoiceFilterPanelOpen && (
-              <Card variant="elevated" style={styles.filterPanelCard}>
+              <View style={styles.filterPanelCard}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <HStack space="xs">
                     {(
@@ -2400,7 +2407,7 @@ export function CasesScreen({
                     })}
                   </HStack>
                 </ScrollView>
-              </Card>
+              </View>
             )}
 
             {filteredCaseInvoices.length === 0 ? (
@@ -2589,65 +2596,178 @@ export function CasesScreen({
       }
     }
 
-    // SUB-SCREEN: Tasks List in Case (Tap task card -> opens Task Detail Screen)
+    // SUB-SCREEN: Tasks List in Case (Matches TasksScreen style, filtered to currentCase)
     if (activeCaseSubScreen === "tasks") {
+      const todayStr = getLocalTodayStr();
+      const visibleCaseTasks = currentCase.tasks
+        .filter((t) => (role === "client" ? !t.isInternal : true))
+        .filter((t) => {
+          if (caseTaskFilter === "Актуальні") {
+            if (t.status === "Виконано" || t.dueDate < todayStr) return false;
+          } else if (caseTaskFilter === "На сьогодні") {
+            if (t.dueDate !== todayStr) return false;
+          } else if (caseTaskFilter === "Виконані") {
+            if (t.status !== "Виконано") return false;
+          } else if (caseTaskFilter === "Не виконані") {
+            if (t.status === "Виконано") return false;
+          }
+
+          if (caseTaskSearchQuery.trim()) {
+            const q = caseTaskSearchQuery.toLowerCase();
+            if (!t.title.toLowerCase().includes(q)) return false;
+          }
+          return true;
+        });
+
       return (
         <ScrollView contentContainerStyle={styles.container}>
-          <VStack space="sm">
-            {currentCase.tasks
-              .filter((t) => (role === "client" ? !t.isInternal : true))
-              .map((task) => (
-                <TouchableOpacity
-                  key={task.id}
-                  activeOpacity={0.7}
-                  onPress={() => setSelectedTaskId(task.id)}
-                >
-                  <Card variant="elevated" style={styles.itemCard}>
-                    <VStack space="xs">
-                      <HStack style={styles.justifyBetween}>
-                        <VStack space="2xs" style={styles.flex1}>
-                          <HStack space="2xs" style={styles.taskStackHeader}>
-                            <HStack>
-                              <Badge
-                                action={
-                                  task.status === "Виконано"
-                                    ? "success"
-                                    : task.status === "Очікує погодження"
-                                    ? "warning"
-                                    : "info"
-                                }
-                              >
-                                <BadgeText
-                                  action={
-                                    task.status === "Виконано"
-                                      ? "success"
-                                      : task.status === "Очікує погодження"
-                                      ? "warning"
-                                      : "info"
-                                  }
-                                >
-                                  {task.status}
-                                </BadgeText>
-                              </Badge>
-                            </HStack>
+          {/* Top Bar: Left = Filter Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
+          <HStack space="xs" style={[styles.justifyBetween, { marginBottom: 12 }]}>
+            {isCaseTaskSearchOpen ? (
+              <HStack
+                space="xs"
+                style={[
+                  styles.slidingSearchBar,
+                  {
+                    backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
+                    borderColor: "#2563EB",
+                  },
+                ]}
+              >
+                <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+                <TextInput
+                  autoFocus
+                  placeholder="Пошук завдання..."
+                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                  value={caseTaskSearchQuery}
+                  onChangeText={setCaseTaskSearchQuery}
+                  style={[styles.searchInput, { color: inputColor }]}
+                />
+              </HStack>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() =>
+                  setIsCaseTaskFilterPanelOpen(!isCaseTaskFilterPanelOpen)
+                }
+                style={styles.filterExpandBtn}
+              >
+                <HStack space="xs" style={styles.alignCenter}>
+                  <Text size="sm" weight="bold">
+                    {`${caseTaskFilter} (${visibleCaseTasks.length})`}
+                  </Text>
+                  {isCaseTaskFilterPanelOpen ? (
+                    <ChevronUpIcon
+                      size={18}
+                      color={isDark ? "#94A3B8" : "#64748B"}
+                    />
+                  ) : (
+                    <ChevronDownIcon
+                      size={18}
+                      color={isDark ? "#94A3B8" : "#64748B"}
+                    />
+                  )}
+                </HStack>
+              </TouchableOpacity>
+            )}
 
-                            <Text size="xs" subtle>
-                              До: {task.dueDate}
-                            </Text>
-                          </HStack>
-                          <Text
-                            size="sm"
-                            weight="semibold"
-                            style={{ marginTop: 8 }}
-                          >
-                            {task.title}
-                          </Text>
-                        </VStack>
-                      </HStack>
-                    </VStack>
-                  </Card>
-                </TouchableOpacity>
-              ))}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                if (isCaseTaskSearchOpen) {
+                  setCaseTaskSearchQuery("");
+                  setIsCaseTaskSearchOpen(false);
+                } else {
+                  setIsCaseTaskSearchOpen(true);
+                }
+              }}
+              style={[
+                styles.circleSearchBtn,
+                {
+                  backgroundColor: isCaseTaskSearchOpen
+                    ? isDark
+                      ? "#334155"
+                      : "#E2E8F0"
+                    : isDark
+                    ? "#1E293B"
+                    : "#F1F5F9",
+                  borderColor: inputBorder,
+                },
+              ]}
+            >
+              {isCaseTaskSearchOpen ? (
+                <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+              ) : (
+                <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
+              )}
+            </TouchableOpacity>
+          </HStack>
+
+          {/* Expandable Status Filter Panel */}
+          {isCaseTaskFilterPanelOpen && (
+            <View style={styles.filterPanelCard}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <HStack space="xs">
+                  {TASK_FILTERS.map((st) => {
+                    const isActive = caseTaskFilter === st;
+                    return (
+                      <TouchableOpacity
+                        key={st}
+                        onPress={() => setCaseTaskFilter(st)}
+                        activeOpacity={0.7}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: isActive
+                              ? isDark
+                                ? "#1E3A8A"
+                                : "#DBEAFE"
+                              : inputBg,
+                            borderColor: isActive ? "#2563EB" : inputBorder,
+                          },
+                        ]}
+                      >
+                        <Text
+                          size="xs"
+                          weight={isActive ? "bold" : "normal"}
+                          style={{
+                            color: isActive
+                              ? isDark
+                                ? "#93C5FD"
+                                : "#1D4ED8"
+                              : isDark
+                              ? "#CBD5E1"
+                              : "#475569",
+                          }}
+                        >
+                          {st}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </HStack>
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Tasks List */}
+          <VStack space="sm">
+            {visibleCaseTasks.length === 0 ? (
+              <Card variant="elevated">
+                <Text size="sm" subtle style={{ textAlign: "center" }}>
+                  Немає завдань за цими критеріями.
+                </Text>
+              </Card>
+            ) : (
+              visibleCaseTasks.map((task) => (
+                <TaskCardItem
+                  key={task.id}
+                  task={task}
+                  isDark={isDark}
+                  onPress={() => setSelectedTaskId(task.id)}
+                />
+              ))
+            )}
           </VStack>
         </ScrollView>
       );
@@ -3131,13 +3251,7 @@ export function CasesScreen({
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-            style={[
-              styles.filterExpandBtn,
-              {
-                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                borderColor: inputBorder,
-              },
-            ]}
+            style={styles.filterExpandBtn}
           >
             <HStack space="xs" style={styles.alignCenter}>
               <Text size="sm" weight="bold">
@@ -3194,7 +3308,7 @@ export function CasesScreen({
 
       {/* Expandable Status Filter Panel (Only status chips, search is separate) */}
       {isFilterPanelOpen && (
-        <Card variant="elevated" style={styles.filterPanelCard}>
+        <View style={styles.filterPanelCard}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <HStack space="xs">
               {(
@@ -3237,7 +3351,7 @@ export function CasesScreen({
               })}
             </HStack>
           </ScrollView>
-        </Card>
+        </View>
       )}
 
       {/* List of cases */}
@@ -3494,10 +3608,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   filterExpandBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 2,
+    paddingVertical: 6,
   },
   slidingSearchBar: {
     flex: 1,
@@ -3516,9 +3628,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   filterPanelCard: {
-    padding: 12,
-    marginBottom: 14,
-    borderRadius: 12,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,

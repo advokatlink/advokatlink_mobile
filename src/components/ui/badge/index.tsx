@@ -3,7 +3,7 @@ import { View, Text as RNText, ViewProps, TextProps as RNTextProps, StyleSheet }
 import { useGluestack } from '../gluestack-ui-provider';
 
 export interface BadgeProps extends ViewProps {
-  action?: 'info' | 'success' | 'warning' | 'error' | 'muted';
+  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple';
   variant?: 'solid' | 'outline';
 }
 
@@ -19,18 +19,20 @@ export function Badge({
 
   const colorMap = isDark
     ? {
-        info: { bg: 'rgba(30, 58, 138, 0.45)', text: '#93C5FD', border: '#1D4ED8' },
-        success: { bg: 'rgba(20, 83, 45, 0.45)', text: '#86EFAC', border: '#16A34A' },
-        warning: { bg: 'rgba(113, 63, 18, 0.45)', text: '#FDE047', border: '#CA8A04' },
-        error: { bg: 'rgba(127, 29, 29, 0.45)', text: '#FCA5A5', border: '#DC2626' },
-        muted: { bg: 'rgba(51, 65, 85, 0.45)', text: '#CBD5E1', border: '#475569' },
+        info: { bg: 'rgba(59, 130, 246, 0.22)', text: '#93C5FD' },
+        success: { bg: 'rgba(34, 197, 94, 0.22)', text: '#86EFAC' },
+        warning: { bg: 'rgba(249, 115, 22, 0.22)', text: '#FB923C' },
+        error: { bg: 'rgba(239, 68, 68, 0.22)', text: '#FCA5A5' },
+        muted: { bg: 'rgba(148, 163, 184, 0.2)', text: '#CBD5E1' },
+        purple: { bg: 'rgba(168, 85, 247, 0.22)', text: '#D8B4FE' },
       }[action]
     : {
-        info: { bg: '#EFF6FF', text: '#1D4ED8', border: '#BFDBFE' },
-        success: { bg: '#F0FDF4', text: '#15803D', border: '#BBF7D0' },
-        warning: { bg: '#FEFCE8', text: '#A16207', border: '#FEF08A' },
-        error: { bg: '#FEF2F2', text: '#B91C1C', border: '#FECACA' },
-        muted: { bg: '#F1F5F9', text: '#475569', border: '#E2E8F0' },
+        info: { bg: 'rgba(37, 99, 235, 0.12)', text: '#1D4ED8' },
+        success: { bg: 'rgba(22, 163, 74, 0.12)', text: '#15803D' },
+        warning: { bg: 'rgba(234, 88, 12, 0.14)', text: '#EA580C' },
+        error: { bg: 'rgba(220, 38, 38, 0.12)', text: '#B91C1C' },
+        muted: { bg: 'rgba(100, 116, 139, 0.12)', text: '#475569' },
+        purple: { bg: 'rgba(147, 51, 234, 0.12)', text: '#7E22CE' },
       }[action];
 
   return (
@@ -39,8 +41,7 @@ export function Badge({
         styles.badge,
         {
           backgroundColor: variant === 'solid' ? colorMap.bg : 'transparent',
-          borderColor: colorMap.border,
-          borderWidth: 1,
+          borderWidth: 0,
         },
         style,
       ]}
@@ -51,7 +52,7 @@ export function Badge({
 }
 
 export interface BadgeTextProps extends RNTextProps {
-  action?: 'info' | 'success' | 'warning' | 'error' | 'muted';
+  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple';
 }
 
 export function BadgeText({
@@ -67,16 +68,18 @@ export function BadgeText({
     ? {
         info: '#93C5FD',
         success: '#86EFAC',
-        warning: '#FDE047',
+        warning: '#FB923C',
         error: '#FCA5A5',
         muted: '#CBD5E1',
+        purple: '#D8B4FE',
       }[action]
     : {
         info: '#1D4ED8',
         success: '#15803D',
-        warning: '#A16207',
+        warning: '#EA580C',
         error: '#B91C1C',
         muted: '#475569',
+        purple: '#7E22CE',
       }[action];
 
   return (
