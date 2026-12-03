@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HStack, Heading, useGluestack } from '@/components/ui';
+import { HStack, Heading, IconButton, useBaseTheme } from '@/components/ui';
 import {
   ArrowLeftIcon,
   EditIcon,
@@ -32,14 +32,8 @@ export function AppHeader({
   rightAction = 'none',
   onRightPress,
 }: AppHeaderProps) {
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === 'dark';
+  const { colors } = useBaseTheme();
   const insets = useSafeAreaInsets();
-
-  const bgColor = isDark ? '#1E293B' : '#FFFFFF';
-  const borderColor = isDark ? '#334155' : '#E2E8F0';
-  const iconColor = isDark ? '#F8FAFC' : '#0F172A';
-  const neutralBtnBg = isDark ? '#334155' : '#F1F5F9';
 
   const renderRightButton = () => {
     if (rightAction === 'none' || !onRightPress) {
@@ -48,49 +42,41 @@ export function AppHeader({
 
     if (rightAction === 'add') {
       return (
-        <TouchableOpacity
+        <IconButton
+          variant="solid"
           onPress={onRightPress}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          style={[styles.circleBtn, { backgroundColor: '#2563EB' }]}>
-          <PlusIcon size={20} color="#FFFFFF" />
-        </TouchableOpacity>
+          icon={<PlusIcon size={18} color={colors.textInverse} />}
+        />
       );
     }
 
     if (rightAction === 'edit') {
       return (
-        <TouchableOpacity
+        <IconButton
+          variant="subtle"
           onPress={onRightPress}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
-          <EditIcon size={18} color={iconColor} />
-        </TouchableOpacity>
+          icon={<EditIcon size={16} color={colors.text} />}
+        />
       );
     }
 
     if (rightAction === 'more') {
       return (
-        <TouchableOpacity
+        <IconButton
+          variant="subtle"
           onPress={onRightPress}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
-          <MoreHorizontalIcon size={18} color={iconColor} />
-        </TouchableOpacity>
+          icon={<MoreHorizontalIcon size={16} color={colors.text} />}
+        />
       );
     }
 
     if (rightAction === 'profile') {
       return (
-        <TouchableOpacity
+        <IconButton
+          variant="subtle"
           onPress={onRightPress}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-          style={[styles.circleBtn, { backgroundColor: neutralBtnBg }]}>
-          <UserIcon size={18} color={iconColor} />
-        </TouchableOpacity>
+          icon={<UserIcon size={16} color={colors.text} />}
+        />
       );
     }
 
@@ -102,41 +88,34 @@ export function AppHeader({
       style={[
         styles.container,
         {
-          backgroundColor: bgColor,
-          borderBottomColor: borderColor,
+          backgroundColor: colors.bg,
+          borderBottomColor: colors.border,
           paddingTop: Math.max(insets.top, 8) + 4,
         },
       ]}>
       <HStack style={styles.bar}>
-        {/* Left item: Back button, leftAction (+), or empty placeholder */}
         <View style={styles.sideItem}>
           {showBack && onBack ? (
-            <TouchableOpacity
+            <IconButton
+              variant="ghost"
               onPress={onBack}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              activeOpacity={0.7}
-              style={styles.actionBtn}>
-              <ArrowLeftIcon size={22} color={iconColor} />
-            </TouchableOpacity>
+              icon={<ArrowLeftIcon size={20} color={colors.text} />}
+            />
           ) : leftAction === 'add' && onLeftPress ? (
-            <TouchableOpacity
+            <IconButton
+              variant="solid"
               onPress={onLeftPress}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              activeOpacity={0.7}
-              style={[styles.circleBtn, { backgroundColor: '#2563EB' }]}>
-              <PlusIcon size={20} color="#FFFFFF" />
-            </TouchableOpacity>
+              icon={<PlusIcon size={18} color={colors.textInverse} />}
+            />
           ) : null}
         </View>
 
-        {/* Center: Title */}
         <View style={styles.centerItem}>
-          <Heading size="md" weight="bold" numberOfLines={1} style={styles.titleText}>
+          <Heading size="md" weight="semibold" numberOfLines={1} style={styles.titleText}>
             {title}
           </Heading>
         </View>
 
-        {/* Right item: Contextual button or empty placeholder */}
         <View style={styles.sideItemRight}>{renderRightButton()}</View>
       </HStack>
     </View>
@@ -148,8 +127,8 @@ const styles = StyleSheet.create({
     width: '100%',
     borderBottomWidth: 1,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    minHeight: 52,
+    paddingVertical: 9,
+    minHeight: 50,
     justifyContent: 'center',
   },
   bar: {
@@ -158,12 +137,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sideItem: {
-    width: 44,
+    width: 40,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
   sideItemRight: {
-    width: 44,
+    width: 40,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
@@ -175,17 +154,5 @@ const styles = StyleSheet.create({
   },
   titleText: {
     textAlign: 'center',
-  },
-  actionBtn: {
-    padding: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  circleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

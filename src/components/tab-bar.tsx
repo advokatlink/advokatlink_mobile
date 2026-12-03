@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBaseColors } from "@/constants/theme";
 import { useGluestack } from "./ui/gluestack-ui-provider";
 import {
   BriefcaseIcon,
@@ -34,7 +35,6 @@ interface TabBarProps {
   role?: "lawyer" | "client" | null;
 }
 
-// Configured tabs for lawyer
 export const LAWYER_TABS: TabItemConfig[] = [
   { key: "timeline", label: "Головна", iconComponent: ClockIcon },
   { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
@@ -43,7 +43,6 @@ export const LAWYER_TABS: TabItemConfig[] = [
   { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
 ];
 
-// Configured tabs for client (identical for now as requested, separated in code)
 export const CLIENT_TABS: TabItemConfig[] = [
   { key: "timeline", label: "Головна", iconComponent: ClockIcon },
   { key: "cases", label: "Справи", iconComponent: BriefcaseIcon },
@@ -52,7 +51,6 @@ export const CLIENT_TABS: TabItemConfig[] = [
   { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
 ];
 
-// Reusable Tab Bar Renderer
 export function CommonTabBar({
   tabs,
   activeTab,
@@ -63,23 +61,21 @@ export function CommonTabBar({
   onTabChange: (tab: AppTabKey) => void;
 }) {
   const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const c = getBaseColors(colorMode === "dark");
   const insets = useSafeAreaInsets();
 
-  const bgColor = isDark ? "#1E293B" : "#FFFFFF";
-  const borderColor = isDark ? "#334155" : "#E2E8F0";
-  const activeColor = isDark ? "#60A5FA" : "#1D4ED8";
-  const inactiveColor = isDark ? "#94A3B8" : "#64748B";
+  const activeColor = c.text;
+  const inactiveColor = c.textTertiary;
 
   return (
     <View
       style={[
         styles.container,
         {
-          backgroundColor: bgColor,
-          borderTopColor: borderColor,
+          backgroundColor: c.bg,
+          borderTopColor: c.border,
           paddingBottom: Math.max(insets.bottom, 6),
-          height: 64 + Math.max(insets.bottom, 6),
+          height: 60 + Math.max(insets.bottom, 6),
         },
       ]}
     >
@@ -95,20 +91,20 @@ export function CommonTabBar({
             style={styles.tabButton}
           >
             <View style={styles.iconContainer}>
-              <Icon size={24} color={isActive ? activeColor : inactiveColor} />
+              <Icon size={22} color={isActive ? activeColor : inactiveColor} />
               {Boolean(tab.badge && tab.badge > 0) && (
-                <View style={styles.badge}>
+                <View style={[styles.badge, { backgroundColor: c.tags.error.text }]}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
               )}
             </View>
             <Text
               size="xs"
-              weight={isActive ? "bold" : "normal"}
+              weight={isActive ? "semibold" : "normal"}
               style={{
                 color: isActive ? activeColor : inactiveColor,
                 fontSize: 11,
-                marginTop: 4,
+                marginTop: 3,
               }}
             >
               {tab.label}
@@ -120,7 +116,6 @@ export function CommonTabBar({
   );
 }
 
-// Lawyer specific Tab Bar
 export function LawyerTabBar({
   activeTab,
   onTabChange,
@@ -135,7 +130,6 @@ export function LawyerTabBar({
   );
 }
 
-// Client specific Tab Bar
 export function ClientTabBar({
   activeTab,
   onTabChange,
@@ -150,7 +144,6 @@ export function ClientTabBar({
   );
 }
 
-// Root BottomTabBar component that delegates to LawyerTabBar or ClientTabBar
 export function BottomTabBar({
   activeTab,
   onTabChange,
@@ -179,23 +172,18 @@ export function BottomTabBar({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    height: 64,
+    height: 60,
     borderTopWidth: 1,
     paddingBottom: 6,
     paddingTop: 6,
     alignItems: "center",
     justifyContent: "space-around",
-    elevation: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
   },
   tabButton: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   iconContainer: {
     position: "relative",
@@ -206,10 +194,9 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -4,
     right: -10,
-    backgroundColor: "#EF4444",
     borderRadius: 9,
-    minWidth: 18,
-    height: 18,
+    minWidth: 17,
+    height: 17,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -220,6 +207,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     paddingTop: 0,
     alignItems: "flex-start",
-    transform: [{ translateY: -2 }],
+    transform: [{ translateY: -1 }],
   },
 });

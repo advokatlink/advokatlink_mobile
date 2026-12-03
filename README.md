@@ -1,56 +1,60 @@
-# Welcome to your Expo app 👋
+# «Мій адвокат»
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Мобільний застосунок особистого кабінету клієнта та адвоката (iOS & Android на **Expo / React Native**), мульти-тенантний бекенд на **Supabase** та легка веб-адмінка **Super Admin**.
 
-## Get started
+---
 
-1. Install dependencies
+## Склад репозиторію
 
+- **`src/`** — мобільний застосунок (Expo SDK 58, Expo Router, React Native 0.88, TypeScript, `@supabase/supabase-js`, `@tanstack/react-query`, `expo-secure-store`, `expo-local-authentication`).
+- **`backend/`** — міграції PostgreSQL (`0001`–`0004`), 8 Deno Edge Functions, `seed.sql`, SQL-тест ізоляції RLS та CLI-скрипт `create-workspace.mjs`.
+- **`admin-web/`** — окрема статична веб-адмінка Super Admin (HTML + CSS + ES Modules у стилі **shadcn/ui**) для керування воркспейсами, адвокатами та повторною відправкою OTP.
+
+---
+
+## Документація
+
+- **[SPECIFICATION.md](SPECIFICATION.md)** — функціональна специфікація, ролі, модулі, екрани та статус реалізації.
+- **[BACKEND_SPECIFICATION.md](BACKEND_SPECIFICATION.md)** — архітектура бекенду, схема 15 таблиць PostgreSQL, Multi-Tenant RLS, Edge Functions та потоки онбордингу.
+- **[BACKEND_GUIDE.md](BACKEND_GUIDE.md)** — операційний гайд по розгорнутому проєкту Supabase Cloud, Resend SMTP, веб-адмінці та командам деплою.
+- **[backend/README.md](backend/README.md)** — інструкція розгортання бекенду в Supabase Cloud та локально через Docker.
+
+---
+
+## Швидкий старт
+
+### 1. Мобільний застосунок (Expo)
+
+1. Встановіть залежності:
    ```bash
    npm install
    ```
-
-2. Start the app
-
+2. Створіть `.env.local` у корені проєкту на основі [.env.example](.env.example):
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
+   ```
+3. Запустіть Metro Bundler:
    ```bash
-   npx expo start
+   npx expo start -c --max-workers 1
+   ```
+4. Перевірка коду:
+   ```bash
+   npx expo lint
+   npx tsc --noEmit
    ```
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### 2. Веб-адмінка Super Admin (`admin-web/`)
 
 ```bash
-npm run reset-project
+npx serve admin-web
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### 3. Деплой міграцій та Edge Functions у Supabase Cloud
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npx supabase login --token <your_token>
+npx supabase link --project-ref <your-project-ref> --workdir backend
+npx supabase db push --remote --workdir backend
+npx supabase functions deploy --workdir backend
+```

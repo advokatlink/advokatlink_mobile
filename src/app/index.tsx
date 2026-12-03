@@ -99,8 +99,8 @@ export default function AppMainScreen() {
   const servicesNavBackRef = useRef<(() => boolean) | null>(null);
   const servicesHeaderActionRef = useRef<(() => void) | null>(null);
 
-  // Dynamic colors for theme
-  const bgScreen = isDark ? "#0F172A" : "#F8FAFC";
+  // Dynamic colors for Base theme
+  const bgScreen = isDark ? "#191919" : "#FFFFFF";
 
   // Calculate unread count for badge
   const unreadCount = clients.reduce((acc, c) => acc + c.unreadCount, 0);
@@ -142,7 +142,7 @@ export default function AppMainScreen() {
         ]}
       >
         <StatusBar style={isDark ? "light" : "dark"} />
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={isDark ? "#E3E3E3" : "#37352F"} />
       </SafeAreaView>
     );
   }
@@ -457,13 +457,15 @@ export default function AppMainScreen() {
           )}
         </View>
 
-        {/* Bottom Tab Bar with 5 tabs extending to bottom */}
-        <BottomTabBar
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          unreadCount={role === "lawyer" ? unreadCount : 0}
-          role={role}
-        />
+        {/* Hide Bottom Tab Bar while inside an active chat so keyboard pushes input cleanly */}
+        {!(activeTab === "messages" && Boolean(activeChatClientId)) && (
+          <BottomTabBar
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            unreadCount={role === "lawyer" ? unreadCount : 0}
+            role={role}
+          />
+        )}
       </View>
     );
   }

@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { useColorScheme, View, StyleSheet } from 'react-native';
+import { BasePalette } from '@/constants/theme';
 
 export type GluestackThemeMode = 'light' | 'dark' | 'system';
 
@@ -39,9 +40,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   light: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: BasePalette.light.bg,
   },
   dark: {
-    backgroundColor: '#0F172A',
+    backgroundColor: BasePalette.dark.bg,
   },
 });

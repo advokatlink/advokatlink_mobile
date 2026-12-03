@@ -1,10 +1,15 @@
+import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
   Button,
   ButtonText,
   Card,
+  EmptyState,
+  FilterSearchBar,
+  FormScreenLayout,
   Heading,
+  Input,
   HStack,
   Text,
   useGluestack,
@@ -12,13 +17,9 @@ import {
 } from "@/components/ui";
 import {
   ChatIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   MailIcon,
   PhoneIcon,
-  SearchIcon,
   UserIcon,
-  XIcon,
 } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { ClientContact } from "@/data/mock-data";
@@ -29,7 +30,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -71,8 +71,6 @@ export function ClientsScreen({
   const isDark = colorMode === "dark";
 
   // Top filter & search bar state
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [clientFilter, setClientFilter] = useState<
     "Всі" | "Зі справами" | "Без справ"
   >("Всі");
@@ -80,6 +78,7 @@ export function ClientsScreen({
 
   // Create client form state
   const [isCreatingClient, setIsCreatingClient] = useState(false);
+  const [isSubmittingClient, setIsSubmittingClient] = useState(false);
   const [newClientName, setNewClientName] = useState("");
   const [newClientPhone, setNewClientPhone] = useState("");
   const [newClientEmail, setNewClientEmail] = useState("");
@@ -158,145 +157,83 @@ export function ClientsScreen({
   }, [moreTriggerRef, selectedClient, onOpenChatWithClient]);
 
   // Theme colors
-  const iconBg = isDark ? "#1E293B" : "#EFF6FF";
-  const iosAvatarBg = isDark ? "#636366" : "#8E8E93";
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
+  const iconBg = isDark ? "#202020" : "#E7F3F8";
+  const iosAvatarBg = isDark ? "#787774" : "#9B9A97";
 
   const handleCreateClient = async () => {
+    if (isSubmittingClient) return;
     if (!newClientName.trim()) {
-      Alert.alert("Помилка", "Вкажіть ПІБ або назву клієнта");
+      toast.error("Помилка", "Вкажіть ПІБ або назву клієнта");
       return;
     }
-    const result = await addClient({
-      name: newClientName.trim(),
-      phone: newClientPhone.trim(),
-      email: newClientEmail.trim(),
-    });
-    if (result.error) {
-      Alert.alert("Помилка", result.error);
-      return;
-    }
-    setIsCreatingClient(false);
-    if (result.otpSent) {
-      Alert.alert(
-        "Запрошення надіслано",
-        `Клієнту на пошту ${newClientEmail.trim()} надіслано 6-значний OTP-код для першого входу та створення пароля.`
-      );
-    } else if (result.inviteCode) {
-      const shareText = `Запрошення до кабінету «Мій адвокат».\nEmail: ${newClientEmail.trim()}\nКод: ${result.inviteCode}`;
-      Alert.alert(
-        "Клієнта додано",
-        `Клієнта додано до кабінету, але OTP не вдалося надіслати автоматично (${result.otpError ?? "перевірте SMTP"}). Клієнт може запросити OTP у застосунку на вкладці «Увійти за OTP».`,
-        [
-          { text: "Закрити", style: "cancel" },
-          {
-            text: "Поділитися",
-            onPress: () => {
-              void Share.share({ message: shareText });
+    setIsSubmittingClient(true);
+    try {
+      const result = await addClient({
+        name: newClientName.trim(),
+        phone: newClientPhone.trim(),
+        email: newClientEmail.trim(),
+      });
+      if (result.error) {
+        toast.error("Помилка", result.error);
+        return;
+      }
+      setIsCreatingClient(false);
+      if (result.otpSent) {
+        toast.success("Запрошення надіслано", `Клієнту на пошту ${newClientEmail.trim()} надіслано 6-значний OTP-код для першого входу та створення пароля.`);
+      } else if (result.inviteCode) {
+        const shareText = `Запрошення до кабінету «Мій адвокат».\nEmail: ${newClientEmail.trim()}\nКод: ${result.inviteCode}`;
+        Alert.alert(
+          "Клієнта додано",
+          `Клієнта додано до кабінету, але OTP не вдалося надіслати автоматично (${result.otpError ?? "перевірте SMTP"}). Клієнт може запросити OTP у застосунку на вкладці «Увійти за OTP».`,
+          [
+            { text: "Закрити", style: "cancel" },
+            {
+              text: "Поділитися",
+              onPress: () => {
+                void Share.share({ message: shareText });
+              },
             },
-          },
-        ]
-      );
-    } else {
-      Alert.alert("Додано", "Нового клієнта успішно додано!");
+          ]
+        );
+      } else {
+        toast.success("Додано", "Нового клієнта успішно додано!");
+      }
+    } finally {
+      setIsSubmittingClient(false);
     }
   };
 
   // CREATE CLIENT FORM VIEW
   if (isCreatingClient) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.clientCard}>
-          <VStack space="md">
-            <Heading size="md">Новий клієнт</Heading>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                ПІБ або назва компанії:
-              </Text>
-              <TextInput
-                placeholder="напр. Іван Петренко"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newClientName}
-                onChangeText={setNewClientName}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Телефон:
-              </Text>
-              <TextInput
-                placeholder="+380..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                keyboardType="phone-pad"
-                value={newClientPhone}
-                onChangeText={setNewClientPhone}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Email:
-              </Text>
-              <TextInput
-                placeholder="client@example.com"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={newClientEmail}
-                onChangeText={setNewClientEmail}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <HStack space="sm" style={styles.formButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsCreatingClient(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleCreateClient}
-              >
-                <ButtonText>Додати клієнта</ButtonText>
-              </Button>
-            </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+      <FormScreenLayout
+        submitLabel="Додати клієнта"
+        isSubmitting={isSubmittingClient}
+        onCancel={() => setIsCreatingClient(false)}
+        onSubmit={() => void handleCreateClient()}
+      >
+        <Input
+          label="ПІБ або назва компанії"
+          placeholder="Введіть ім'я клієнта"
+          value={newClientName}
+          onChangeText={setNewClientName}
+        />
+        <Input
+          label="Телефон"
+          placeholder="+380..."
+          keyboardType="phone-pad"
+          value={newClientPhone}
+          onChangeText={setNewClientPhone}
+        />
+        <Input
+          label="Email"
+          placeholder="client@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          value={newClientEmail}
+          onChangeText={setNewClientEmail}
+        />
+      </FormScreenLayout>
     );
   }
 
@@ -312,14 +249,14 @@ export function ClientsScreen({
     );
 
     return (
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
         {/* Client Contacts Card with quick communication buttons */}
         <VStack space="md">
           <Card variant="elevated" style={styles.clientCard}>
             <VStack space="sm">
               <HStack space="sm" style={styles.clientHeader}>
                 <View style={[styles.avatarCircle, { backgroundColor: iconBg }]}>
-                  <UserIcon size={24} color="#2563EB" />
+                  <UserIcon size={24} color="#2383E2" />
                 </View>
                 <VStack space="2xs" style={styles.flex1}>
                   <Heading size="md">{selectedClient.name}</Heading>
@@ -354,10 +291,7 @@ export function ClientsScreen({
                     if (onOpenChatWithClient) {
                       onOpenChatWithClient(selectedClient.id);
                     } else {
-                      Alert.alert(
-                        "Чат",
-                        `Відкриття чату з ${selectedClient.name}`
-                      );
+                      toast.info("Чат", `Відкриття чату з ${selectedClient.name}`);
                     }
                   }}
                 >
@@ -374,21 +308,18 @@ export function ClientsScreen({
                   style={styles.flex1}
                   onPress={() => {
                     if (!selectedClient.email) {
-                      Alert.alert("Помилка", "Email не вказано");
+                      toast.error("Помилка", "Email не вказано");
                       return;
                     }
                     Linking.openURL(`mailto:${selectedClient.email}`).catch(() =>
-                      Alert.alert(
-                        "Помилка",
-                        "Не вдалося відкрити поштовий клієнт"
-                      )
+                      toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
                     );
                   }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <MailIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Email</ButtonText>
                   </HStack>
@@ -401,18 +332,18 @@ export function ClientsScreen({
                   style={styles.flex1}
                   onPress={() => {
                     if (!selectedClient.phone) {
-                      Alert.alert("Помилка", "Телефон не вказано");
+                      toast.error("Помилка", "Телефон не вказано");
                       return;
                     }
                     Linking.openURL(`tel:${selectedClient.phone}`).catch(() =>
-                      Alert.alert("Помилка", "Не вдалося здійснити дзвінок")
+                      toast.error("Помилка", "Не вдалося здійснити дзвінок")
                     );
                   }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <PhoneIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Дзвінок</ButtonText>
                   </HStack>
@@ -450,7 +381,7 @@ export function ClientsScreen({
                         <Text
                           size="xs"
                           weight="bold"
-                          style={{ color: "#2563EB" }}
+                          style={{ color: "#2383E2" }}
                         >
                           Справа № {c.caseNumber}
                         </Text>
@@ -517,147 +448,37 @@ export function ClientsScreen({
     return true;
   });
 
-  // LIST VIEW: Standard filter/search bar + client cards
+  // LIST VIEW: Unified Base FilterSearchBar + client cards
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Top Bar: Left = Filter Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
-      <HStack space="xs" style={styles.topActionsRow}>
-        {isSearchOpen ? (
-          <HStack
-            space="xs"
-            style={[
-              styles.slidingSearchBar,
-              {
-                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                borderColor: "#2563EB",
-              },
-            ]}
-          >
-            <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
-            <TextInput
-              autoFocus
-              placeholder="Пошук клієнта, телефону, email..."
-              placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              style={[styles.searchInput, { color: inputColor }]}
-            />
-          </HStack>
-        ) : (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-            style={styles.filterExpandBtn}
-          >
-            <HStack space="xs" style={styles.alignCenterY}>
-              <Text size="sm" weight="bold">
-                {clientFilter === "Всі"
-                  ? `Всі клієнти (${clients.length})`
-                  : `${clientFilter} (${filteredClients.length})`}
-              </Text>
-              {isFilterPanelOpen ? (
-                <ChevronUpIcon
-                  size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
-                />
-              ) : (
-                <ChevronDownIcon
-                  size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
-                />
-              )}
-            </HStack>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => {
-            if (isSearchOpen) {
-              setSearchQuery("");
-              setIsSearchOpen(false);
-            } else {
-              setIsSearchOpen(true);
-            }
-          }}
-          style={[
-            styles.circleSearchBtn,
-            {
-              backgroundColor: isSearchOpen
-                ? isDark
-                  ? "#334155"
-                  : "#E2E8F0"
-                : isDark
-                ? "#1E293B"
-                : "#F1F5F9",
-              borderColor: inputBorder,
-            },
-          ]}
-        >
-          {isSearchOpen ? (
-            <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
-          ) : (
-            <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
-          )}
-        </TouchableOpacity>
-      </HStack>
-
-      {/* Expandable Filter Panel */}
-      {isFilterPanelOpen && (
-        <View style={styles.filterPanelCard}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <HStack space="xs">
-              {(["Всі", "Зі справами", "Без справ"] as const).map((flt) => {
-                const isActive = clientFilter === flt;
-                return (
-                  <TouchableOpacity
-                    key={flt}
-                    onPress={() => setClientFilter(flt)}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.filterChip,
-                      {
-                        backgroundColor: isActive
-                          ? isDark
-                            ? "#1E3A8A"
-                            : "#DBEAFE"
-                          : inputBg,
-                        borderColor: isActive ? "#2563EB" : inputBorder,
-                      },
-                    ]}
-                  >
-                    <Text
-                      size="xs"
-                      weight={isActive ? "bold" : "normal"}
-                      style={{
-                        color: isActive
-                          ? isDark
-                            ? "#93C5FD"
-                            : "#1D4ED8"
-                          : isDark
-                          ? "#CBD5E1"
-                          : "#475569",
-                      }}
-                    >
-                      {flt}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </HStack>
-          </ScrollView>
-        </View>
-      )}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
+      <FilterSearchBar
+        summaryLabel={
+          clientFilter === "Всі"
+            ? `Всі клієнти (${clients.length})`
+            : `${clientFilter} (${filteredClients.length})`
+        }
+        options={[
+          { value: "Всі", label: "Всі" },
+          { value: "Зі справами", label: "Зі справами" },
+          { value: "Без справ", label: "Без справ" },
+        ]}
+        selectedFilter={clientFilter}
+        onSelectFilter={setClientFilter}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Пошук клієнта, телефону, email..."
+      />
 
       <VStack space="sm">
         {filteredClients.length === 0 ? (
-          <Card variant="elevated">
-            <Text size="sm" subtle>
-              {clients.length === 0
-                ? "Список клієнтів порожній."
-                : "Клієнтів за цими критеріями не знайдено."}
-            </Text>
-          </Card>
+          <EmptyState
+            icon={<UserIcon size={26} color={isDark ? "#6B6B6B" : "#9B9A97"} />}
+            title={
+              clients.length === 0
+                ? "Список клієнтів порожній"
+                : "Клієнтів за цими критеріями не знайдено"
+            }
+          />
         ) : (
           filteredClients.map((client) => {
             const clientCasesCount = getClientCasesCount(client);
@@ -720,11 +541,11 @@ const styles = StyleSheet.create({
   },
   listItemCard: {
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   clientCard: {
     padding: 16,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   clientHeader: {
     alignItems: "center",
@@ -826,7 +647,7 @@ const styles = StyleSheet.create({
   },
   caseCard: {
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 8,
     marginBottom: 8,
   },
   justifyBetween: {

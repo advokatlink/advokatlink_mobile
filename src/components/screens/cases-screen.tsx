@@ -1,13 +1,24 @@
+import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
   Box,
   Button,
+  ButtonIcon,
   ButtonText,
   Card,
+  Chip,
+  DatePickerField,
+  TimePickerField,
+  EmptyState,
+  FormScreenLayout,
   Heading,
   HStack,
+  Input,
+  ModalSheet,
+  SelectDropdown,
   Text,
+  useBaseTheme,
   useGluestack,
   VStack,
 } from "@/components/ui";
@@ -18,10 +29,12 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   EditIcon,
+  ExternalLinkIcon,
   FileTextIcon,
   LockIcon,
   MailIcon,
   PhoneIcon,
+  PlusIcon,
   ReceiptIcon,
   SearchIcon,
   UserIcon,
@@ -81,6 +94,7 @@ export function CasesScreen({
 }: CasesScreenProps) {
   const {
     cases,
+    clients,
     updateCase,
     updateCasePublicState,
     addNoteToCase,
@@ -95,9 +109,15 @@ export function CasesScreen({
     updateInvoice,
     markInvoicePaid,
     cancelInvoice,
+    deleteCase,
+    deleteNoteInCase,
+    deleteHearingInCase,
+    deleteTaskInCase,
+    deleteInvoice,
   } = useAppData();
   const { role, user, lawyerProfile } = useRole();
   const { colorMode } = useGluestack();
+  const { colors } = useBaseTheme();
   const isDark = colorMode === "dark";
 
   // Filter cases for client vs lawyer
@@ -153,12 +173,17 @@ export function CasesScreen({
   // Form screens state (instead of Modal popups)
   // Form: Create Case
   const [isCreateCaseOpen, setIsCreateCaseOpen] = useState(false);
+  const [isSubmittingCase, setIsSubmittingCase] = useState(false);
   const [newCaseNumber, setNewCaseNumber] = useState("");
   const [newCaseTitle, setNewCaseTitle] = useState("");
+  const [newCaseClientId, setNewCaseClientId] = useState<string | null>(null);
   const [newCaseType, setNewCaseType] = useState<
     "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна"
   >("Цивільна");
-  const [newCaseClientName, setNewCaseClientName] = useState("");
+
+  // Modal: Add / Edit Google Drive folder URL
+  const [isDriveModalOpen, setIsDriveModalOpen] = useState(false);
+  const [driveUrlInput, setDriveUrlInput] = useState("");
 
   // Form: Edit Case
   const [isEditCaseOpen, setIsEditCaseOpen] = useState(false);
@@ -186,7 +211,7 @@ export function CasesScreen({
   // Form: Add / Propose Task in Case
   const [isProposeTaskOpen, setIsProposeTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDueDate, setNewTaskDueDate] = useState("2026-11-20");
+  const [newTaskDueDate, setNewTaskDueDate] = useState(() => getLocalTodayStr());
 
   // Form: Edit Task in Case
   const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
@@ -201,8 +226,9 @@ export function CasesScreen({
   const [newHearingType, setNewHearingType] = useState(
     "Розгляд справи по суті"
   );
-  const [newHearingDate, setNewHearingDate] = useState("2026-11-25");
-  const [newHearingTime, setNewHearingTime] = useState("10:00 - 11:30");
+  const [newHearingDate, setNewHearingDate] = useState(() => getLocalTodayStr());
+  const [newHearingStartTime, setNewHearingStartTime] = useState("10:00");
+  const [newHearingEndTime, setNewHearingEndTime] = useState("");
   const [newHearingCourt, setNewHearingCourt] = useState("");
   const [newHearingAddress, setNewHearingAddress] = useState("");
   const [newHearingRoom, setNewHearingRoom] = useState("");
@@ -219,7 +245,7 @@ export function CasesScreen({
   const [newInvoiceService, setNewInvoiceService] = useState(
     "Представництво інтересів у суді"
   );
-  const [newInvoiceDueDate, setNewInvoiceDueDate] = useState("2026-12-01");
+  const [newInvoiceDueDate, setNewInvoiceDueDate] = useState(() => getLocalTodayStr());
 
   // Form: Edit Invoice
   const [isEditInvoiceOpen, setIsEditInvoiceOpen] = useState(false);
@@ -422,7 +448,10 @@ export function CasesScreen({
       if (selectedHearing) {
         headerActionRef.current = null;
       } else {
-        headerActionRef.current = () => setIsAddHearingOpen(true);
+        headerActionRef.current = () => {
+          setNewHearingDate((prev) => prev || getLocalTodayStr());
+          setIsAddHearingOpen(true);
+        };
       }
       return;
     }
@@ -433,7 +462,10 @@ export function CasesScreen({
           invoices.find((i) => i.id === selectedInvoice.id) ?? selectedInvoice;
         headerActionRef.current = () => handleOpenEditInvoice(currentInv);
       } else {
-        headerActionRef.current = () => setIsCreateInvoiceOpen(true);
+        headerActionRef.current = () => {
+          setNewInvoiceDueDate((prev) => prev || getLocalTodayStr());
+          setIsCreateInvoiceOpen(true);
+        };
       }
       return;
     }
@@ -449,7 +481,10 @@ export function CasesScreen({
           headerActionRef.current = null;
         }
       } else {
-        headerActionRef.current = () => setIsProposeTaskOpen(true);
+        headerActionRef.current = () => {
+          setNewTaskDueDate((prev) => prev || getLocalTodayStr());
+          setIsProposeTaskOpen(true);
+        };
       }
       return;
     }
@@ -472,7 +507,7 @@ export function CasesScreen({
 
   const handleSaveEditCase = () => {
     if (!selectedCase || !editCaseTitle.trim() || !editCaseNumber.trim()) {
-      Alert.alert("Помилка", "Заповніть назву та номер справи.");
+      toast.error("Помилка", "Заповніть назву та номер справи.");
       return;
     }
     updateCase(selectedCase.id, {
@@ -491,32 +526,35 @@ export function CasesScreen({
         : null
     );
     setIsEditCaseOpen(false);
-    Alert.alert("Оновлено", "Дані справи успішно змінено!");
+    toast.success("Оновлено", "Дані справи успішно змінено!");
   };
 
   const handleCreateCase = () => {
-    if (
-      !newCaseNumber.trim() ||
-      !newCaseTitle.trim() ||
-      !newCaseClientName.trim()
-    ) {
-      Alert.alert(
-        "Помилка",
-        "Будь ласка, заповніть номер справи, назву та клієнта."
-      );
+    if (isSubmittingCase) return;
+    const chosenClient = clients.find((c) => c.id === newCaseClientId);
+    if (!newCaseNumber.trim() || !newCaseTitle.trim() || !chosenClient) {
+      toast.error("Помилка", "Будь ласка, заповніть номер справи, назву та оберіть клієнта.");
       return;
     }
-    addCase({
-      caseNumber: newCaseNumber.trim(),
-      title: newCaseTitle.trim(),
-      caseType: newCaseType,
-      clientName: newCaseClientName.trim(),
-    });
-    setIsCreateCaseOpen(false);
-    setNewCaseNumber("");
-    setNewCaseTitle("");
-    setNewCaseClientName("");
-    Alert.alert("Створено", "Нову справу успішно додано!");
+    setIsSubmittingCase(true);
+    try {
+      addCase({
+        caseNumber: newCaseNumber.trim(),
+        title: newCaseTitle.trim(),
+        caseType: newCaseType,
+        clientId: chosenClient.id,
+        clientName: chosenClient.name,
+        clientPhone: chosenClient.phone,
+        clientEmail: chosenClient.email,
+      });
+      setIsCreateCaseOpen(false);
+      setNewCaseNumber("");
+      setNewCaseTitle("");
+      setNewCaseClientId(null);
+      toast.success("Створено", "Нову справу успішно додано!");
+    } finally {
+      setIsSubmittingCase(false);
+    }
   };
 
   const handleSavePublicState = () => {
@@ -527,7 +565,7 @@ export function CasesScreen({
     );
     setIsEditStateOpen(false);
     setNewStateText("");
-    Alert.alert("Успіх", "Стан справи оновлено!");
+    toast.success("Успіх", "Стан справи оновлено!");
   };
 
   const handleAddNote = () => {
@@ -535,7 +573,7 @@ export function CasesScreen({
     addNoteToCase(selectedCase.id, newNoteText.trim());
     setIsAddNoteOpen(false);
     setNewNoteText("");
-    Alert.alert("Збережено", "Особисту нотатку додано до справи!");
+    toast.success("Збережено", "Особисту нотатку додано до справи!");
   };
 
   const handleOpenEditNote = (note: { id: string; text: string }) => {
@@ -548,12 +586,12 @@ export function CasesScreen({
     updateNoteInCase(selectedCase.id, editingNote.id, editNoteText.trim());
     setEditingNote(null);
     setEditNoteText("");
-    Alert.alert("Оновлено", "Нотатку успішно відредаговано!");
+    toast.success("Оновлено", "Нотатку успішно відредаговано!");
   };
 
   const handleProposeTask = () => {
     if (!selectedCase || !newTaskTitle.trim()) {
-      Alert.alert("Помилка", "Введіть опис задачі.");
+      toast.error("Помилка", "Введіть опис задачі.");
       return;
     }
     proposeTask(
@@ -563,37 +601,37 @@ export function CasesScreen({
     );
     setIsProposeTaskOpen(false);
     setNewTaskTitle("");
-    Alert.alert(
-      "Збережено",
-      role === "lawyer"
+    toast.success("Збережено", role === "lawyer"
         ? "Задачу додано до справи!"
-        : "Вашу задачу надіслано адвокату на розгляд!"
-    );
+        : "Вашу задачу надіслано адвокату на розгляд!");
   };
 
   const handleSaveEditTaskInCase = () => {
     if (!selectedCase || !selectedTaskId || !editTaskTitle.trim()) {
-      Alert.alert("Помилка", "Введіть опис задачі.");
+      toast.error("Помилка", "Введіть опис задачі.");
       return;
     }
     updateTaskInCase(selectedCase.id, selectedTaskId, {
       title: editTaskTitle.trim(),
-      dueDate: editTaskDueDate.trim() || "2026-11-20",
+      dueDate: editTaskDueDate.trim() || getLocalTodayStr(),
       status: editTaskStatus,
     });
     setIsEditTaskOpen(false);
-    Alert.alert("Оновлено", "Задачу успішно відредаговано!");
+    toast.success("Оновлено", "Задачу успішно відредаговано!");
   };
 
   const handleAddHearing = () => {
-    if (!selectedCase || !newHearingCourt.trim() || !newHearingDate.trim()) {
-      Alert.alert("Помилка", "Вкажіть назву суду та дату засідання.");
+    if (!selectedCase || !newHearingCourt.trim() || !newHearingDate.trim() || !newHearingStartTime.trim()) {
+      toast.error("Помилка", "Вкажіть назву суду, дату та час початку засідання.");
       return;
     }
+    const formattedTime = newHearingEndTime.trim()
+      ? `${newHearingStartTime.trim()} - ${newHearingEndTime.trim()}`
+      : newHearingStartTime.trim();
     addHearingToCase(selectedCase.id, {
       hearingType: newHearingType.trim(),
       date: newHearingDate.trim(),
-      time: newHearingTime.trim(),
+      time: formattedTime,
       court: newHearingCourt.trim(),
       address: newHearingAddress.trim() || undefined,
       room: newHearingRoom.trim() || "Зал судових засідань",
@@ -611,27 +649,24 @@ export function CasesScreen({
     setNewHearingRoom("");
     setNewHearingJudge("");
     setNewHearingVkzUrl("");
-    Alert.alert("Успіх", "Засідання успішно призначено та збережено!");
+    toast.success("Успіх", "Засідання успішно призначено та збережено!");
   };
 
   const handleSyncToCalendar = () => {
     if (!selectedCase) return;
     const hearingsCount = selectedCase.hearings.length;
     if (hearingsCount === 0) {
-      Alert.alert("Календар", "У цій справі ще немає засідань для експорту.");
+      toast.info("Календар", "У цій справі ще немає засідань для експорту.");
       return;
     }
-    Alert.alert(
-      "Синхронізація з календарем",
-      `Розклад (${hearingsCount} засідань) справи № ${selectedCase.caseNumber} успішно експортовано в системний календар телефону!`
-    );
+    toast.info("Синхронізація з календарем", `Розклад (${hearingsCount} засідань) справи № ${selectedCase.caseNumber} успішно експортовано в системний календар телефону!`);
   };
 
   const handleCreateInvoiceSubmit = () => {
     if (!selectedCase) return;
     const num = parseFloat(newInvoiceAmount);
     if (!num || num <= 0) {
-      Alert.alert("Помилка", "Вкажіть коректну суму.");
+      toast.error("Помилка", "Вкажіть коректну суму.");
       return;
     }
     createInvoice({
@@ -646,14 +681,14 @@ export function CasesScreen({
     setIsCreateInvoiceOpen(false);
     setNewInvoiceAmount("12000");
     setNewInvoiceNumber("");
-    Alert.alert("Створено", "Новий рахунок успішно виставлено!");
+    toast.success("Створено", "Новий рахунок успішно виставлено!");
   };
 
   const handleSaveEditInvoice = () => {
     if (!selectedInvoice) return;
     const num = parseFloat(editInvoiceAmount);
     if (!num || num <= 0) {
-      Alert.alert("Помилка", "Вкажіть коректну суму.");
+      toast.error("Помилка", "Вкажіть коректну суму.");
       return;
     }
     updateInvoice(selectedInvoice.id, {
@@ -676,15 +711,15 @@ export function CasesScreen({
         : null
     );
     setIsEditInvoiceOpen(false);
-    Alert.alert("Оновлено", "Рахунок успішно відредаговано!");
+    toast.success("Оновлено", "Рахунок успішно відредаговано!");
   };
 
   // Helper colors
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
-  const sectionBtnBg = isDark ? "#1E293B" : "#FFFFFF";
-  const sectionBtnBorder = isDark ? "#334155" : "#E2E8F0";
+  const inputBg = isDark ? "#252525" : "#F7F6F3";
+  const inputColor = isDark ? "#E3E3E3" : "#37352F";
+  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
+  const sectionBtnBg = isDark ? "#202020" : "#FFFFFF";
+  const sectionBtnBorder = isDark ? "#2F2F2F" : "#E9E9E7";
 
   // ============================================================================
   // SEPARATE FULL-SCREEN FORM VIEWS (Replacing all Modals)
@@ -693,148 +728,62 @@ export function CasesScreen({
   // FORM 1: Create New Case
   if (isCreateCaseOpen) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.detailCard}>
-          <VStack space="md">
-            <Heading size="md">Створити нову справу</Heading>
+      <FormScreenLayout
+        submitLabel="Створити"
+        isSubmitting={isSubmittingCase}
+        onCancel={() => setIsCreateCaseOpen(false)}
+        onSubmit={handleCreateCase}
+      >
+        <Input
+          label="Номер справи"
+          placeholder="Введіть номер"
+          value={newCaseNumber}
+          onChangeText={setNewCaseNumber}
+        />
 
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Номер справи (судовий індекс)
-              </Text>
-              <TextInput
-                placeholder="напр. 757/12345/26"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newCaseNumber}
-                onChangeText={setNewCaseNumber}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
+        <Input
+          label="Назва справи"
+          placeholder="Назва справи"
+          value={newCaseTitle}
+          onChangeText={setNewCaseTitle}
+        />
+
+        <SelectDropdown
+          label="Клієнт"
+          placeholder="Оберіть клієнта"
+          value={newCaseClientId}
+          onChange={(clientId) => setNewCaseClientId(clientId)}
+          options={clients.map((c) => ({
+            value: c.id,
+            label: c.name,
+            subtitle: c.email || c.phone || undefined,
+          }))}
+          emptyText="Немає клієнтів. Спочатку додайте клієнта у розділі «Клієнти»."
+        />
+
+        <VStack space="xs">
+          <Text size="xs" subtle weight="medium">
+            Категорія справи
+          </Text>
+          <HStack space="xs" style={{ flexWrap: "wrap", gap: 6 }}>
+            {(
+              [
+                "Цивільна",
+                "Господарська",
+                "Кримінальна",
+                "Адміністративна",
+              ] as const
+            ).map((type) => (
+              <Chip
+                key={type}
+                label={type}
+                selected={newCaseType === type}
+                onPress={() => setNewCaseType(type)}
               />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Назва справи / Суть спору
-              </Text>
-              <TextInput
-                placeholder="напр. Стягнення заборгованості за договором..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newCaseTitle}
-                onChangeText={setNewCaseTitle}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                ПІБ Клієнта / Компанія
-              </Text>
-              <TextInput
-                placeholder="напр. ТОВ «Альфа» (Петренко П.В.)"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newCaseClientName}
-                onChangeText={setNewCaseClientName}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Категорія справи
-              </Text>
-              <HStack space="xs" style={{ flexWrap: "wrap", gap: 6 }}>
-                {(
-                  [
-                    "Цивільна",
-                    "Господарська",
-                    "Кримінальна",
-                    "Адміністративна",
-                  ] as const
-                ).map((type) => {
-                  const isSelected = newCaseType === type;
-                  return (
-                    <TouchableOpacity
-                      key={type}
-                      onPress={() => setNewCaseType(type)}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isSelected
-                            ? isDark
-                              ? "#1E3A8A"
-                              : "#DBEAFE"
-                            : inputBg,
-                          borderColor: isSelected
-                            ? isDark
-                              ? "#3B82F6"
-                              : "#2563EB"
-                            : inputBorder,
-                        },
-                      ]}
-                    >
-                      <Text
-                        size="xs"
-                        weight={isSelected ? "bold" : "normal"}
-                        style={{
-                          color: isSelected
-                            ? isDark
-                              ? "#93C5FD"
-                              : "#1D4ED8"
-                            : isDark
-                            ? "#CBD5E1"
-                            : "#334155",
-                        }}
-                      >
-                        {type}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </HStack>
-            </VStack>
-
-            <HStack space="sm" style={styles.modalButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsCreateCaseOpen(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleCreateCase}
-              >
-                <ButtonText>Створити</ButtonText>
-              </Button>
-            </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+            ))}
+          </HStack>
+        </VStack>
+      </FormScreenLayout>
     );
   }
 
@@ -848,967 +797,642 @@ export function CasesScreen({
 
     // FORM 2: Edit Case
     if (isEditCaseOpen) {
+      const handleDeleteCase = () => {
+        Alert.alert(
+          "Видалити справу?",
+          "Справу буде переміщено в архів (Soft Delete).",
+          [
+            { text: "Скасувати", style: "cancel" },
+            {
+              text: "Видалити",
+              style: "destructive",
+              onPress: () => {
+                deleteCase(currentCase.id);
+                setIsEditCaseOpen(false);
+                setSelectedCase(null);
+                toast.success("Видалено", "Справу видалено.");
+              },
+            },
+          ]
+        );
+      };
+
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Редагувати справу</Heading>
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setIsEditCaseOpen(false)}
+          onSubmit={handleSaveEditCase}
+          onDelete={role === "lawyer" ? handleDeleteCase : undefined}
+          deleteLabel="Видалити справу"
+        >
+          <Input
+            label="Номер справи"
+            placeholder="Введіть номер"
+            value={editCaseNumber}
+            onChangeText={setEditCaseNumber}
+          />
 
-              <VStack space="xs">
-                <Text size="xs" subtle weight="medium">
-                  Номер справи:
-                </Text>
-                <TextInput
-                  value={editCaseNumber}
-                  onChangeText={setEditCaseNumber}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
+          <Input
+            label="Назва справи"
+            placeholder="Назва справи"
+            multiline
+            value={editCaseTitle}
+            onChangeText={setEditCaseTitle}
+          />
+
+          <VStack space="xs">
+            <Text size="xs" subtle weight="medium">
+              Статус провадження
+            </Text>
+            <HStack space="xs" style={{ flexWrap: "wrap", gap: 6 }}>
+              {(["В провадженні", "Зупинено", "Завершено"] as const).map((st) => (
+                <Chip
+                  key={st}
+                  label={st}
+                  selected={editCaseStatus === st}
+                  onPress={() => setEditCaseStatus(st)}
                 />
-              </VStack>
-
-              <VStack space="xs">
-                <Text size="xs" subtle weight="medium">
-                  Назва справи:
-                </Text>
-                <TextInput
-                  value={editCaseTitle}
-                  onChangeText={setEditCaseTitle}
-                  multiline
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-              </VStack>
-
-              <VStack space="xs">
-                <Text size="xs" subtle weight="medium">
-                  Статус провадження:
-                </Text>
-                <HStack space="xs">
-                  {(["В провадженні", "Зупинено", "Завершено"] as const).map(
-                    (st) => (
-                      <TouchableOpacity
-                        key={st}
-                        onPress={() => setEditCaseStatus(st)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor:
-                              editCaseStatus === st
-                                ? isDark
-                                  ? "#1E3A8A"
-                                  : "#DBEAFE"
-                                : inputBg,
-                            borderColor:
-                              editCaseStatus === st ? "#2563EB" : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="2xs"
-                          weight={editCaseStatus === st ? "bold" : "normal"}
-                        >
-                          {st}
-                        </Text>
-                      </TouchableOpacity>
-                    )
-                  )}
-                </HStack>
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsEditCaseOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleSaveEditCase}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+              ))}
+            </HStack>
+          </VStack>
+        </FormScreenLayout>
       );
     }
 
     // FORM 3: Edit Public State
     if (isEditStateOpen) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Оновлення стану справи</Heading>
-              <TextInput
-                multiline
-                numberOfLines={4}
-                value={newStateText}
-                onChangeText={setNewStateText}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 100,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsEditStateOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleSavePublicState}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setIsEditStateOpen(false)}
+          onSubmit={handleSavePublicState}
+        >
+          <Input
+            label="Стан справи"
+            placeholder="Опишіть поточний стан справи..."
+            multiline
+            numberOfLines={4}
+            value={newStateText}
+            onChangeText={setNewStateText}
+          />
+        </FormScreenLayout>
       );
     }
 
     // FORM 4: Add Personal Note
     if (isAddNoteOpen) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Нова особиста нотатка</Heading>
-              <Text size="xs" subtle>
-                Видно тільки вам (приховано від клієнта).
-              </Text>
-              <TextInput
-                multiline
-                numberOfLines={4}
-                placeholder="Введіть текст нотатки..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newNoteText}
-                onChangeText={setNewNoteText}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 100,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsAddNoteOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleAddNote}
-                >
-                  <ButtonText>Додати</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+        <FormScreenLayout
+          subtitle="Видно тільки вам (приховано від клієнта)."
+          submitLabel="Додати"
+          onCancel={() => setIsAddNoteOpen(false)}
+          onSubmit={handleAddNote}
+        >
+          <Input
+            label="Текст нотатки"
+            placeholder="Введіть текст нотатки..."
+            multiline
+            numberOfLines={4}
+            value={newNoteText}
+            onChangeText={setNewNoteText}
+          />
+        </FormScreenLayout>
       );
     }
 
     // FORM 5: Edit Personal Note
     if (editingNote) {
+      const handleDeleteNote = () => {
+        Alert.alert(
+          "Видалити нотатку?",
+          "Нотатку буде приховано (Soft Delete).",
+          [
+            { text: "Скасувати", style: "cancel" },
+            {
+              text: "Видалити",
+              style: "destructive",
+              onPress: () => {
+                deleteNoteInCase(currentCase.id, editingNote.id);
+                setEditingNote(null);
+                toast.success("Видалено", "Нотатку видалено.");
+              },
+            },
+          ]
+        );
+      };
+
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Редагувати нотатку</Heading>
-              <TextInput
-                multiline
-                numberOfLines={4}
-                placeholder="Текст нотатки..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={editNoteText}
-                onChangeText={setEditNoteText}
-                style={[
-                  styles.modalInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 100,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setEditingNote(null)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleSaveEditNote}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setEditingNote(null)}
+          onSubmit={handleSaveEditNote}
+          onDelete={role === "lawyer" ? handleDeleteNote : undefined}
+          deleteLabel="Видалити нотатку"
+        >
+          <Input
+            label="Текст нотатки"
+            placeholder="Текст нотатки..."
+            multiline
+            numberOfLines={4}
+            value={editNoteText}
+            onChangeText={setEditNoteText}
+          />
+        </FormScreenLayout>
       );
     }
 
     // FORM 6: Add Hearing
     if (isAddHearingOpen) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Додати судове засідання</Heading>
+        <FormScreenLayout
+          submitLabel="Додати"
+          onCancel={() => setIsAddHearingOpen(false)}
+          onSubmit={handleAddHearing}
+        >
+          <Input
+            label="Тип / процесуальний формат"
+            placeholder="Тип засідання"
+            value={newHearingType}
+            onChangeText={setNewHearingType}
+          />
 
-              <VStack space="sm">
-                <Text size="xs" subtle weight="medium">
-                  Тип / процесуальний формат:
-                </Text>
-                <TextInput
-                  value={newHearingType}
-                  onChangeText={setNewHearingType}
-                  placeholder="Розгляд справи по суті / Підготовче"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
+          <DatePickerField
+            label="Дата засідання"
+            value={newHearingDate}
+            onChange={setNewHearingDate}
+          />
+
+          <HStack space="sm" style={{ width: "100%" }}>
+            <TimePickerField
+              label="Час початку"
+              placeholder="Початок"
+              value={newHearingStartTime}
+              onChange={setNewHearingStartTime}
+              containerStyle={{ flex: 1 }}
+            />
+            <TimePickerField
+              label="Час завершення"
+              placeholder="Необов'язково"
+              value={newHearingEndTime}
+              onChange={setNewHearingEndTime}
+              allowClear
+              containerStyle={{ flex: 1 }}
+            />
+          </HStack>
+
+          <Input
+            label="Назва суду"
+            placeholder="Введіть назву суду"
+            value={newHearingCourt}
+            onChangeText={setNewHearingCourt}
+          />
+
+          <Input
+            label="Адреса суду"
+            placeholder="Введіть адресу суду"
+            value={newHearingAddress}
+            onChangeText={setNewHearingAddress}
+          />
+
+          <Input
+            label="Зал засідань"
+            placeholder="Номер залу"
+            value={newHearingRoom}
+            onChangeText={setNewHearingRoom}
+          />
+
+          <Input
+            label="Склад суду / Суддя"
+            placeholder="ПІБ судді"
+            value={newHearingJudge}
+            onChangeText={setNewHearingJudge}
+          />
+
+          <VStack space="xs">
+            <Text size="xs" subtle weight="medium">
+              Формат
+            </Text>
+            <HStack space="xs">
+              {(["Очно", "В режимі ВКЗ"] as const).map((fmt) => (
+                <Chip
+                  key={fmt}
+                  label={fmt}
+                  selected={newHearingFormat === fmt}
+                  onPress={() => setNewHearingFormat(fmt)}
                 />
+              ))}
+            </HStack>
+          </VStack>
 
-                <Text size="xs" subtle weight="medium">
-                  Дата (РРРР-ММ-ДД):
-                </Text>
-                <TextInput
-                  value={newHearingDate}
-                  onChangeText={setNewHearingDate}
-                  placeholder="2026-11-25"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Часовий проміжок:
-                </Text>
-                <TextInput
-                  value={newHearingTime}
-                  onChangeText={setNewHearingTime}
-                  placeholder="10:00 - 11:30"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Назва суду:
-                </Text>
-                <TextInput
-                  value={newHearingCourt}
-                  onChangeText={setNewHearingCourt}
-                  placeholder="Печерський районний суд м. Києва"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Адреса суду:
-                </Text>
-                <TextInput
-                  value={newHearingAddress}
-                  onChangeText={setNewHearingAddress}
-                  placeholder="вул. Володимирська, 15"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Зал засідань:
-                </Text>
-                <TextInput
-                  value={newHearingRoom}
-                  onChangeText={setNewHearingRoom}
-                  placeholder="Зал 14"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Склад суду / Суддя:
-                </Text>
-                <TextInput
-                  value={newHearingJudge}
-                  onChangeText={setNewHearingJudge}
-                  placeholder="Суддя Вовк С.В."
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Формат:
-                </Text>
-                <HStack space="xs">
-                  {(["Очно", "В режимі ВКЗ"] as const).map((fmt) => (
-                    <TouchableOpacity
-                      key={fmt}
-                      onPress={() => setNewHearingFormat(fmt)}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor:
-                            newHearingFormat === fmt
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
-                              : inputBg,
-                          borderColor:
-                            newHearingFormat === fmt
-                              ? "#2563EB"
-                              : inputBorder,
-                        },
-                      ]}
-                    >
-                      <Text
-                        size="xs"
-                        weight={newHearingFormat === fmt ? "bold" : "normal"}
-                      >
-                        {fmt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </HStack>
-
-                {newHearingFormat === "В режимі ВКЗ" && (
-                  <>
-                    <Text size="xs" subtle weight="medium">
-                      Посилання на ВКЗ:
-                    </Text>
-                    <TextInput
-                      value={newHearingVkzUrl}
-                      onChangeText={setNewHearingVkzUrl}
-                      placeholder="https://vkz.court.gov.ua/..."
-                      placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                      style={[
-                        styles.modalInput,
-                        {
-                          backgroundColor: inputBg,
-                          color: inputColor,
-                          borderColor: inputBorder,
-                        },
-                      ]}
-                    />
-                  </>
-                )}
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsAddHearingOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleAddHearing}
-                >
-                  <ButtonText>Додати</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+          {newHearingFormat === "В режимі ВКЗ" && (
+            <Input
+              label="Посилання на ВКЗ"
+              placeholder="https://vkz.court.gov.ua/..."
+              value={newHearingVkzUrl}
+              onChangeText={setNewHearingVkzUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+            />
+          )}
+        </FormScreenLayout>
       );
     }
 
     // FORM 7: Create Invoice
     if (isCreateInvoiceOpen) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Створити рахунок по справі</Heading>
-              <VStack space="sm">
-                <Text size="xs" subtle weight="medium">
-                  Номер рахунку (опціонально):
-                </Text>
-                <TextInput
-                  value={newInvoiceNumber}
-                  onChangeText={setNewInvoiceNumber}
-                  placeholder="INV-2026-0045"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+        <FormScreenLayout
+          submitLabel="Створити"
+          onCancel={() => setIsCreateInvoiceOpen(false)}
+          onSubmit={handleCreateInvoiceSubmit}
+        >
+          <Input
+            label="Номер рахунку (опціонально)"
+            placeholder="Введіть номер рахунку"
+            value={newInvoiceNumber}
+            onChangeText={setNewInvoiceNumber}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Сума (грн):
-                </Text>
-                <TextInput
-                  value={newInvoiceAmount}
-                  onChangeText={setNewInvoiceAmount}
-                  keyboardType="numeric"
-                  placeholder="12000"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+          <Input
+            label="Сума (грн)"
+            placeholder="0"
+            keyboardType="numeric"
+            value={newInvoiceAmount}
+            onChangeText={setNewInvoiceAmount}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Опис / Послуга:
-                </Text>
-                <TextInput
-                  value={newInvoiceService}
-                  onChangeText={setNewInvoiceService}
-                  placeholder="Представництво інтересів у суді"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+          <Input
+            label="Опис / Послуга"
+            placeholder="Введіть опис послуги"
+            value={newInvoiceService}
+            onChangeText={setNewInvoiceService}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Крайній термін (Due Date):
-                </Text>
-                <TextInput
-                  value={newInvoiceDueDate}
-                  onChangeText={setNewInvoiceDueDate}
-                  placeholder="2026-12-01"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsCreateInvoiceOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleCreateInvoiceSubmit}
-                >
-                  <ButtonText>Створити</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+          <DatePickerField
+            label="Крайній термін оплати"
+            value={newInvoiceDueDate}
+            onChange={setNewInvoiceDueDate}
+          />
+        </FormScreenLayout>
       );
     }
 
     // FORM 8: Edit Invoice
     if (isEditInvoiceOpen && selectedInvoice) {
+      const handleDeleteInvoice = () => {
+        Alert.alert(
+          "Видалити рахунок?",
+          "Рахунок буде переміщено в архів (Soft Delete).",
+          [
+            { text: "Скасувати", style: "cancel" },
+            {
+              text: "Видалити",
+              style: "destructive",
+              onPress: () => {
+                deleteInvoice(selectedInvoice.id);
+                setIsEditInvoiceOpen(false);
+                setSelectedInvoice(null);
+                toast.success("Видалено", "Рахунок видалено.");
+              },
+            },
+          ]
+        );
+      };
+
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Редагувати рахунок</Heading>
-              <VStack space="sm">
-                <Text size="xs" subtle weight="medium">
-                  Номер рахунку:
-                </Text>
-                <TextInput
-                  value={editInvoiceNumber}
-                  onChangeText={setEditInvoiceNumber}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setIsEditInvoiceOpen(false)}
+          onSubmit={handleSaveEditInvoice}
+          onDelete={role === "lawyer" ? handleDeleteInvoice : undefined}
+          deleteLabel="Видалити рахунок"
+        >
+          <Input
+            label="Номер рахунку"
+            value={editInvoiceNumber}
+            onChangeText={setEditInvoiceNumber}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Сума (грн):
-                </Text>
-                <TextInput
-                  value={editInvoiceAmount}
-                  onChangeText={setEditInvoiceAmount}
-                  keyboardType="numeric"
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+          <Input
+            label="Сума (грн)"
+            keyboardType="numeric"
+            value={editInvoiceAmount}
+            onChangeText={setEditInvoiceAmount}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Послуга / Опис:
-                </Text>
-                <TextInput
-                  value={editInvoiceService}
-                  onChangeText={setEditInvoiceService}
-                  multiline
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+          <Input
+            label="Послуга / Опис"
+            multiline
+            value={editInvoiceService}
+            onChangeText={setEditInvoiceService}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Крайній термін оплати:
-                </Text>
-                <TextInput
-                  value={editInvoiceDueDate}
-                  onChangeText={setEditInvoiceDueDate}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+          <DatePickerField
+            label="Крайній термін оплати"
+            value={editInvoiceDueDate}
+            onChange={setEditInvoiceDueDate}
+          />
 
-                <Text size="xs" subtle weight="medium">
-                  Статус:
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <HStack space="xs">
-                    {(
-                      [
-                        "Чернетка",
-                        "Виставлено",
-                        "Сплачено",
-                        "Частково сплачено",
-                        "Протерміновано",
-                        "Скасовано",
-                      ] as InvoiceStatus[]
-                    ).map((st) => (
-                      <TouchableOpacity
-                        key={st}
-                        onPress={() => setEditInvoiceStatus(st)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor:
-                              editInvoiceStatus === st
-                                ? isDark
-                                  ? "#1E3A8A"
-                                  : "#DBEAFE"
-                                : inputBg,
-                            borderColor:
-                              editInvoiceStatus === st
-                                ? "#2563EB"
-                                : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="2xs"
-                          weight={editInvoiceStatus === st ? "bold" : "normal"}
-                        >
-                          {st}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </HStack>
-                </ScrollView>
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsEditInvoiceOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleSaveEditInvoice}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
+          <VStack space="xs">
+            <Text size="xs" subtle weight="medium">
+              Статус
+            </Text>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+              <HStack space="xs">
+                {(
+                  [
+                    "Чернетка",
+                    "Виставлено",
+                    "Сплачено",
+                    "Частково сплачено",
+                    "Протерміновано",
+                    "Скасовано",
+                  ] as InvoiceStatus[]
+                ).map((st) => (
+                  <Chip
+                    key={st}
+                    label={st}
+                    selected={editInvoiceStatus === st}
+                    onPress={() => setEditInvoiceStatus(st)}
+                  />
+                ))}
               </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+            </ScrollView>
+          </VStack>
+        </FormScreenLayout>
       );
     }
 
     // FORM 9: Add / Propose Task in Case
     if (isProposeTaskOpen) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">
-                {role === "lawyer"
-                  ? "Додати задачу у справу"
-                  : "Запропонувати задачу адвокату"}
-              </Heading>
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setIsProposeTaskOpen(false)}
+          onSubmit={handleProposeTask}
+        >
+          <Input
+            label="Опис задачі"
+            placeholder="Опишіть дію або документ..."
+            multiline
+            numberOfLines={4}
+            value={newTaskTitle}
+            onChangeText={setNewTaskTitle}
+          />
 
-              <VStack space="xs">
-                <Text size="xs" subtle weight="semibold">
-                  Опис задачі:
-                </Text>
-                <TextInput
-                  placeholder="Опишіть дію або документ..."
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  multiline
-                  numberOfLines={4}
-                  value={newTaskTitle}
-                  onChangeText={setNewTaskTitle}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                      minHeight: 90,
-                      textAlignVertical: "top",
-                    },
-                  ]}
-                />
-              </VStack>
-
-              <VStack space="xs">
-                <Text size="xs" subtle weight="semibold">
-                  Термін виконання (РРРР-ММ-ДД):
-                </Text>
-                <TextInput
-                  placeholder="2026-11-20"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  value={newTaskDueDate}
-                  onChangeText={setNewTaskDueDate}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsProposeTaskOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleProposeTask}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
-              </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+          <DatePickerField
+            label="Термін виконання"
+            value={newTaskDueDate}
+            onChange={setNewTaskDueDate}
+          />
+        </FormScreenLayout>
       );
     }
 
     // FORM 10: Edit Task in Case
     if (isEditTaskOpen && selectedTaskId) {
+      const handleDeleteTask = () => {
+        Alert.alert(
+          "Видалити задачу?",
+          "Задачу буде переміщено в архів (Soft Delete).",
+          [
+            { text: "Скасувати", style: "cancel" },
+            {
+              text: "Видалити",
+              style: "destructive",
+              onPress: () => {
+                deleteTaskInCase(currentCase.id, selectedTaskId);
+                setIsEditTaskOpen(false);
+                setSelectedTaskId(null);
+                toast.success("Видалено", "Задачу видалено.");
+              },
+            },
+          ]
+        );
+      };
+
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.detailCard}>
-            <VStack space="md">
-              <Heading size="md">Редагувати задачу</Heading>
+        <FormScreenLayout
+          submitLabel="Зберегти"
+          onCancel={() => setIsEditTaskOpen(false)}
+          onSubmit={handleSaveEditTaskInCase}
+          onDelete={role === "lawyer" ? handleDeleteTask : undefined}
+          deleteLabel="Видалити задачу"
+        >
+          <Input
+            label="Опис задачі"
+            placeholder="Опис задачі..."
+            multiline
+            numberOfLines={4}
+            value={editTaskTitle}
+            onChangeText={setEditTaskTitle}
+          />
 
-              <VStack space="xs">
-                <Text size="xs" subtle weight="semibold">
-                  Опис задачі:
-                </Text>
-                <TextInput
-                  placeholder="Опис задачі..."
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  multiline
-                  numberOfLines={4}
-                  value={editTaskTitle}
-                  onChangeText={setEditTaskTitle}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                      minHeight: 90,
-                      textAlignVertical: "top",
-                    },
-                  ]}
-                />
-              </VStack>
+          <DatePickerField
+            label="Термін виконання"
+            value={editTaskDueDate}
+            onChange={setEditTaskDueDate}
+          />
 
-              <VStack space="xs">
-                <Text size="xs" subtle weight="semibold">
-                  Термін виконання (РРРР-ММ-ДД):
-                </Text>
-                <TextInput
-                  placeholder="2026-11-20"
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                  value={editTaskDueDate}
-                  onChangeText={setEditTaskDueDate}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-              </VStack>
-
-              <VStack space="xs">
-                <Text size="xs" subtle weight="semibold">
-                  Статус задачі:
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <HStack space="xs">
-                    {(
-                      ["В процесі", "Очікує погодження", "Виконано"] as const
-                    ).map((st) => {
-                      const isSelected = editTaskStatus === st;
-                      return (
-                        <TouchableOpacity
-                          key={st}
-                          onPress={() => setEditTaskStatus(st)}
-                          style={[
-                            styles.chip,
-                            {
-                              backgroundColor: isSelected
-                                ? isDark
-                                  ? "#1E3A8A"
-                                  : "#DBEAFE"
-                                : inputBg,
-                              borderColor: isSelected ? "#2563EB" : inputBorder,
-                            },
-                          ]}
-                        >
-                          <Text
-                            size="xs"
-                            weight={isSelected ? "bold" : "normal"}
-                          >
-                            {st}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </HStack>
-                </ScrollView>
-              </VStack>
-
-              <HStack space="sm" style={styles.modalButtons}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  action="default"
-                  style={styles.flex1}
-                  onPress={() => setIsEditTaskOpen(false)}
-                >
-                  <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button
-                  size="sm"
-                  action="primary"
-                  style={styles.flex1}
-                  onPress={handleSaveEditTaskInCase}
-                >
-                  <ButtonText>Зберегти</ButtonText>
-                </Button>
+          <VStack space="xs">
+            <Text size="xs" subtle weight="medium">
+              Статус задачі
+            </Text>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+              <HStack space="xs">
+                {(["В процесі", "Очікує погодження", "Виконано"] as const).map((st) => (
+                  <Chip
+                    key={st}
+                    label={st}
+                    selected={editTaskStatus === st}
+                    onPress={() => setEditTaskStatus(st)}
+                  />
+                ))}
               </HStack>
-            </VStack>
-          </Card>
-        </ScrollView>
+            </ScrollView>
+          </VStack>
+        </FormScreenLayout>
       );
     }
 
     // SUB-SCREEN: Documents
     if (activeCaseSubScreen === "docs") {
+      const hasDriveLink = Boolean(currentCase.googleDriveFolderUrl?.trim());
+
+      const openDriveModal = () => {
+        setDriveUrlInput(currentCase.googleDriveFolderUrl ?? "");
+        setIsDriveModalOpen(true);
+      };
+
+      const handleSaveDriveUrl = () => {
+        const raw = driveUrlInput.trim();
+        if (!raw) {
+          toast.error("Помилка", "Вставте посилання на Google Drive.");
+          return;
+        }
+        const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+        updateCase(currentCase.id, { googleDriveFolderUrl: normalized });
+        setSelectedCase((prev) =>
+          prev ? { ...prev, googleDriveFolderUrl: normalized } : null
+        );
+        setIsDriveModalOpen(false);
+        toast.success(
+          hasDriveLink ? "Оновлено" : "Додано",
+          "Посилання на Google Drive збережено."
+        );
+      };
+
+      const handleDeleteDriveUrl = () => {
+        Alert.alert(
+          "Видалити посилання?",
+          "Посилання на папку Google Drive буде прибрано з цієї справи.",
+          [
+            { text: "Скасувати", style: "cancel" },
+            {
+              text: "Видалити",
+              style: "destructive",
+              onPress: () => {
+                updateCase(currentCase.id, { googleDriveFolderUrl: "" });
+                setSelectedCase((prev) =>
+                  prev ? { ...prev, googleDriveFolderUrl: "" } : null
+                );
+                setDriveUrlInput("");
+                setIsDriveModalOpen(false);
+                toast.success("Видалено", "Посилання на Google Drive видалено.");
+              },
+            },
+          ]
+        );
+      };
+
       return (
-        <ScrollView contentContainerStyle={styles.container}>
-          <Card variant="elevated" style={styles.subScreenCard}>
-            <VStack space="sm">
-              <HStack style={styles.justifyBetween}>
-                <Heading size="sm">Документи</Heading>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.container}
+        >
+          {!hasDriveLink ? (
+            <EmptyState
+              icon={<FileTextIcon size={28} color={colors.textTertiary} />}
+              title="Документів поки немає"
+              description={
+                role === "lawyer"
+                  ? "Додайте посилання на папку справи в Google Drive, щоб мати швидкий доступ до матеріалів."
+                  : "Адвокат ще не додав посилання на папку Google Drive для цієї справи."
+              }
+              action={
+                role === "lawyer" ? (
+                  <Button size="md" action="primary" onPress={openDriveModal}>
+                    <ButtonIcon as={PlusIcon} size={16} />
+                    <ButtonText>Додати посилання на Google Drive</ButtonText>
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <VStack space="md">
+              <HStack space="sm" style={{ alignItems: "center", width: "100%" }}>
                 <Button
-                  size="xs"
-                  action="secondary"
+                  size="lg"
+                  action="primary"
+                  style={{ flex: 1 }}
                   onPress={() =>
-                    Linking.openURL(currentCase.googleDriveFolderUrl).catch(
-                      () =>
-                        Alert.alert(
-                          "Помилка",
-                          "Не вдалося відкрити посилання на Google Drive"
-                        )
+                    Linking.openURL(currentCase.googleDriveFolderUrl).catch(() =>
+                      toast.error(
+                        "Помилка",
+                        "Не вдалося відкрити посилання на Google Drive"
+                      )
                     )
                   }
                 >
-                  <ButtonText>Відкрити Google Drive ↗</ButtonText>
+                  <ButtonIcon as={ExternalLinkIcon} size={18} />
+                  <ButtonText>Відкрити Google Drive</ButtonText>
                 </Button>
+
+                {role === "lawyer" && (
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={openDriveModal}
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 24,
+                      borderWidth: 1,
+                      borderColor: colors.borderStrong,
+                      backgroundColor: colors.bgSecondary,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <EditIcon size={18} color={colors.text} />
+                  </TouchableOpacity>
+                )}
               </HStack>
 
-              <VStack space="xs" style={styles.mt2}>
-                {currentCase.documents.map((doc) => (
-                  <HStack key={doc.id} style={styles.docRow}>
-                    <HStack space="xs" style={styles.flex1}>
-                      <FileTextIcon size={16} color="#3B82F6" />
-                      <Text size="xs">{doc.title}</Text>
-                    </HStack>
-                    <Text size="2xs" subtle>
-                      {doc.dateAdded}
-                    </Text>
-                  </HStack>
-                ))}
-              </VStack>
+              {currentCase.documents.length > 0 && (
+                <Card variant="filled" style={styles.subScreenCard}>
+                  <VStack space="xs">
+                    {currentCase.documents.map((doc) => (
+                      <HStack key={doc.id} style={styles.docRow}>
+                        <HStack space="xs" style={styles.flex1}>
+                          <FileTextIcon size={16} color={colors.textSecondary} />
+                          <Text size="xs">{doc.title}</Text>
+                        </HStack>
+                        <Text size="2xs" subtle>
+                          {doc.dateAdded}
+                        </Text>
+                      </HStack>
+                    ))}
+                  </VStack>
+                </Card>
+              )}
             </VStack>
-          </Card>
+          )}
+
+          <ModalSheet
+            visible={isDriveModalOpen}
+            onClose={() => setIsDriveModalOpen(false)}
+            title={
+              hasDriveLink
+                ? "Редагувати посилання Google Drive"
+                : "Додати посилання Google Drive"
+            }
+            footer={
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  action="default"
+                  onPress={() => setIsDriveModalOpen(false)}
+                >
+                  <ButtonText>Скасувати</ButtonText>
+                </Button>
+                <Button size="sm" action="primary" onPress={handleSaveDriveUrl}>
+                  <ButtonText>Зберегти</ButtonText>
+                </Button>
+              </>
+            }
+          >
+            <Input
+              label="Посилання на папку Google Drive"
+              placeholder="https://drive.google.com/..."
+              value={driveUrlInput}
+              onChangeText={setDriveUrlInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+            />
+            {hasDriveLink && (
+              <Button
+                size="sm"
+                variant="outline"
+                action="negative"
+                onPress={handleDeleteDriveUrl}
+              >
+                <ButtonText>Видалити посилання</ButtonText>
+              </Button>
+            )}
+          </ModalSheet>
         </ScrollView>
       );
     }
@@ -1816,7 +1440,7 @@ export function CasesScreen({
     // SUB-SCREEN: Hearing Detail
     if (selectedHearing) {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
           <VStack space="md">
             <Card variant="elevated" style={styles.detailCard}>
               <VStack space="md">
@@ -1885,7 +1509,7 @@ export function CasesScreen({
                   <Text
                     size="sm"
                     weight="semibold"
-                    style={{ color: "#2563EB" }}
+                    style={{ color: "#2383E2" }}
                   >
                     ⏰ {selectedHearing.time}
                   </Text>
@@ -1915,13 +1539,13 @@ export function CasesScreen({
                     <Box
                       style={[
                         styles.vkzBox,
-                        { backgroundColor: isDark ? "#1E293B" : "#EFF6FF" },
+                        { backgroundColor: isDark ? "#202020" : "#E7F3F8" },
                       ]}
                     >
                       <Text
                         size="xs"
                         weight="semibold"
-                        style={{ color: "#2563EB" }}
+                        style={{ color: "#2383E2" }}
                       >
                         Відеоконференція (ВКЗ):
                       </Text>
@@ -1951,18 +1575,41 @@ export function CasesScreen({
                   action="primary"
                   variant="outline"
                   onPress={() => {
-                    Alert.alert(
-                      "Календар",
-                      `Засідання від ${selectedHearing.date} додано в календар!`
-                    );
+                    toast.info("Календар", `Засідання від ${selectedHearing.date} додано в календар!`);
                   }}
                   style={{ marginTop: 8 }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <CalendarIcon size={16} color="#2563EB" />
-                    <ButtonText>Занести в календар</ButtonText>
-                  </HStack>
+                  <ButtonIcon as={CalendarIcon} size={16} />
+                  <ButtonText>Занести в календар</ButtonText>
                 </Button>
+
+                {role === "lawyer" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    action="negative"
+                    onPress={() => {
+                      Alert.alert(
+                        "Видалити засідання?",
+                        "Засідання буде переміщено в архів (Soft Delete).",
+                        [
+                          { text: "Скасувати", style: "cancel" },
+                          {
+                            text: "Видалити",
+                            style: "destructive",
+                            onPress: () => {
+                              deleteHearingInCase(currentCase.id, selectedHearing.id);
+                              setSelectedHearing(null);
+                              toast.success("Видалено", "Засідання видалено.");
+                            },
+                          },
+                        ]
+                      );
+                    }}
+                  >
+                    <ButtonText>Видалити засідання</ButtonText>
+                  </Button>
+                )}
               </VStack>
             </Card>
           </VStack>
@@ -1973,7 +1620,7 @@ export function CasesScreen({
     // SUB-SCREEN: Hearings List
     if (activeCaseSubScreen === "hearings") {
       return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
           <VStack space="sm">
             {/* Sync all hearings to calendar button */}
             <HStack space="xs" style={styles.hearingsHeaderActions}>
@@ -1987,7 +1634,7 @@ export function CasesScreen({
                 <HStack space="2xs" style={styles.alignCenter}>
                   <CalendarIcon
                     size={14}
-                    color={isDark ? "#93C5FD" : "#2563EB"}
+                    color={isDark ? "#529CCA" : "#2383E2"}
                   />
                   <ButtonText>Занести в календар</ButtonText>
                 </HStack>
@@ -2053,7 +1700,7 @@ export function CasesScreen({
                       <Text
                         size="xs"
                         weight="semibold"
-                        style={{ color: "#1D4ED8" }}
+                        style={{ color: "#2383E2" }}
                       >
                         {h.date} • {h.time}
                       </Text>
@@ -2082,7 +1729,7 @@ export function CasesScreen({
       const inv =
         invoices.find((i) => i.id === selectedInvoice.id) ?? selectedInvoice;
       return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
           <VStack space="md">
             <Card variant="elevated" style={styles.detailCard}>
               <VStack space="md">
@@ -2133,7 +1780,7 @@ export function CasesScreen({
                   <Text size="2xs" subtle weight="semibold">
                     СУМА ДО ОПЛАТИ
                   </Text>
-                  <Heading size="xl" style={{ color: "#2563EB" }}>
+                  <Heading size="xl" style={{ color: "#2383E2" }}>
                     {inv.amount.toLocaleString()} грн
                   </Heading>
                 </VStack>
@@ -2166,7 +1813,7 @@ export function CasesScreen({
                     <Text size="2xs" subtle weight="semibold">
                       ГРАНИЧНИЙ ТЕРМІН (DUE DATE)
                     </Text>
-                    <Text size="xs" weight="bold" style={{ color: "#EF4444" }}>
+                    <Text size="xs" weight="bold" style={{ color: "#D44C47" }}>
                       {inv.dueDate}
                     </Text>
                   </VStack>
@@ -2192,7 +1839,7 @@ export function CasesScreen({
                   <Box
                     style={[
                       styles.vkzBox,
-                      { backgroundColor: isDark ? "#1E293B" : "#F8FAFC" },
+                      { backgroundColor: isDark ? "#202020" : "#F7F6F3" },
                     ]}
                   >
                     <Text size="2xs" subtle weight="semibold">
@@ -2219,10 +1866,7 @@ export function CasesScreen({
                   style={styles.flex1}
                   onPress={() => {
                     markInvoicePaid(inv.id);
-                    Alert.alert(
-                      "Успіх",
-                      "Рахунок відзначено як «Сплачено»!"
-                    );
+                    toast.success("Успіх", "Рахунок відзначено як «Сплачено»!");
                   }}
                 >
                   <ButtonText>Встановити оплачено</ButtonText>
@@ -2237,10 +1881,7 @@ export function CasesScreen({
                   style={styles.flex1}
                   onPress={() => {
                     cancelInvoice(inv.id);
-                    Alert.alert(
-                      "Скасовано",
-                      "Рахунок переведено у статус скасованих."
-                    );
+                    toast.info("Скасовано", "Рахунок переведено у статус скасованих.");
                   }}
                 >
                   <ButtonText>Скасувати</ButtonText>
@@ -2272,7 +1913,7 @@ export function CasesScreen({
       });
 
       return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
           <VStack space="sm">
             {/* Top Bar: Left = Status Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
             <HStack space="xs" style={styles.justifyBetween}>
@@ -2282,19 +1923,19 @@ export function CasesScreen({
                   style={[
                     styles.slidingSearchBar,
                     {
-                      backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                      borderColor: "#2563EB",
+                      backgroundColor: isDark ? "#252525" : "#F7F6F3",
+                      borderColor: "#2383E2",
                     },
                   ]}
                 >
                   <SearchIcon
                     size={16}
-                    color={isDark ? "#94A3B8" : "#64748B"}
+                    color={isDark ? "#9B9B9B" : "#787774"}
                   />
                   <TextInput
                     autoFocus
                     placeholder="Пошук за номером чи послугою..."
-                    placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                    placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
                     value={invoiceSearchQuery}
                     onChangeText={setInvoiceSearchQuery}
                     style={[styles.searchInput, { color: inputColor }]}
@@ -2317,12 +1958,12 @@ export function CasesScreen({
                     {isInvoiceFilterPanelOpen ? (
                       <ChevronUpIcon
                         size={16}
-                        color={isDark ? "#94A3B8" : "#64748B"}
+                        color={isDark ? "#9B9B9B" : "#787774"}
                       />
                     ) : (
                       <ChevronDownIcon
                         size={16}
-                        color={isDark ? "#94A3B8" : "#64748B"}
+                        color={isDark ? "#9B9B9B" : "#787774"}
                       />
                     )}
                   </HStack>
@@ -2343,22 +1984,18 @@ export function CasesScreen({
                   styles.circleSearchBtn,
                   {
                     backgroundColor: isInvoiceSearchOpen
-                      ? isDark
-                        ? "#334155"
-                        : "#E2E8F0"
-                      : isDark
-                      ? "#1E293B"
-                      : "#F1F5F9",
+                      ? isDark ? "#2F2F2F" : "#E9E9E7"
+                      : isDark ? "#252525" : "#F7F6F3",
                     borderColor: inputBorder,
                   },
                 ]}
               >
                 {isInvoiceSearchOpen ? (
-                  <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+                  <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
                 ) : (
                   <SearchIcon
                     size={18}
-                    color={isDark ? "#94A3B8" : "#475569"}
+                    color={isDark ? "#9B9B9B" : "#787774"}
                   />
                 )}
               </TouchableOpacity>
@@ -2367,7 +2004,7 @@ export function CasesScreen({
             {/* Expandable status filter chips (no search bar inside) */}
             {isInvoiceFilterPanelOpen && (
               <View style={styles.filterPanelCard}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
                   <HStack space="xs">
                     {(
                       [
@@ -2388,11 +2025,9 @@ export function CasesScreen({
                             styles.chip,
                             {
                               backgroundColor: isActive
-                                ? isDark
-                                  ? "#1E3A8A"
-                                  : "#DBEAFE"
+                                ? isDark ? "#1D282E" : "#E7F3F8"
                                 : inputBg,
-                              borderColor: isActive ? "#2563EB" : inputBorder,
+                              borderColor: isActive ? "#2383E2" : inputBorder,
                             },
                           ]}
                         >
@@ -2484,14 +2119,14 @@ export function CasesScreen({
       const taskItem = currentCase.tasks.find((t) => t.id === selectedTaskId);
       if (taskItem) {
         return (
-          <ScrollView contentContainerStyle={styles.container}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
             <VStack space="md">
               <Card variant="elevated" style={styles.detailCard}>
                 <VStack space="md">
                   <HStack style={styles.justifyBetween}>
                     <HStack space="xs" style={styles.alignCenter}>
                       {taskItem.isInternal && (
-                        <LockIcon size={15} color="#868686" />
+                        <LockIcon size={15} color="#9B9A97" />
                       )}
                       <Badge
                         action={
@@ -2580,10 +2215,7 @@ export function CasesScreen({
                       updateTaskInCase(currentCase.id, taskItem.id, {
                         status: "Виконано",
                       });
-                      Alert.alert(
-                        "Виконано",
-                        "Задачу переведено у статус «Виконано»!"
-                      );
+                      toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
                     }}
                   >
                     <ButtonText>Позначити виконаним</ButtonText>
@@ -2620,7 +2252,7 @@ export function CasesScreen({
         });
 
       return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
           {/* Top Bar: Left = Filter Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
           <HStack space="xs" style={[styles.justifyBetween, { marginBottom: 12 }]}>
             {isCaseTaskSearchOpen ? (
@@ -2629,16 +2261,16 @@ export function CasesScreen({
                 style={[
                   styles.slidingSearchBar,
                   {
-                    backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                    borderColor: "#2563EB",
+                    backgroundColor: isDark ? "#252525" : "#F7F6F3",
+                    borderColor: "#2383E2",
                   },
                 ]}
               >
-                <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+                <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
                 <TextInput
                   autoFocus
                   placeholder="Пошук завдання..."
-                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                  placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
                   value={caseTaskSearchQuery}
                   onChangeText={setCaseTaskSearchQuery}
                   style={[styles.searchInput, { color: inputColor }]}
@@ -2659,12 +2291,12 @@ export function CasesScreen({
                   {isCaseTaskFilterPanelOpen ? (
                     <ChevronUpIcon
                       size={18}
-                      color={isDark ? "#94A3B8" : "#64748B"}
+                      color={isDark ? "#9B9B9B" : "#787774"}
                     />
                   ) : (
                     <ChevronDownIcon
                       size={18}
-                      color={isDark ? "#94A3B8" : "#64748B"}
+                      color={isDark ? "#9B9B9B" : "#787774"}
                     />
                   )}
                 </HStack>
@@ -2685,20 +2317,16 @@ export function CasesScreen({
                 styles.circleSearchBtn,
                 {
                   backgroundColor: isCaseTaskSearchOpen
-                    ? isDark
-                      ? "#334155"
-                      : "#E2E8F0"
-                    : isDark
-                    ? "#1E293B"
-                    : "#F1F5F9",
+                    ? isDark ? "#2F2F2F" : "#E9E9E7"
+                    : isDark ? "#252525" : "#F7F6F3",
                   borderColor: inputBorder,
                 },
               ]}
             >
               {isCaseTaskSearchOpen ? (
-                <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+                <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
               ) : (
-                <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
+                <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
               )}
             </TouchableOpacity>
           </HStack>
@@ -2706,7 +2334,7 @@ export function CasesScreen({
           {/* Expandable Status Filter Panel */}
           {isCaseTaskFilterPanelOpen && (
             <View style={styles.filterPanelCard}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
                 <HStack space="xs">
                   {TASK_FILTERS.map((st) => {
                     const isActive = caseTaskFilter === st;
@@ -2719,11 +2347,9 @@ export function CasesScreen({
                           styles.chip,
                           {
                             backgroundColor: isActive
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
+                              ? isDark ? "#1D282E" : "#E7F3F8"
                               : inputBg,
-                            borderColor: isActive ? "#2563EB" : inputBorder,
+                            borderColor: isActive ? "#2383E2" : inputBorder,
                           },
                         ]}
                       >
@@ -2732,12 +2358,8 @@ export function CasesScreen({
                           weight={isActive ? "bold" : "normal"}
                           style={{
                             color: isActive
-                              ? isDark
-                                ? "#93C5FD"
-                                : "#1D4ED8"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#475569",
+                              ? isDark ? "#529CCA" : "#2383E2"
+                              : isDark ? "#9B9B9B" : "#787774",
                           }}
                         >
                           {st}
@@ -2775,7 +2397,7 @@ export function CasesScreen({
 
     // MAIN CASE SCREEN
     return (
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
         {/* 1. TOP HEADER: TITLE & CASE NUMBER & STATUS BADGE */}
         <VStack space="xs" style={styles.caseHeaderSection}>
           <HStack space="xs" style={styles.alignCenter}>
@@ -2822,7 +2444,7 @@ export function CasesScreen({
               <Box style={styles.caseButtonIcon}>
                 <FileTextIcon
                   size={24}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               </Box>
               <View style={styles.itemCountBadge}>
@@ -2850,7 +2472,7 @@ export function CasesScreen({
               <Box style={styles.caseButtonIcon}>
                 <CalendarIcon
                   size={24}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               </Box>
               <View style={styles.itemCountBadge}>
@@ -2878,7 +2500,7 @@ export function CasesScreen({
               <Box style={styles.caseButtonIcon}>
                 <ReceiptIcon
                   size={24}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               </Box>
               <View style={styles.itemCountBadge}>
@@ -2906,7 +2528,7 @@ export function CasesScreen({
               <Box style={styles.caseButtonIcon}>
                 <CheckSquareIcon
                   size={24}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               </Box>
               <View style={styles.itemCountBadge}>
@@ -2970,7 +2592,7 @@ export function CasesScreen({
           <Card variant="elevated" style={styles.clientSectionCard}>
             <VStack space="sm">
               <HStack space="xs" style={styles.alignCenter}>
-                <UserIcon size={18} color="#2563EB" />
+                <UserIcon size={18} color="#2383E2" />
               </HStack>
               <Text size="sm" weight="semibold">
                 {lawyerProfile.name}
@@ -2992,7 +2614,7 @@ export function CasesScreen({
                         currentCase.id
                       );
                     } else {
-                      Alert.alert("Чат", "Перехід у розділ повідомлень");
+                      toast.info("Чат", "Перехід у розділ повідомлень");
                     }
                   }}
                 >
@@ -3010,17 +2632,14 @@ export function CasesScreen({
                   onPress={() => {
                     if (!lawyerProfile.email) return;
                     Linking.openURL(`mailto:${lawyerProfile.email}`).catch(() =>
-                      Alert.alert(
-                        "Помилка",
-                        "Не вдалося відкрити поштовий клієнт"
-                      )
+                      toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
                     );
                   }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <MailIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Email</ButtonText>
                   </HStack>
@@ -3034,14 +2653,14 @@ export function CasesScreen({
                   onPress={() => {
                     if (!lawyerProfile.phone) return;
                     Linking.openURL(`tel:${lawyerProfile.phone}`).catch(() =>
-                      Alert.alert("Помилка", "Не вдалося здійснити дзвінок")
+                      toast.error("Помилка", "Не вдалося здійснити дзвінок")
                     );
                   }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <PhoneIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Дзвінок</ButtonText>
                   </HStack>
@@ -3054,7 +2673,7 @@ export function CasesScreen({
             <VStack space="sm">
               <HStack>
                 <View style={styles.clientIconCircle}>
-                  <UserIcon size={20} color="#2563EB" />
+                  <UserIcon size={20} color="#2383E2" />
                 </View>
                 <Text size="md" weight="semibold">
                   {currentCase.clientName}
@@ -3076,7 +2695,7 @@ export function CasesScreen({
                         currentCase.id
                       );
                     } else {
-                      Alert.alert("Чат", "Перехід у розділ повідомлень");
+                      toast.info("Чат", "Перехід у розділ повідомлень");
                     }
                   }}
                 >
@@ -3094,17 +2713,14 @@ export function CasesScreen({
                   onPress={() =>
                     Linking.openURL(`mailto:${currentCase.clientEmail}`).catch(
                       () =>
-                        Alert.alert(
-                          "Помилка",
-                          "Не вдалося відкрити поштовий клієнт"
-                        )
+                        toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
                     )
                   }
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <MailIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Email</ButtonText>
                   </HStack>
@@ -3118,14 +2734,14 @@ export function CasesScreen({
                   onPress={() =>
                     Linking.openURL(`tel:${currentCase.clientPhone}`).catch(
                       () =>
-                        Alert.alert("Помилка", "Не вдалося здійснити дзвінок")
+                        toast.error("Помилка", "Не вдалося здійснити дзвінок")
                     )
                   }
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <PhoneIcon
                       size={14}
-                      color={isDark ? "#CBD5E1" : "#334155"}
+                      color={isDark ? "#D4D4D4" : "#37352F"}
                     />
                     <ButtonText>Дзвінок</ButtonText>
                   </HStack>
@@ -3142,8 +2758,8 @@ export function CasesScreen({
             style={[
               styles.paleYellowNotesCard,
               {
-                backgroundColor: isDark ? "#42381C" : "#FEFCE8",
-                borderColor: isDark ? "#715E29" : "#FEF08A",
+                backgroundColor: isDark ? "#372E20" : "#FBF3DB",
+                borderColor: isDark ? "#4B3F2B" : "#EEDCA3",
               },
             ]}
           >
@@ -3171,8 +2787,8 @@ export function CasesScreen({
                       style={[
                         styles.paleYellowNoteItem,
                         {
-                          backgroundColor: isDark ? "#2E2613" : "#FEF9C3",
-                          borderLeftColor: isDark ? "#EAB308" : "#CA8A04",
+                          backgroundColor: isDark ? "#372E20" : "#FBF3DB",
+                          borderLeftColor: isDark ? "#CB912F" : "#CB912F",
                         },
                       ]}
                     >
@@ -3191,7 +2807,7 @@ export function CasesScreen({
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           style={styles.editNoteBtn}
                         >
-                          <EditIcon size={14} color="#2563EB" />
+                          <EditIcon size={14} color="#2383E2" />
                         </TouchableOpacity>
                       </HStack>
                     </Box>
@@ -3221,7 +2837,7 @@ export function CasesScreen({
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {/* Top Header: Left = "Всі провадження (X) ▼" OR Sliding Search Input; Right = Circular Search / X Button */}
       <HStack space="xs" style={[styles.justifyBetween, styles.mb4]}>
         {isCaseSearchOpen ? (
@@ -3230,16 +2846,16 @@ export function CasesScreen({
             style={[
               styles.slidingSearchBar,
               {
-                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                borderColor: "#2563EB",
+                backgroundColor: isDark ? "#252525" : "#F7F6F3",
+                borderColor: "#2383E2",
               },
             ]}
           >
-            <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+            <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
             <TextInput
               autoFocus
               placeholder="Пошук за номером, назвою чи клієнтом..."
-              placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+              placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
               value={caseSearchQuery}
               onChangeText={setCaseSearchQuery}
               style={[styles.searchInput, { color: inputColor }]}
@@ -3260,12 +2876,12 @@ export function CasesScreen({
               {isFilterPanelOpen ? (
                 <ChevronUpIcon
                   size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               ) : (
                 <ChevronDownIcon
                   size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               )}
             </HStack>
@@ -3286,20 +2902,16 @@ export function CasesScreen({
             styles.circleSearchBtn,
             {
               backgroundColor: isCaseSearchOpen
-                ? isDark
-                  ? "#334155"
-                  : "#E2E8F0"
-                : isDark
-                ? "#1E293B"
-                : "#F1F5F9",
+                ? isDark ? "#2F2F2F" : "#E9E9E7"
+                : isDark ? "#252525" : "#F7F6F3",
               borderColor: inputBorder,
             },
           ]}
         >
           {isCaseSearchOpen ? (
-            <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+            <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
           ) : (
-            <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
+            <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
           )}
         </TouchableOpacity>
       </HStack>
@@ -3307,7 +2919,7 @@ export function CasesScreen({
       {/* Expandable Status Filter Panel (Only status chips, search is separate) */}
       {isFilterPanelOpen && (
         <View style={styles.filterPanelCard}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
             <HStack space="xs">
               {(
                 ["Всі", "В провадженні", "Зупинено", "Завершено"] as const
@@ -3321,11 +2933,9 @@ export function CasesScreen({
                       styles.chip,
                       {
                         backgroundColor: isActive
-                          ? isDark
-                            ? "#1E3A8A"
-                            : "#DBEAFE"
+                          ? isDark ? "#1D282E" : "#E7F3F8"
                           : inputBg,
-                        borderColor: isActive ? "#2563EB" : inputBorder,
+                        borderColor: isActive ? "#2383E2" : inputBorder,
                       },
                     ]}
                   >
@@ -3334,12 +2944,8 @@ export function CasesScreen({
                       weight={isActive ? "bold" : "normal"}
                       style={{
                         color: isActive
-                          ? isDark
-                            ? "#93C5FD"
-                            : "#1D4ED8"
-                          : isDark
-                          ? "#CBD5E1"
-                          : "#475569",
+                          ? isDark ? "#529CCA" : "#2383E2"
+                          : isDark ? "#9B9B9B" : "#787774",
                       }}
                     >
                       {st}
@@ -3457,7 +3063,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   stateSnippet: {
-    backgroundColor: "#3B82F615",
+    backgroundColor: "#2383E215",
     padding: 10,
     borderRadius: 8,
     marginVertical: 4,
@@ -3470,7 +3076,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   caseNumberText: {
-    color: "#5675a8",
+    color: "#787774",
   },
   stateCard: {
     marginBottom: 14,
@@ -3487,14 +3093,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     alignItems: "flex-start",
     justifyContent: "center",
     gap: 8,
   },
   itemCountBadge: {
-    backgroundColor: "#e2e8f018",
+    backgroundColor: "#E9E9E718",
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 10,
@@ -3502,14 +3108,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   itemCountText: {
-    color: "#89a1c7",
+    color: "#9B9A97",
   },
   docRow: {
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 6,
     borderBottomWidth: 0.5,
-    borderBottomColor: "#CBD5E150",
+    borderBottomColor: "#DFDFDC50",
   },
   clientSectionCard: {
     padding: 14,
@@ -3519,7 +3125,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#2563EB20",
+    backgroundColor: "#2383E220",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 0,
@@ -3527,7 +3133,7 @@ const styles = StyleSheet.create({
   paleYellowNotesCard: {
     padding: 14,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   notesStack: {
     marginTop: 6,
@@ -3638,7 +3244,7 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   divider: {
     height: 1,

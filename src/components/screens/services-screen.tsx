@@ -1,10 +1,14 @@
+import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
   Button,
   ButtonText,
   Card,
+  Chip,
+  FormScreenLayout,
   Heading,
+  Input,
   HStack,
   Text,
   useGluestack,
@@ -54,7 +58,7 @@ export function ServicesScreen({
   activeServicesNavRef,
   headerActionRef,
 }: ServicesScreenProps) {
-  const { services, updateService, addService } = useAppData();
+  const { services, updateService, addService, deleteService } = useAppData();
   const { role } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
@@ -184,7 +188,7 @@ export function ServicesScreen({
 
   const handleCreateService = () => {
     if (!newTitle.trim()) {
-      Alert.alert("Помилка", "Вкажіть назву послуги.");
+      toast.error("Помилка", "Вкажіть назву послуги.");
       return;
     }
     const numPrice = parseFloat(newPrice) || 0;
@@ -196,12 +200,12 @@ export function ServicesScreen({
       priceNote: newPriceNote.trim() || undefined,
     });
     setIsCreatingService(false);
-    Alert.alert("Додано", "Нову послугу успішно додано до каталогу!");
+    toast.success("Додано", "Нову послугу успішно додано до каталогу!");
   };
 
   const handleSaveEdit = () => {
     if (!activeService || !editTitle.trim()) {
-      Alert.alert("Помилка", "Вкажіть назву послуги.");
+      toast.error("Помилка", "Вкажіть назву послуги.");
       return;
     }
     const numPrice = parseFloat(editPrice) || activeService.price;
@@ -213,7 +217,7 @@ export function ServicesScreen({
       priceNote: editPriceNote.trim() || undefined,
     });
     setIsEditingService(false);
-    Alert.alert("Збережено", "Дані послуги успішно оновлено!");
+    toast.success("Збережено", "Дані послуги успішно оновлено!");
   };
 
   const handleOrderService = (srv: ServiceItem) => {
@@ -228,7 +232,7 @@ export function ServicesScreen({
             if (onOpenChatWithService) {
               onOpenChatWithService(srv.title);
             } else {
-              Alert.alert(
+              toast.success(
                 "Запит надіслано",
                 "Адвокат зв’яжеться з вами найближчим часом."
               );
@@ -239,336 +243,152 @@ export function ServicesScreen({
     );
   };
 
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
+  const inputColor = isDark ? "#E3E3E3" : "#37352F";
+  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
 
   // 1. FORM SCREEN: CREATE SERVICE
   if (isCreatingService) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.detailCard}>
-          <VStack space="md">
-            <Heading size="md">Нова послуга</Heading>
+      <FormScreenLayout
+        submitLabel="Створити"
+        onCancel={() => setIsCreatingService(false)}
+        onSubmit={handleCreateService}
+      >
+        <Input
+          label="Назва послуги"
+          placeholder="Введіть назву послуги"
+          value={newTitle}
+          onChangeText={setNewTitle}
+        />
 
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Назва послуги:
-              </Text>
-              <TextInput
-                placeholder="напр. Підготовка позовної заяви"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newTitle}
-                onChangeText={setNewTitle}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Категорія:
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <HStack space="xs">
-                  {SERVICE_CATEGORIES.map((cat) => {
-                    const isSelected = newCategory === cat;
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        onPress={() => setNewCategory(cat)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isSelected
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
-                              : inputBg,
-                            borderColor: isSelected ? "#2563EB" : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="xs"
-                          weight={isSelected ? "bold" : "normal"}
-                          style={{
-                            color: isSelected
-                              ? isDark
-                                ? "#93C5FD"
-                                : "#1D4ED8"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#475569",
-                          }}
-                        >
-                          {cat}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </HStack>
-              </ScrollView>
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Опис послуги:
-              </Text>
-              <TextInput
-                placeholder="Детальний опис послуги та що входить у вартість..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                multiline
-                numberOfLines={4}
-                value={newDesc}
-                onChangeText={setNewDesc}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 90,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Вартість (грн):
-              </Text>
-              <TextInput
-                keyboardType="numeric"
-                placeholder="3000"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newPrice}
-                onChangeText={setNewPrice}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Примітка до вартості (опціонально):
-              </Text>
-              <TextInput
-                placeholder="напр. від 3 000 грн / за годину"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newPriceNote}
-                onChangeText={setNewPriceNote}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <HStack space="sm" style={styles.formButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsCreatingService(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleCreateService}
-              >
-                <ButtonText>Створити</ButtonText>
-              </Button>
+        <VStack space="xs">
+          <Text size="xs" subtle weight="medium">
+            Категорія
+          </Text>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+            <HStack space="xs">
+              {SERVICE_CATEGORIES.map((cat) => (
+                <Chip
+                  key={cat}
+                  label={cat}
+                  selected={newCategory === cat}
+                  onPress={() => setNewCategory(cat)}
+                />
+              ))}
             </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+          </ScrollView>
+        </VStack>
+
+        <Input
+          label="Опис послуги"
+          placeholder="Детальний опис послуги..."
+          multiline
+          numberOfLines={4}
+          value={newDesc}
+          onChangeText={setNewDesc}
+        />
+
+        <Input
+          label="Вартість (грн)"
+          keyboardType="numeric"
+          placeholder="0"
+          value={newPrice}
+          onChangeText={setNewPrice}
+        />
+
+        <Input
+          label="Примітка до вартості (опціонально)"
+          placeholder="Примітка"
+          value={newPriceNote}
+          onChangeText={setNewPriceNote}
+        />
+      </FormScreenLayout>
     );
   }
 
   // 2. FORM SCREEN: EDIT SERVICE
   if (isEditingService && activeService) {
+    const handleDeleteService = () => {
+      Alert.alert(
+        "Видалити послугу?",
+        "Послугу буде приховано з каталогу.",
+        [
+          { text: "Скасувати", style: "cancel" },
+          {
+            text: "Видалити",
+            style: "destructive",
+            onPress: () => {
+              deleteService(activeService.id);
+              setIsEditingService(false);
+              setSelectedServiceId(null);
+              toast.success("Видалено", "Послугу видалено з каталогу.");
+            },
+          },
+        ]
+      );
+    };
+
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.detailCard}>
-          <VStack space="md">
-            <Heading size="md">Редагувати послугу</Heading>
+      <FormScreenLayout
+        submitLabel="Зберегти зміни"
+        onCancel={() => setIsEditingService(false)}
+        onSubmit={handleSaveEdit}
+        onDelete={role === "lawyer" ? handleDeleteService : undefined}
+        deleteLabel="Видалити послугу"
+      >
+        <Input
+          label="Назва послуги"
+          value={editTitle}
+          onChangeText={setEditTitle}
+        />
 
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Назва послуги:
-              </Text>
-              <TextInput
-                value={editTitle}
-                onChangeText={setEditTitle}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Категорія:
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <HStack space="xs">
-                  {SERVICE_CATEGORIES.map((cat) => {
-                    const isSelected = editCategory === cat;
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        onPress={() => setEditCategory(cat)}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isSelected
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
-                              : inputBg,
-                            borderColor: isSelected ? "#2563EB" : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="xs"
-                          weight={isSelected ? "bold" : "normal"}
-                          style={{
-                            color: isSelected
-                              ? isDark
-                                ? "#93C5FD"
-                                : "#1D4ED8"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#475569",
-                          }}
-                        >
-                          {cat}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </HStack>
-              </ScrollView>
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Опис:
-              </Text>
-              <TextInput
-                multiline
-                numberOfLines={4}
-                value={editDesc}
-                onChangeText={setEditDesc}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 90,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Вартість (грн):
-              </Text>
-              <TextInput
-                keyboardType="numeric"
-                value={editPrice}
-                onChangeText={setEditPrice}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Примітка до вартості (опціонально):
-              </Text>
-              <TextInput
-                placeholder="напр. від 3 000 грн"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={editPriceNote}
-                onChangeText={setEditPriceNote}
-                style={[
-                  styles.inputField,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <HStack space="sm" style={styles.formButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsEditingService(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleSaveEdit}
-              >
-                <ButtonText>Зберегти зміни</ButtonText>
-              </Button>
+        <VStack space="xs">
+          <Text size="xs" subtle weight="medium">
+            Категорія
+          </Text>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+            <HStack space="xs">
+              {SERVICE_CATEGORIES.map((cat) => (
+                <Chip
+                  key={cat}
+                  label={cat}
+                  selected={editCategory === cat}
+                  onPress={() => setEditCategory(cat)}
+                />
+              ))}
             </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+          </ScrollView>
+        </VStack>
+
+        <Input
+          label="Опис"
+          multiline
+          numberOfLines={4}
+          value={editDesc}
+          onChangeText={setEditDesc}
+        />
+
+        <Input
+          label="Вартість (грн)"
+          keyboardType="numeric"
+          value={editPrice}
+          onChangeText={setEditPrice}
+        />
+
+        <Input
+          label="Примітка до вартості (опціонально)"
+          placeholder="Примітка"
+          value={editPriceNote}
+          onChangeText={setEditPriceNote}
+        />
+      </FormScreenLayout>
     );
   }
 
   // 3. DETAIL SCREEN: SERVICE DETAILS (Edit icon is in AppHeader)
   if (activeService) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
         <VStack space="md">
           <Card variant="elevated" style={styles.detailCard}>
             <VStack space="md">
@@ -670,13 +490,13 @@ export function ServicesScreen({
     } => group !== null
   );
 
-  const chevronColor = isDark ? "#94A3B8" : "#8E8E93";
-  const iosGroupBg = isDark ? "#1E293B" : "#FFFFFF";
-  const iosSeparatorColor = isDark ? "#334155" : "#E5E5EA";
-  const searchBarBg = isDark ? "#1E293B" : "#F1F5F9";
+  const chevronColor = isDark ? "#9B9A97" : "#9B9A97";
+  const iosGroupBg = isDark ? "#202020" : "#FFFFFF";
+  const iosSeparatorColor = isDark ? "#2F2F2F" : "#E9E9E7";
+  const searchBarBg = isDark ? "#252525" : "#F7F6F3";
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {/* Top Search Field (iOS style) */}
       <HStack
         space="xs"
@@ -684,14 +504,14 @@ export function ServicesScreen({
           styles.searchBarContainer,
           {
             backgroundColor: searchBarBg,
-            borderColor: normalizedQuery ? "#2563EB" : inputBorder,
+            borderColor: normalizedQuery ? "#2383E2" : inputBorder,
           },
         ]}
       >
-        <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+        <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
         <TextInput
           placeholder="Пошук послуги..."
-          placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+          placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
           value={searchQuery}
           onChangeText={setSearchQuery}
           style={[styles.searchInput, { color: inputColor }]}
@@ -702,7 +522,7 @@ export function ServicesScreen({
             onPress={() => setSearchQuery("")}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <XIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+            <XIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
           </TouchableOpacity>
         ) : null}
       </HStack>
@@ -769,7 +589,7 @@ export function ServicesScreen({
                                   size="xs"
                                   weight="semibold"
                                   style={{
-                                    color: isDark ? "#94A3B8" : "#6B7280",
+                                    color: isDark ? "#9B9A97" : "#787774",
                                     textTransform: "uppercase",
                                     letterSpacing: 0.4,
                                   }}
@@ -899,7 +719,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   iosGroupedList: {
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: "hidden",
   },
   iosRow: {
@@ -915,14 +735,14 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   divider: {
     height: 1,
     width: "100%",
   },
   priceText: {
-    color: "#1D4ED8",
+    color: "#2383E2",
   },
   descText: {
     lineHeight: 20,

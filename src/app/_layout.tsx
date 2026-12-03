@@ -7,6 +7,7 @@ import { useColorScheme } from "react-native";
 import { GluestackUIProvider } from "@/components/ui";
 import { AppDataProvider } from "@/context/app-data-context";
 import { RoleProvider } from "@/context/role-context";
+import { ToastProvider } from "@/context/toast-context";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -33,20 +34,22 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <GluestackUIProvider mode={isDark ? "dark" : "light"}>
-        <RoleProvider>
-          <AppDataProvider>
-            <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: {
-                    backgroundColor: isDark ? "#0F172A" : "#F8FAFC",
-                  },
-                }}
-              />
-            </ThemeProvider>
-          </AppDataProvider>
-        </RoleProvider>
+        <ToastProvider>
+          <RoleProvider>
+            <AppDataProvider>
+              <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: {
+                      backgroundColor: isDark ? "#191919" : "#FFFFFF",
+                    },
+                  }}
+                />
+              </ThemeProvider>
+            </AppDataProvider>
+          </RoleProvider>
+        </ToastProvider>
       </GluestackUIProvider>
     </QueryClientProvider>
   );

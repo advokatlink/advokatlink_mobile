@@ -1,6 +1,6 @@
+import { toast } from "@/context/toast-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Alert } from "react-native";
 
 import { useRole } from "@/context/role-context";
 import {
@@ -128,6 +128,12 @@ interface AppDataContextType {
   ) => Promise<{ error?: string }>;
   addService: (service: Omit<ServiceItem, "id">) => void;
   updateService: (id: string, updated: Partial<ServiceItem>) => void;
+  deleteCase: (caseId: string) => void;
+  deleteNoteInCase: (caseId: string, noteId: string) => void;
+  deleteHearingInCase: (caseId: string, hearingId: string) => void;
+  deleteTaskInCase: (caseId: string, taskId: string) => void;
+  deleteInvoice: (invoiceId: string) => void;
+  deleteService: (serviceId: string) => void;
 }
 
 const AppDataContext = createContext<AppDataContextType | null>(null);
@@ -471,7 +477,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const handleDbError = (action: string, error: { message: string } | null) => {
     if (!error) return false;
     console.error(`[supabase] ${action}:`, error.message);
-    Alert.alert("Помилка синхронізації", error.message);
+    toast.error("Помилка синхронізації", error.message);
     return true;
   };
 
@@ -621,10 +627,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         clients[0];
 
       if (!matchedClient) {
-        Alert.alert(
-          "Немає клієнта",
-          "Спочатку запросіть клієнта у розділі «Клієнти», щоб прив'язати до нього справу."
-        );
+        toast.info("Немає клієнта", "Спочатку запросіть клієнта у розділі «Клієнти», щоб прив'язати до нього справу.");
         return;
       }
 
@@ -659,7 +662,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clientName: newCaseData.clientName,
       clientPhone: newCaseData.clientPhone ?? "+380671112233",
       clientEmail: newCaseData.clientEmail ?? "client@example.com",
-      googleDriveFolderUrl: "https://drive.google.com/drive/folders/example",
+      googleDriveFolderUrl: "",
       currentPublicState:
         "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
       stateUpdatedAt: nowStr,
@@ -965,7 +968,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const targetCase = cases.find((c) => c.id === data.caseId);
       const clientId = targetCase?.clientId ?? clients[0]?.id;
       if (!clientId) {
-        Alert.alert("Помилка", "Не знайдено клієнта для виставлення рахунку.");
+        toast.error("Помилка", "Не знайдено клієнта для виставлення рахунку.");
         return;
       }
       const nextNumber =
@@ -1336,6 +1339,121 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // Soft Delete helpers (is_active = false, deleted_at = now())
+  const deleteCase = (caseId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("cases")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", caseId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoCases((prev) => prev.filter((c) => c.id !== caseId));
+  };
+
+  const deleteNoteInCase = (caseId: string, noteId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("case_notes")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", noteId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteNoteInCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? { ...c, notes: c.notes.filter((n) => n.id !== noteId) }
+          : c
+      )
+    );
+  };
+
+  const deleteHearingInCase = (caseId: string, hearingId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("hearings")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", hearingId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteHearingInCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? { ...c, hearings: c.hearings.filter((h) => h.id !== hearingId) }
+          : c
+      )
+    );
+  };
+
+  const deleteTaskInCase = (caseId: string, taskId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("tasks")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", taskId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteTaskInCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? { ...c, tasks: c.tasks.filter((t) => t.id !== taskId) }
+          : c
+      )
+    );
+  };
+
+  const deleteInvoice = (invoiceId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("invoices")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", invoiceId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteInvoice", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoInvoices((prev) => prev.filter((inv) => inv.id !== invoiceId));
+  };
+
+  const deleteService = (serviceId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("services_catalog")
+        .update({ is_active: false })
+        .eq("id", serviceId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteService", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+    setDemoServices((prev) => prev.filter((s) => s.id !== serviceId));
+  };
+
   return (
     <AppDataContext.Provider
       value={{
@@ -1367,6 +1485,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         manageClientAccess,
         addService,
         updateService,
+        deleteCase,
+        deleteNoteInCase,
+        deleteHearingInCase,
+        deleteTaskInCase,
+        deleteInvoice,
+        deleteService,
       }}
     >
       {children}

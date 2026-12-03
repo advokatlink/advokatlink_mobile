@@ -1,3 +1,4 @@
+import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
@@ -5,10 +6,15 @@ import {
   Button,
   ButtonText,
   Card,
+  DatePickerField,
+  Divider,
   Heading,
   HStack,
+  Input,
+  ModalSheet,
+  SectionHeader,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import {
@@ -23,11 +29,9 @@ import { useRole } from "@/context/role-context";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
-  Modal,
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -53,8 +57,7 @@ export function AccountSettingsScreen({
     deleteOwnAccount,
     signOut,
   } = useRole();
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { colors } = useBaseTheme();
 
   const profileData = {
     name: user?.name ?? "",
@@ -66,6 +69,7 @@ export function AccountSettingsScreen({
   };
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [editName, setEditName] = useState(profileData.name);
   const [editPhone, setEditPhone] = useState(profileData.phone);
   const [editEmail, setEditEmail] = useState(profileData.email);
@@ -90,20 +94,26 @@ export function AccountSettingsScreen({
   }, [editTriggerRef, user]);
 
   const handleSaveProfile = async () => {
-    const nextName = editName.trim() || profileData.name;
-    const res = await updateProfile({
-      name: nextName,
-      phone: editPhone.trim(),
-      certificateNumber: editCertNum.trim(),
-      certificateDate: editCertDate.trim(),
-      certificateIssuedBy: editCertIssuer.trim(),
-    });
-    if (res.error) {
-      Alert.alert("Помилка", res.error);
-      return;
+    if (isSavingProfile) return;
+    setIsSavingProfile(true);
+    try {
+      const nextName = editName.trim() || profileData.name;
+      const res = await updateProfile({
+        name: nextName,
+        phone: editPhone.trim(),
+        certificateNumber: editCertNum.trim(),
+        certificateDate: editCertDate.trim(),
+        certificateIssuedBy: editCertIssuer.trim(),
+      });
+      if (res.error) {
+        toast.error("Помилка", res.error);
+        return;
+      }
+      setIsEditOpen(false);
+      toast.success("Оновлено", "Дані акаунту успішно збережено!");
+    } finally {
+      setIsSavingProfile(false);
     }
-    setIsEditOpen(false);
-    Alert.alert("Оновлено", "Дані акаунту успішно збережено!");
   };
 
   const handleLogout = () => {
@@ -122,7 +132,7 @@ export function AccountSettingsScreen({
           onPress: async () => {
             const res = await deleteOwnAccount();
             if (res.error) {
-              Alert.alert("Помилка", res.error);
+              toast.error("Помилка", res.error);
             }
           },
         },
@@ -130,28 +140,22 @@ export function AccountSettingsScreen({
     );
   };
 
-  const modalBg = isDark ? "#1E293B" : "#FFFFFF";
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
+  const avatarTag = role === "lawyer" ? colors.tags.info : colors.tags.success;
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* User profile card */}
-      <Card variant="elevated" style={styles.profileCard}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
+      <Card variant="filled" style={styles.profileCard}>
         <VStack space="md" style={styles.alignCenter}>
           <View
             style={[
               styles.avatarLarge,
               {
-                backgroundColor: role === "lawyer" ? "#1D4ED820" : "#0F766E20",
+                backgroundColor: avatarTag.bg,
+                borderColor: avatarTag.border,
               },
             ]}
           >
-            <UserIcon
-              size={40}
-              color={role === "lawyer" ? "#2563EB" : "#0F766E"}
-            />
+            <UserIcon size={34} color={avatarTag.text} />
           </View>
 
           <VStack space="2xs" style={styles.alignCenter}>
@@ -167,61 +171,42 @@ export function AccountSettingsScreen({
         </VStack>
       </Card>
 
-      {/* Lawyer certificate block (only for lawyer) */}
       {role === "lawyer" && (
-        <VStack space="sm" style={styles.section}>
-          <Text size="xs" weight="bold" subtle style={styles.sectionHeader}>
-            СВІДОЦТВО АДВОКАТА
-          </Text>
-
-          <Card variant="elevated">
+        <VStack space="xs" style={styles.section}>
+          <SectionHeader title="Свідоцтво адвоката" />
+          <Card variant="filled">
             <VStack space="sm">
               <HStack style={styles.infoRow}>
                 <HStack space="sm" style={styles.alignCenter}>
-                  <FileTextIcon
-                    size={16}
-                    color={isDark ? "#94A3B8" : "#64748B"}
-                  />
+                  <FileTextIcon size={16} color={colors.textSecondary} />
                   <Text size="sm" subtle>
                     Номер свідоцтва
                   </Text>
                 </HStack>
                 <Text size="sm" weight="semibold">
-                  {profileData.certificateNumber}
+                  {profileData.certificateNumber || "—"}
                 </Text>
               </HStack>
 
-              <View
-                style={[
-                  styles.divider,
-                  { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-                ]}
-              />
+              <Divider />
 
               <HStack style={styles.infoRow}>
-                <HStack space="sm" style={styles.alignCenter}>
-                  <Text size="sm" subtle>
-                    Дата видачі
-                  </Text>
-                </HStack>
+                <Text size="sm" subtle>
+                  Дата видачі
+                </Text>
                 <Text size="sm" weight="semibold">
-                  {profileData.certificateDate}
+                  {profileData.certificateDate || "—"}
                 </Text>
               </HStack>
 
-              <View
-                style={[
-                  styles.divider,
-                  { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-                ]}
-              />
+              <Divider />
 
               <VStack space="2xs">
                 <Text size="xs" subtle>
                   Ким видано
                 </Text>
                 <Text size="sm" weight="semibold">
-                  {profileData.certificateIssuedBy}
+                  {profileData.certificateIssuedBy || "—"}
                 </Text>
               </VStack>
             </VStack>
@@ -229,17 +214,13 @@ export function AccountSettingsScreen({
         </VStack>
       )}
 
-      {/* Contact details */}
-      <VStack space="sm" style={styles.section}>
-        <Text size="xs" weight="bold" subtle style={styles.sectionHeader}>
-          КОНТАКТНА ІНФОРМАЦІЯ
-        </Text>
-
-        <Card variant="elevated">
+      <VStack space="xs" style={styles.section}>
+        <SectionHeader title="Контактна інформація" />
+        <Card variant="filled">
           <VStack space="sm">
             <HStack style={styles.infoRow}>
               <HStack space="sm" style={styles.alignCenter}>
-                <PhoneIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+                <PhoneIcon size={16} color={colors.textSecondary} />
                 <Text size="sm" subtle>
                   Телефон
                 </Text>
@@ -249,16 +230,11 @@ export function AccountSettingsScreen({
               </Text>
             </HStack>
 
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-              ]}
-            />
+            <Divider />
 
             <HStack style={styles.infoRow}>
               <HStack space="sm" style={styles.alignCenter}>
-                <MailIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+                <MailIcon size={16} color={colors.textSecondary} />
                 <Text size="sm" subtle>
                   Email
                 </Text>
@@ -268,19 +244,11 @@ export function AccountSettingsScreen({
               </Text>
             </HStack>
 
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-              ]}
-            />
+            <Divider />
 
             <HStack style={styles.infoRow}>
               <HStack space="sm" style={styles.alignCenter}>
-                <BriefcaseIcon
-                  size={16}
-                  color={isDark ? "#94A3B8" : "#64748B"}
-                />
+                <BriefcaseIcon size={16} color={colors.textSecondary} />
                 <Text size="sm" subtle>
                   Статус
                 </Text>
@@ -295,13 +263,9 @@ export function AccountSettingsScreen({
         </Card>
       </VStack>
 
-      {/* Actions */}
-      <VStack space="sm" style={styles.section}>
-        <Text size="xs" weight="bold" subtle style={styles.sectionHeader}>
-          КЕРУВАННЯ
-        </Text>
-
-        <Card variant="elevated">
+      <VStack space="xs" style={styles.section}>
+        <SectionHeader title="Керування" />
+        <Card variant="filled">
           <VStack space="sm">
             {biometricsAvailable && (
               <>
@@ -319,13 +283,7 @@ export function AccountSettingsScreen({
                     onValueChange={(val) => void setBiometricsEnabled(val)}
                   />
                 </HStack>
-
-                <View
-                  style={[
-                    styles.divider,
-                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-                  ]}
-                />
+                <Divider />
               </>
             )}
 
@@ -344,17 +302,11 @@ export function AccountSettingsScreen({
                       Перемкнутися між кабінетом Адвоката та Клієнта
                     </Text>
                   </VStack>
-                  <Text size="sm" weight="bold" style={{ color: "#2563EB" }}>
+                  <Text size="sm" weight="semibold" style={{ color: colors.accent }}>
                     Змінити →
                   </Text>
                 </TouchableOpacity>
-
-                <View
-                  style={[
-                    styles.divider,
-                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-                  ]}
-                />
+                <Divider />
               </>
             )}
 
@@ -364,8 +316,12 @@ export function AccountSettingsScreen({
               style={styles.actionRow}
             >
               <HStack space="sm" style={styles.alignCenter}>
-                <LogoutIcon size={18} color="#DC2626" />
-                <Text size="sm" weight="semibold" style={{ color: "#DC2626" }}>
+                <LogoutIcon size={18} color={colors.tags.error.text} />
+                <Text
+                  size="sm"
+                  weight="semibold"
+                  style={{ color: colors.tags.error.text }}
+                >
                   Вийти з кабінету
                 </Text>
               </HStack>
@@ -373,12 +329,7 @@ export function AccountSettingsScreen({
 
             {!isDemoMode && (
               <>
-                <View
-                  style={[
-                    styles.divider,
-                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-                  ]}
-                />
+                <Divider />
                 <TouchableOpacity
                   onPress={handleDeleteAccount}
                   activeOpacity={0.7}
@@ -388,7 +339,7 @@ export function AccountSettingsScreen({
                     <Text
                       size="sm"
                       weight="semibold"
-                      style={{ color: "#991B1B" }}
+                      style={{ color: colors.tags.error.text }}
                     >
                       Видалити акаунт
                     </Text>
@@ -409,135 +360,62 @@ export function AccountSettingsScreen({
         </Text>
       </Box>
 
-      {/* Edit Profile Modal */}
-      <Modal visible={isEditOpen} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: modalBg }]}>
-            <Heading size="md" style={styles.mb2}>
-              Редагувати акаунт
-            </Heading>
-            <ScrollView style={{ maxHeight: 380 }}>
-              <VStack space="sm">
-                <Text size="xs" subtle weight="medium">
-                  Ім&apos;я / ПІБ:
-                </Text>
-                <TextInput
-                  value={editName}
-                  onChangeText={setEditName}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
+      <ModalSheet
+        visible={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title="Редагувати акаунт"
+        footer={
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              action="default"
+              onPress={() => setIsEditOpen(false)}
+            >
+              <ButtonText>Скасувати</ButtonText>
+            </Button>
+            <Button
+              size="sm"
+              action="primary"
+              isLoading={isSavingProfile}
+              onPress={() => void handleSaveProfile()}
+            >
+              <ButtonText>Зберегти</ButtonText>
+            </Button>
+          </>
+        }
+      >
+        <Input label="Ім'я / ПІБ" value={editName} onChangeText={setEditName} />
+        <Input label="Телефон" value={editPhone} onChangeText={setEditPhone} />
+        <Input
+          label={`Email${!isDemoMode ? " (змінюється через Auth)" : ""}`}
+          value={editEmail}
+          onChangeText={setEditEmail}
+          editable={isDemoMode}
+          style={!isDemoMode ? { opacity: 0.6 } : undefined}
+        />
 
-                <Text size="xs" subtle weight="medium">
-                  Телефон:
-                </Text>
-                <TextInput
-                  value={editPhone}
-                  onChangeText={setEditPhone}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                    },
-                  ]}
-                />
-
-                <Text size="xs" subtle weight="medium">
-                  Email{!isDemoMode ? " (змінюється через Auth)" : ""}:
-                </Text>
-                <TextInput
-                  value={editEmail}
-                  onChangeText={setEditEmail}
-                  editable={isDemoMode}
-                  style={[
-                    styles.modalInput,
-                    {
-                      backgroundColor: inputBg,
-                      color: inputColor,
-                      borderColor: inputBorder,
-                      opacity: isDemoMode ? 1 : 0.6,
-                    },
-                  ]}
-                />
-
-                {role === "lawyer" && (
-                  <>
-                    <Text size="xs" subtle weight="medium">
-                      Номер свідоцтва:
-                    </Text>
-                    <TextInput
-                      value={editCertNum}
-                      onChangeText={setEditCertNum}
-                      style={[
-                        styles.modalInput,
-                        {
-                          backgroundColor: inputBg,
-                          color: inputColor,
-                          borderColor: inputBorder,
-                        },
-                      ]}
-                    />
-
-                    <Text size="xs" subtle weight="medium">
-                      Дата видачі:
-                    </Text>
-                    <TextInput
-                      value={editCertDate}
-                      onChangeText={setEditCertDate}
-                      style={[
-                        styles.modalInput,
-                        {
-                          backgroundColor: inputBg,
-                          color: inputColor,
-                          borderColor: inputBorder,
-                        },
-                      ]}
-                    />
-
-                    <Text size="xs" subtle weight="medium">
-                      Ким видано:
-                    </Text>
-                    <TextInput
-                      value={editCertIssuer}
-                      onChangeText={setEditCertIssuer}
-                      style={[
-                        styles.modalInput,
-                        {
-                          backgroundColor: inputBg,
-                          color: inputColor,
-                          borderColor: inputBorder,
-                        },
-                      ]}
-                    />
-                  </>
-                )}
-              </VStack>
-            </ScrollView>
-
-            <HStack space="sm" style={styles.modalButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                onPress={() => setIsEditOpen(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button size="sm" action="primary" onPress={handleSaveProfile}>
-                <ButtonText>Зберегти</ButtonText>
-              </Button>
-            </HStack>
-          </View>
-        </View>
-      </Modal>
+        {role === "lawyer" && (
+          <>
+            <Input
+              label="Номер свідоцтва"
+              value={editCertNum}
+              onChangeText={setEditCertNum}
+            />
+            <DatePickerField
+              label="Дата видачі"
+              format="dmy"
+              value={editCertDate}
+              onChange={setEditCertDate}
+            />
+            <Input
+              label="Ким видано"
+              value={editCertIssuer}
+              onChangeText={setEditCertIssuer}
+            />
+          </>
+        )}
+      </ModalSheet>
     </ScrollView>
   );
 }
@@ -557,67 +435,32 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   avatarLarge: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   section: {
     marginBottom: 20,
   },
-  sectionHeader: {
-    marginLeft: 4,
-    marginBottom: 6,
-    letterSpacing: 0.5,
-  },
   infoRow: {
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
   actionRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 6,
-  },
-  divider: {
-    height: 1,
-    width: "100%",
-    marginVertical: 4,
+    paddingVertical: 4,
   },
   footerNote: {
-    marginTop: 16,
+    marginTop: 12,
     alignItems: "center",
   },
   textCenter: {
     textAlign: "center",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalBox: {
-    width: "100%",
-    maxWidth: 480,
-    borderRadius: 16,
-    padding: 20,
-  },
-  modalInput: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 14,
-  },
-  modalButtons: {
-    marginTop: 16,
-    justifyContent: "flex-end",
-  },
-  mb2: {
-    marginBottom: 8,
   },
 });

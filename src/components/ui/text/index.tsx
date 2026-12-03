@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet } from 'react-native';
+import { getBaseColors } from '@/constants/theme';
 import { useGluestack } from '../gluestack-ui-provider';
 
 export interface TextProps extends RNTextProps {
@@ -10,12 +11,12 @@ export interface TextProps extends RNTextProps {
 
 const sizeStyles = StyleSheet.create({
   '2xs': { fontSize: 10, lineHeight: 14 },
-  xs: { fontSize: 12, lineHeight: 16 },
+  xs: { fontSize: 12, lineHeight: 17 },
   sm: { fontSize: 14, lineHeight: 20 },
-  md: { fontSize: 16, lineHeight: 22 },
-  lg: { fontSize: 18, lineHeight: 24 },
-  xl: { fontSize: 20, lineHeight: 26 },
-  '2xl': { fontSize: 24, lineHeight: 30 },
+  md: { fontSize: 15, lineHeight: 22 },
+  lg: { fontSize: 17, lineHeight: 24 },
+  xl: { fontSize: 19, lineHeight: 26 },
+  '2xl': { fontSize: 23, lineHeight: 30 },
 });
 
 const weightStyles = StyleSheet.create({
@@ -34,15 +35,9 @@ export function Text({
   ...props
 }: TextProps) {
   const { colorMode } = useGluestack();
-  const isDark = colorMode === 'dark';
+  const c = getBaseColors(colorMode === 'dark');
 
-  const defaultColor = subtle
-    ? isDark
-      ? '#94A3B8'
-      : '#64748B'
-    : isDark
-    ? '#E2E8F0'
-    : '#1E293B';
+  const defaultColor = subtle ? c.textSecondary : c.text;
 
   return (
     <RNText

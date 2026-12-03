@@ -2,25 +2,28 @@ import {
   Button,
   ButtonText,
   Card,
+  EmptyState,
   Heading,
   HStack,
+  Input,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { UserIcon } from "@/components/ui/icons";
+import { ChatIcon, UserIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface MessagesScreenProps {
   onBackToClients?: () => void;
@@ -34,11 +37,12 @@ export function MessagesScreen({
 }: MessagesScreenProps = {}) {
   const { clients, sendMessage, markDialogRead } = useAppData();
   const { role, user, lawyerProfile } = useRole();
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { colors } = useBaseTheme();
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  // For both lawyer & client: selected contact/client ID. If null, show contacts list.
   const [internalClientId, setInternalClientId] = useState<string | null>(null);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   const selectedClientId =
     activeClientId !== undefined ? activeClientId : internalClientId;
@@ -57,8 +61,27 @@ export function MessagesScreen({
     }
   }, [selectedClientId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [inputText, setInputText] = useState("");
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
 
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setIsKeyboardOpen(true);
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 60);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setIsKeyboardOpen(false);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const [inputText, setInputText] = useState("");
   const activeClient = clients.find((c) => c.id === selectedClientId);
 
   const handleSend = () => {
@@ -69,17 +92,14 @@ export function MessagesScreen({
       role === "lawyer" ? "lawyer" : "client",
     );
     setInputText("");
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 60);
   };
 
-  const inputBg = isDark ? "#1E293B" : "#F1F5F9";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-
-  // CONTACTS LIST VIEW (Both Lawyer and Client see contacts list when no contact is selected)
   if (!selectedClientId) {
     const myClientId = user?.id ?? clients[0]?.id ?? "client-kovalenko";
     const myDialog = clients.find((c) => c.id === myClientId);
-    // For client, show lawyer contact card as first chat partner
     const contactsList =
       role === "client"
         ? [
@@ -95,92 +115,108 @@ export function MessagesScreen({
         : clients;
 
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <VStack space="md">
-          {contactsList.map((contact) => (
-            <TouchableOpacity
-              key={contact.id}
-              onPress={() => setSelectedClientId(contact.id)}
-              activeOpacity={0.7}
-            >
-              <Card variant="elevated" style={styles.clientCard}>
-                <HStack style={styles.justifyBetween}>
-                  <HStack space="md">
-                    <View style={styles.avatar}>
-                      <UserIcon size={20} color="#2563EB" />
-                    </View>
-                    <VStack space="xs">
-                      <Heading size="sm" weight="semibold">
-                        {contact.name}
-                      </Heading>
-                      <Text
-                        size="xs"
-                        numberOfLines={1}
-                        style={styles.lastMsgText}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.container}
+      >
+        {contactsList.length === 0 ? (
+          <EmptyState
+            icon={<ChatIcon size={26} color={colors.textTertiary} />}
+            title="Діалогів поки немає"
+            description="Коли клієнт приєднається до кабінету, тут з'явиться чат."
+          />
+        ) : (
+          <VStack space="sm">
+            {contactsList.map((contact) => (
+              <TouchableOpacity
+                key={contact.id}
+                onPress={() => setSelectedClientId(contact.id)}
+                activeOpacity={0.7}
+              >
+                <Card variant="filled" style={styles.clientCard}>
+                  <HStack style={styles.justifyBetween}>
+                    <HStack space="md">
+                      <View
+                        style={[
+                          styles.avatar,
+                          {
+                            backgroundColor: colors.bgSecondary,
+                            borderColor: colors.border,
+                          },
+                        ]}
                       >
-                        {contact.lastMessage}
+                        <UserIcon size={18} color={colors.text} />
+                      </View>
+                      <VStack space="2xs">
+                        <Heading size="sm" weight="semibold">
+                          {contact.name}
+                        </Heading>
+                        <Text
+                          size="xs"
+                          subtle
+                          numberOfLines={1}
+                          style={styles.lastMsgText}
+                        >
+                          {contact.lastMessage || "Немає повідомлень"}
+                        </Text>
+                      </VStack>
+                    </HStack>
+
+                    <VStack space="xs" style={styles.alignEnd}>
+                      <Text size="2xs" subtle>
+                        {contact.lastMessageTime}
                       </Text>
+                      {Boolean(contact.unreadCount > 0) && (
+                        <View
+                          style={[
+                            styles.unreadBadgeCircle,
+                            { backgroundColor: colors.tags.error.text },
+                          ]}
+                        >
+                          <Text style={styles.unreadBadgeText}>
+                            {contact.unreadCount}
+                          </Text>
+                        </View>
+                      )}
                     </VStack>
                   </HStack>
-
-                  <VStack space="xs" style={styles.alignEnd}>
-                    <Text size="2xs" subtle>
-                      {contact.lastMessageTime}
-                    </Text>
-                    {Boolean(contact.unreadCount > 0) && (
-                      <View style={styles.unreadBadgeCircle}>
-                        <Text style={styles.unreadBadgeText}>
-                          {contact.unreadCount}
-                        </Text>
-                      </View>
-                    )}
-                  </VStack>
-                </HStack>
-              </Card>
-            </TouchableOpacity>
-          ))}
-        </VStack>
+                </Card>
+              </TouchableOpacity>
+            ))}
+          </VStack>
+        )}
       </ScrollView>
     );
   }
 
-  // CHAT VIEW (Without top subheader bar, with avatars opposite messages)
+  // Offset equals AppHeader height (~52) + top safe area inset
+  const headerOffset = Math.max(insets.top, 8) + 54;
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
+      keyboardVerticalOffset={headerOffset}
       style={styles.chatContainer}
     >
-      {/* Messages list */}
       <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.messagesList}
-        ref={(ref) => ref?.scrollToEnd({ animated: true })}
+        onContentSizeChange={() =>
+          scrollRef.current?.scrollToEnd({ animated: false })
+        }
       >
         {activeClient?.messages.map((msg) => {
           const isMe =
             (role === "lawyer" && msg.senderRole === "lawyer") ||
             (role === "client" && msg.senderRole === "client");
 
-          const bubbleBg = isMe
-            ? isDark
-              ? "#1D4ED8"
-              : "#2563EB"
-            : isDark
-              ? "#334155"
-              : "#E2E8F0";
-
-          const textColor = isMe ? "#FFFFFF" : isDark ? "#F8FAFC" : "#0F172A";
-          const avatarBg = isMe
-            ? isDark
-              ? "#1E3A8A"
-              : "#DBEAFE"
-            : isDark
-              ? "#1E293B"
-              : "#E2E8F0";
-          const avatarIconColor = isMe
-            ? "#2563EB"
-            : isDark
-              ? "#CBD5E1"
-              : "#475569";
+          const bubbleBg = isMe ? colors.ink : colors.bgSecondary;
+          const bubbleBorder = isMe ? colors.ink : colors.border;
+          const textColor = isMe ? colors.textInverse : colors.text;
+          const metaColor = isMe ? colors.textInverse : colors.textSecondary;
+          const avatarBg = colors.bgSecondary;
+          const avatarIconColor = colors.textSecondary;
 
           return (
             <View
@@ -191,18 +227,26 @@ export function MessagesScreen({
               ]}
             >
               {!isMe && (
-                <View style={[styles.msgAvatar, { backgroundColor: avatarBg }]}>
-                  <UserIcon size={16} color={avatarIconColor} />
+                <View
+                  style={[
+                    styles.msgAvatar,
+                    { backgroundColor: avatarBg, borderColor: colors.border },
+                  ]}
+                >
+                  <UserIcon size={15} color={avatarIconColor} />
                 </View>
               )}
 
               <View
-                style={[styles.messageBubble, { backgroundColor: bubbleBg }]}
+                style={[
+                  styles.messageBubble,
+                  { backgroundColor: bubbleBg, borderColor: bubbleBorder },
+                ]}
               >
                 <Text
                   size="2xs"
                   weight="semibold"
-                  style={{ color: isMe ? "#BFDBFE" : "#64748B" }}
+                  style={{ color: metaColor, opacity: isMe ? 0.78 : 1 }}
                 >
                   {msg.senderName}
                 </Text>
@@ -213,7 +257,7 @@ export function MessagesScreen({
                   size="2xs"
                   style={[
                     styles.timeLabel,
-                    { color: isMe ? "#DBEAFE" : "#94A3B8" },
+                    { color: metaColor, opacity: isMe ? 0.7 : 0.8 },
                   ]}
                 >
                   {msg.timestamp}
@@ -221,8 +265,13 @@ export function MessagesScreen({
               </View>
 
               {isMe && (
-                <View style={[styles.msgAvatar, { backgroundColor: avatarBg }]}>
-                  <UserIcon size={16} color={avatarIconColor} />
+                <View
+                  style={[
+                    styles.msgAvatar,
+                    { backgroundColor: avatarBg, borderColor: colors.border },
+                  ]}
+                >
+                  <UserIcon size={15} color={avatarIconColor} />
                 </View>
               )}
             </View>
@@ -230,31 +279,26 @@ export function MessagesScreen({
         })}
       </ScrollView>
 
-      {/* Message input bar */}
       <View
         style={[
           styles.inputContainer,
           {
-            borderTopColor: inputBorder,
-            backgroundColor: isDark ? "#0F172A" : "#FFFFFF",
+            borderTopColor: colors.border,
+            backgroundColor: colors.bg,
+            paddingBottom: isKeyboardOpen ? 10 : Math.max(insets.bottom, 10),
           },
         ]}
       >
-        <TextInput
-          placeholder="Напишіть повідомлення..."
-          placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-          value={inputText}
-          onChangeText={setInputText}
-          style={[
-            styles.textInput,
-            {
-              backgroundColor: inputBg,
-              borderColor: inputBorder,
-              color: inputColor,
-            },
-          ]}
-        />
-        <Button size="sm" action="primary" onPress={handleSend}>
+        <View style={{ flex: 1 }}>
+          <Input
+            placeholder="Напишіть повідомлення..."
+            value={inputText}
+            onChangeText={setInputText}
+            onSubmitEditing={handleSend}
+            returnKeyType="send"
+          />
+        </View>
+        <Button size="md" action="primary" onPress={handleSend}>
           <ButtonText>Надіслати</ButtonText>
         </Button>
       </View>
@@ -277,10 +321,10 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#3B82F620",
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -296,7 +340,7 @@ const styles = StyleSheet.create({
   },
   messagesList: {
     padding: 16,
-    gap: 12,
+    gap: 10,
   },
   bubbleWrapper: {
     width: "100%",
@@ -311,24 +355,25 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
   },
   msgAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 6,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   messageBubble: {
     maxWidth: "75%",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 8,
+    borderWidth: 1,
   },
   timeLabel: {
     alignSelf: "flex-end",
     marginTop: 4,
   },
   unreadBadgeCircle: {
-    backgroundColor: "#EF4444",
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -348,15 +393,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingTop: 10,
     borderTopWidth: 1,
-  },
-  textInput: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    fontSize: 14,
   },
 });

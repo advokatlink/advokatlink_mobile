@@ -1,14 +1,16 @@
 import {
   Badge,
   BadgeText,
-  Box,
   Button,
+  ButtonIcon,
   ButtonText,
+  Callout,
   Card,
   Heading,
-  HStack,
+  Input,
+  SegmentedControl,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import { BriefcaseIcon, MailIcon } from "@/components/ui/icons";
@@ -16,13 +18,11 @@ import { useRole } from "@/context/role-context";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -47,16 +47,13 @@ export function AuthScreen() {
     unlockWithBiometrics,
   } = useRole();
 
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { isDark, colors } = useBaseTheme();
 
-  // Default tab #1: Email + Password; tab #2: Login with OTP from invite email
   const [authTab, setAuthTab] = useState<"password" | "otp">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
 
-  // First-login password creation state
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -67,31 +64,30 @@ export function AuthScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  // Auto-trigger biometric prompt when locked
   useEffect(() => {
     if (isLocked) {
       void unlockWithBiometrics();
     }
   }, [isLocked, unlockWithBiometrics]);
 
-  const bgScreen = isDark ? "#0F172A" : "#F8FAFC";
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const placeholderColor = isDark ? "#64748B" : "#94A3B8";
-  const tabBg = isDark ? "#1E293B" : "#E2E8F0";
-  const activeTabBg = isDark ? "#334155" : "#FFFFFF";
+  const iconBoxStyle = [
+    styles.iconBox,
+    {
+      backgroundColor: colors.tags.info.bg,
+      borderColor: colors.tags.info.border,
+    },
+  ];
 
   // 1. BIOMETRIC LOCK OVERLAY
   if (isLocked) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <View style={styles.lockContainer}>
-          <Card variant="elevated" style={styles.lockCard}>
+          <Card variant="filled" style={styles.lockCard}>
             <VStack space="md" style={styles.alignCenter}>
-              <View style={styles.iconCircle}>
-                <BriefcaseIcon size={32} color="#2563EB" />
+              <View style={iconBoxStyle}>
+                <BriefcaseIcon size={28} color={colors.tags.info.text} />
               </View>
               <Heading size="xl" weight="bold" style={styles.textCenter}>
                 Мій адвокат
@@ -107,11 +103,14 @@ export function AuthScreen() {
               >
                 <ButtonText>Розблокувати</ButtonText>
               </Button>
-              <TouchableOpacity onPress={() => void signOut()}>
-                <Text size="xs" style={styles.linkDanger}>
-                  Вийти з акаунту
-                </Text>
-              </TouchableOpacity>
+              <Button
+                size="sm"
+                variant="link"
+                action="negative"
+                onPress={() => void signOut()}
+              >
+                <ButtonText>Вийти з акаунту</ButtonText>
+              </Button>
             </VStack>
           </Card>
         </View>
@@ -143,18 +142,18 @@ export function AuthScreen() {
     };
 
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex1}
         >
-          <ScrollView contentContainerStyle={styles.scrollContainer}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContainer}>
             <VStack space="sm" style={styles.headerSection}>
               <Badge action="info">
                 <BadgeText action="info">Крок 1 з 2</BadgeText>
               </Badge>
-              <Heading size="2xl" weight="extrabold" style={styles.textCenter}>
+              <Heading size="2xl" weight="bold" style={styles.textCenter}>
                 Створіть пароль для входу
               </Heading>
               <Text size="sm" subtle style={styles.textCenter}>
@@ -163,71 +162,35 @@ export function AuthScreen() {
               </Text>
             </VStack>
 
-            <Card variant="elevated">
+            <Card variant="filled">
               <VStack space="md">
-                <VStack space="xs">
-                  <Text size="xs" weight="semibold" subtle>
-                    Новий пароль (мінімум 8 символів)
-                  </Text>
-                  <TextInput
-                    value={newPassword}
-                    onChangeText={setNewPassword}
-                    placeholder="••••••••"
-                    placeholderTextColor={placeholderColor}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: inputBg,
-                        borderColor: inputBorder,
-                        color: inputColor,
-                      },
-                    ]}
-                  />
-                </VStack>
+                <Input
+                  label="Новий пароль (мінімум 8 символів)"
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  placeholder="••••••••"
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
 
-                <VStack space="xs">
-                  <Text size="xs" weight="semibold" subtle>
-                    Підтвердіть пароль
-                  </Text>
-                  <TextInput
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    placeholder="••••••••"
-                    placeholderTextColor={placeholderColor}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: inputBg,
-                        borderColor: inputBorder,
-                        color: inputColor,
-                      },
-                    ]}
-                  />
-                </VStack>
+                <Input
+                  label="Підтвердіть пароль"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  placeholder="••••••••"
+                  secureTextEntry
+                  autoCapitalize="none"
+                />
 
-                {errorMsg && (
-                  <Box style={styles.errorBox}>
-                    <Text size="xs" style={styles.errorText}>
-                      {errorMsg}
-                    </Text>
-                  </Box>
-                )}
+                {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
                 <Button
                   size="lg"
                   action="primary"
-                  disabled={submitting}
+                  isLoading={submitting}
                   onPress={() => void handleCreatePassword()}
                 >
-                  {submitting ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <ButtonText>Зберегти пароль та продовжити</ButtonText>
-                  )}
+                  <ButtonText>Зберегти пароль та продовжити</ButtonText>
                 </Button>
               </VStack>
             </Card>
@@ -247,16 +210,16 @@ export function AuthScreen() {
     };
 
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <View style={styles.lockContainer}>
-          <Card variant="elevated" style={styles.lockCard}>
+          <Card variant="filled" style={styles.lockCard}>
             <VStack space="md" style={styles.alignCenter}>
               <Badge action="success">
                 <BadgeText action="success">Крок 2 з 2</BadgeText>
               </Badge>
-              <View style={styles.iconCircle}>
-                <BriefcaseIcon size={32} color="#2563EB" />
+              <View style={iconBoxStyle}>
+                <BriefcaseIcon size={28} color={colors.tags.info.text} />
               </View>
               <Heading size="xl" weight="bold" style={styles.textCenter}>
                 Підключити біометрію?
@@ -272,14 +235,10 @@ export function AuthScreen() {
                   size="lg"
                   action="primary"
                   style={styles.fullWidth}
-                  disabled={submitting}
+                  isLoading={submitting}
                   onPress={() => void handleEnableBiometrics()}
                 >
-                  {submitting ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <ButtonText>Підключити біометрію</ButtonText>
-                  )}
+                  <ButtonText>Підключити біометрію</ButtonText>
                 </Button>
               )}
 
@@ -288,7 +247,7 @@ export function AuthScreen() {
                 variant="outline"
                 action="default"
                 style={styles.fullWidth}
-                disabled={submitting}
+                isDisabled={submitting}
                 onPress={finishBiometricsOnboarding}
               >
                 <ButtonText>
@@ -374,18 +333,18 @@ export function AuthScreen() {
     }
   };
 
-  // 4. FALLBACK INVITE SCREEN (if user has no workspace membership yet)
+  // 4. FALLBACK INVITE SCREEN
   if (needsInvite) {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
         <StatusBar style={isDark ? "light" : "dark"} />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex1}
         >
-          <ScrollView contentContainerStyle={styles.scrollContainer}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContainer}>
             <VStack space="sm" style={styles.headerSection}>
-              <Heading size="2xl" weight="extrabold" style={styles.textCenter}>
+              <Heading size="2xl" weight="bold" style={styles.textCenter}>
                 Підключення до кабінету
               </Heading>
               <Text size="sm" subtle style={styles.textCenter}>
@@ -394,59 +353,36 @@ export function AuthScreen() {
               </Text>
             </VStack>
 
-            <Card variant="elevated">
+            <Card variant="filled">
               <VStack space="md">
-                <VStack space="xs">
-                  <Text size="xs" weight="semibold" subtle>
-                    Код запрошення
-                  </Text>
-                  <TextInput
-                    value={inviteCode}
-                    onChangeText={setInviteCodeInput}
-                    placeholder="ML-XXXX-XXXX"
-                    placeholderTextColor={placeholderColor}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: inputBg,
-                        borderColor: inputBorder,
-                        color: inputColor,
-                      },
-                    ]}
-                  />
-                </VStack>
+                <Input
+                  label="Код запрошення"
+                  value={inviteCode}
+                  onChangeText={setInviteCodeInput}
+                  placeholder="ML-XXXX-XXXX"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                />
 
-                {errorMsg && (
-                  <Box style={styles.errorBox}>
-                    <Text size="xs" style={styles.errorText}>
-                      {errorMsg}
-                    </Text>
-                  </Box>
-                )}
+                {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
                 <Button
                   size="lg"
                   action="primary"
-                  disabled={submitting}
+                  isLoading={submitting}
                   onPress={() => void handleAcceptInvite()}
                 >
-                  {submitting ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : (
-                    <ButtonText>Прийняти запрошення</ButtonText>
-                  )}
+                  <ButtonText>Прийняти запрошення</ButtonText>
                 </Button>
 
-                <TouchableOpacity
+                <Button
+                  size="sm"
+                  variant="link"
+                  action="negative"
                   onPress={() => void signOut()}
-                  style={styles.centerBtn}
                 >
-                  <Text size="xs" style={styles.linkDanger}>
-                    Вийти та змінити акаунт
-                  </Text>
-                </TouchableOpacity>
+                  <ButtonText>Вийти та змінити акаунт</ButtonText>
+                </Button>
               </VStack>
             </Card>
           </ScrollView>
@@ -455,20 +391,20 @@ export function AuthScreen() {
     );
   }
 
-  // 5. MAIN AUTH SCREEN (Tab 1 default: Email + Password; Tab 2: OTP Login)
+  // 5. MAIN AUTH SCREEN
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.flex1}
       >
-        <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContainer}>
           <VStack space="sm" style={styles.headerSection}>
-            <View style={styles.iconCircle}>
-              <BriefcaseIcon size={30} color="#2563EB" />
+            <View style={iconBoxStyle}>
+              <BriefcaseIcon size={28} color={colors.tags.info.text} />
             </View>
-            <Heading size="3xl" weight="extrabold" style={styles.textCenter}>
+            <Heading size="3xl" weight="bold" style={styles.textCenter}>
               Мій адвокат
             </Heading>
             <Text size="sm" subtle style={styles.textCenter}>
@@ -477,190 +413,89 @@ export function AuthScreen() {
           </VStack>
 
           {!isSupabaseConfigured && (
-            <Box style={styles.warnBox}>
-              <Text size="xs" weight="semibold" style={styles.warnTitle}>
-                Supabase ще не підключено (.env.local не знайдено)
-              </Text>
-              <Text size="xs" style={styles.warnText}>
-                Додайте EXPO_PUBLIC_SUPABASE_URL та
-                EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY у .env.local.
-              </Text>
-            </Box>
+            <Callout
+              tone="yellow"
+              title="Supabase ще не підключено (.env.local не знайдено)"
+              style={styles.warnCallout}
+            >
+              Додайте EXPO_PUBLIC_SUPABASE_URL та
+              EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY у .env.local.
+            </Callout>
           )}
 
           {isSupabaseConfigured && (
-            <Card variant="elevated" style={styles.authCard}>
+            <Card variant="filled" style={styles.authCard}>
               <VStack space="md">
-                {/* Auth mode switcher: Password (default) vs OTP (first login / invite) */}
-                <View style={[styles.tabRow, { backgroundColor: tabBg }]}>
-                  <TouchableOpacity
-                    style={[
-                      styles.tabButton,
-                      authTab === "password" && {
-                        backgroundColor: activeTabBg,
-                      },
-                    ]}
-                    onPress={() => {
-                      setAuthTab("password");
-                      setErrorMsg(null);
-                      setInfoMsg(null);
-                    }}
-                  >
-                    <Text
-                      size="xs"
-                      weight={authTab === "password" ? "bold" : "medium"}
-                    >
-                      Email та пароль
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.tabButton,
-                      authTab === "otp" && { backgroundColor: activeTabBg },
-                    ]}
-                    onPress={() => {
-                      setAuthTab("otp");
-                      setErrorMsg(null);
-                      setInfoMsg(null);
-                    }}
-                  >
-                    <Text
-                      size="xs"
-                      weight={authTab === "otp" ? "bold" : "medium"}
-                    >
-                      Увійти за OTP
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                <SegmentedControl
+                  value={authTab}
+                  onChange={(next) => {
+                    setAuthTab(next);
+                    setErrorMsg(null);
+                    setInfoMsg(null);
+                  }}
+                  options={[
+                    { value: "password", label: "Email та пароль" },
+                    { value: "otp", label: "Увійти за OTP" },
+                  ]}
+                />
 
-                {/* Email Input */}
-                <VStack space="xs">
-                  <Text size="xs" weight="semibold" subtle>
-                    Електронна пошта
-                  </Text>
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="name@example.com"
-                    placeholderTextColor={placeholderColor}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: inputBg,
-                        borderColor: inputBorder,
-                        color: inputColor,
-                      },
-                    ]}
-                  />
-                </VStack>
+                <Input
+                  label="Електронна пошта"
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="name@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
 
-                {/* TAB 1 (DEFAULT): EMAIL + PASSWORD */}
                 {authTab === "password" && (
                   <>
-                    <VStack space="xs">
-                      <Text size="xs" weight="semibold" subtle>
-                        Пароль
-                      </Text>
-                      <TextInput
-                        value={password}
-                        onChangeText={setPassword}
-                        placeholder="••••••••"
-                        placeholderTextColor={placeholderColor}
-                        secureTextEntry
-                        autoCapitalize="none"
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: inputBg,
-                            borderColor: inputBorder,
-                            color: inputColor,
-                          },
-                        ]}
-                      />
-                    </VStack>
+                    <Input
+                      label="Пароль"
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="••••••••"
+                      secureTextEntry
+                      autoCapitalize="none"
+                    />
 
-                    {errorMsg && (
-                      <Box style={styles.errorBox}>
-                        <Text size="xs" style={styles.errorText}>
-                          {errorMsg}
-                        </Text>
-                      </Box>
-                    )}
+                    {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
                     <Button
                       size="lg"
                       action="primary"
-                      disabled={submitting}
+                      isLoading={submitting}
                       onPress={() => void handlePasswordSignIn()}
                     >
-                      {submitting ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
-                      ) : (
-                        <ButtonText>Увійти</ButtonText>
-                      )}
+                      <ButtonText>Увійти</ButtonText>
                     </Button>
                   </>
                 )}
 
-                {/* TAB 2: LOGIN WITH INVITE OTP */}
                 {authTab === "otp" && (
                   <>
-                    <VStack space="xs">
-                      <Text size="xs" weight="semibold" subtle>
-                        6-значний OTP-код із листа
-                      </Text>
-                      <TextInput
-                        value={otpCode}
-                        onChangeText={setOtpCode}
-                        placeholder="••••••••"
-                        placeholderTextColor={placeholderColor}
-                        keyboardType="number-pad"
-                        maxLength={8}
-                        style={[
-                          styles.input,
-                          styles.otpInput,
-                          {
-                            backgroundColor: inputBg,
-                            borderColor: inputBorder,
-                            color: inputColor,
-                          },
-                        ]}
-                      />
-                    </VStack>
+                    <Input
+                      label="6-значний OTP-код із листа"
+                      value={otpCode}
+                      onChangeText={setOtpCode}
+                      placeholder="••••••••"
+                      keyboardType="number-pad"
+                      maxLength={8}
+                      style={styles.otpInput}
+                    />
 
-                    {infoMsg && (
-                      <Box style={styles.infoBox}>
-                        <Text size="xs" style={styles.infoText}>
-                          {infoMsg}
-                        </Text>
-                      </Box>
-                    )}
-
-                    {errorMsg && (
-                      <Box style={styles.errorBox}>
-                        <Text size="xs" style={styles.errorText}>
-                          {errorMsg}
-                        </Text>
-                      </Box>
-                    )}
+                    {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
+                    {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
                     <Button
                       size="lg"
                       action="primary"
-                      disabled={submitting}
+                      isLoading={submitting}
                       onPress={() => void handleVerifyOtp()}
                     >
-                      {submitting ? (
-                        <ActivityIndicator color="#FFFFFF" size="small" />
-                      ) : (
-                        <HStack space="xs" style={styles.alignCenter}>
-                          <MailIcon size={16} color="#FFFFFF" />
-                          <ButtonText>Увійти за OTP</ButtonText>
-                        </HStack>
-                      )}
+                      <ButtonIcon as={MailIcon} size={16} />
+                      <ButtonText>Увійти за OTP</ButtonText>
                     </Button>
 
                     <TouchableOpacity
@@ -668,7 +503,11 @@ export function AuthScreen() {
                       onPress={() => void handleSendOtp()}
                       style={styles.centerBtn}
                     >
-                      <Text size="xs" style={styles.linkPrimary}>
+                      <Text
+                        size="xs"
+                        weight="semibold"
+                        style={{ color: colors.accent }}
+                      >
                         {resendingOtp
                           ? "Надсилаємо код..."
                           : "Надіслати новий OTP-код на пошту"}
@@ -709,11 +548,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 24,
   },
-  iconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#2563EB18",
+  iconBox: {
+    width: 54,
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
@@ -730,24 +569,8 @@ const styles = StyleSheet.create({
   authCard: {
     marginBottom: 16,
   },
-  tabRow: {
-    flexDirection: "row",
-    borderRadius: 10,
-    padding: 4,
-    gap: 4,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
+  warnCallout: {
+    marginBottom: 16,
   },
   otpInput: {
     letterSpacing: 8,
@@ -755,46 +578,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "700",
   },
-  errorBox: {
-    backgroundColor: "#FEE2E2",
-    borderRadius: 8,
-    padding: 10,
-  },
-  errorText: {
-    color: "#B91C1C",
-  },
-  infoBox: {
-    backgroundColor: "#DBEAFE",
-    borderRadius: 8,
-    padding: 10,
-  },
-  infoText: {
-    color: "#1E40AF",
-  },
-  warnBox: {
-    backgroundColor: "#FEF3C7",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 16,
-    gap: 4,
-  },
-  warnTitle: {
-    color: "#92400E",
-  },
-  warnText: {
-    color: "#92400E",
-  },
   centerBtn: {
     alignItems: "center",
     paddingVertical: 6,
-  },
-  linkPrimary: {
-    color: "#2563EB",
-    fontWeight: "600",
-  },
-  linkDanger: {
-    color: "#DC2626",
-    fontWeight: "600",
   },
   lockContainer: {
     flex: 1,
@@ -805,6 +591,6 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   lockCard: {
-    paddingVertical: 12,
+    paddingVertical: 16,
   },
 });

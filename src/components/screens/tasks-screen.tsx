@@ -1,3 +1,4 @@
+import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
@@ -5,7 +6,11 @@ import {
   Button,
   ButtonText,
   Card,
+  Chip,
+  DatePickerField,
+  FormScreenLayout,
   Heading,
+  Input,
   HStack,
   Text,
   useGluestack,
@@ -133,18 +138,12 @@ export function TaskCardItem({
   );
 
   const dateTextColor = isCompleted
-    ? isDark
-      ? "#94A3B8"
-      : "#64748B"
+    ? isDark ? "#9B9B9B" : "#787774"
     : isOverdue
-    ? isDark
-      ? "#F87171"
-      : "#DC2626"
+    ? isDark ? "#FF7369" : "#D44C47"
     : isUrgent
-    ? "#EA580C"
-    : isDark
-    ? "#93C5FD"
-    : "#1D4ED8";
+    ? "#D9730D"
+    : isDark ? "#529CCA" : "#2383E2";
 
   const datePillBg = isCompleted
     ? "transparent"
@@ -154,11 +153,11 @@ export function TaskCardItem({
       : "rgba(220, 38, 38, 0.12)"
     : isUrgent
     ? isDark
-      ? "rgba(249, 115, 22, 0.22)"
-      : "rgba(234, 88, 12, 0.14)"
+      ? "#36291F"
+      : "#FAEBDD"
     : isDark
     ? "rgba(59, 130, 246, 0.22)"
-    : "rgba(37, 99, 235, 0.12)";
+    : "rgba(35, 131, 226, 0.12)";
 
   return (
     <TouchableOpacity activeOpacity={0.7} onPress={onPress}>
@@ -178,7 +177,7 @@ export function TaskCardItem({
           {/* Header: Left = Lock + Due Date; Right = Remaining text (no parens) + Icon */}
           <HStack style={styles.justifyBetween}>
             <HStack space="2xs" style={styles.alignCenter}>
-              {task.isInternal && <LockIcon size={14} color="#868686" />}
+              {task.isInternal && <LockIcon size={14} color="#9B9A97" />}
               <View
                 style={[styles.dueDatePill, { backgroundColor: datePillBg }]}
               >
@@ -204,7 +203,7 @@ export function TaskCardItem({
                 {isOverdue ? (
                   <ClockIcon size={14} color={dateTextColor} />
                 ) : isUrgent ? (
-                  <FlameIcon size={14} color="#EA580C" />
+                  <FlameIcon size={14} color="#D9730D" />
                 ) : null}
               </HStack>
             ) : null}
@@ -238,7 +237,7 @@ export function TasksScreen({
   activeTasksNavRef,
   headerActionRef,
 }: TasksScreenProps) {
-  const { cases, proposeTask, approveTask, updateTaskInCase } = useAppData();
+  const { cases, proposeTask, approveTask, updateTaskInCase, deleteTaskInCase } = useAppData();
   const { role } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
@@ -262,7 +261,7 @@ export function TasksScreen({
     cases[0]?.id || ""
   );
   const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDueDate, setNewTaskDueDate] = useState("2026-11-20");
+  const [newTaskDueDate, setNewTaskDueDate] = useState(() => getLocalTodayStr());
 
   // Edit Task Form state
   const [editTaskTitle, setEditTaskTitle] = useState("");
@@ -353,7 +352,7 @@ export function TasksScreen({
     headerActionRef.current = () => {
       setSelectedCaseId(cases[0]?.id || "");
       setNewTaskTitle("");
-      setNewTaskDueDate("2026-11-20");
+      setNewTaskDueDate(getLocalTodayStr());
       setIsCreatingTask(true);
     };
   }, [
@@ -390,11 +389,11 @@ export function TasksScreen({
 
   const handleCreateTask = () => {
     if (!newTaskTitle.trim()) {
-      Alert.alert("Помилка", "Введіть назву завдання");
+      toast.error("Помилка", "Введіть назву завдання");
       return;
     }
     if (!selectedCaseId) {
-      Alert.alert("Помилка", "Оберіть справу");
+      toast.error("Помилка", "Оберіть справу");
       return;
     }
 
@@ -405,18 +404,15 @@ export function TasksScreen({
     );
     setIsCreatingTask(false);
     setNewTaskTitle("");
-    Alert.alert(
-      "Успіх",
-      role === "lawyer"
+    toast.success("Успіх", role === "lawyer"
         ? "Завдання успішно додано!"
-        : "Завдання надіслано на погодження адвокату!"
-    );
+        : "Завдання надіслано на погодження адвокату!");
   };
 
   const handleSaveEditTask = () => {
     if (!activeTask) return;
     if (!editTaskTitle.trim()) {
-      Alert.alert("Помилка", "Введіть опис завдання");
+      toast.error("Помилка", "Введіть опис завдання");
       return;
     }
     updateTaskInCase(activeTask.caseId, activeTask.id, {
@@ -425,272 +421,134 @@ export function TasksScreen({
       status: editTaskStatus,
     });
     setIsEditingTask(false);
-    Alert.alert("Оновлено", "Дані завдання успішно збережено!");
+    toast.success("Оновлено", "Дані завдання успішно збережено!");
   };
 
-  const inputBg = isDark ? "#0F172A" : "#F1F5F9";
-  const inputColor = isDark ? "#F8FAFC" : "#0F172A";
-  const inputBorder = isDark ? "#334155" : "#CBD5E1";
+  const inputBg = isDark ? "#252525" : "#F7F6F3";
+  const inputColor = isDark ? "#E3E3E3" : "#37352F";
+  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
 
   // 1. FORM SCREEN: CREATE TASK
   if (isCreatingTask) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.formCard}>
-          <VStack space="md">
-            <Heading size="md">
-              {role === "lawyer" ? "Нове завдання" : "Запропонувати завдання"}
-            </Heading>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Оберіть справу:
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <HStack space="xs">
-                  {cases.map((c) => {
-                    const isSelected = selectedCaseId === c.id;
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        onPress={() => setSelectedCaseId(c.id)}
-                        style={[
-                          styles.caseChip,
-                          {
-                            backgroundColor: isSelected
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
-                              : inputBg,
-                            borderColor: isSelected ? "#2563EB" : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="xs"
-                          weight={isSelected ? "bold" : "normal"}
-                          style={{
-                            color: isSelected
-                              ? "#2563EB"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#334155",
-                          }}
-                        >
-                          № {c.caseNumber}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </HStack>
-              </ScrollView>
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Опис завдання:
-              </Text>
-              <TextInput
-                placeholder="Опишіть дію або документ..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                multiline
-                numberOfLines={4}
-                value={newTaskTitle}
-                onChangeText={setNewTaskTitle}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 90,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Термін виконання (РРРР-ММ-ДД):
-              </Text>
-              <TextInput
-                placeholder="2026-11-20"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={newTaskDueDate}
-                onChangeText={setNewTaskDueDate}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <HStack space="sm" style={styles.formButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsCreatingTask(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleCreateTask}
-              >
-                <ButtonText>Зберегти</ButtonText>
-              </Button>
+      <FormScreenLayout
+        submitLabel="Зберегти"
+        onCancel={() => setIsCreatingTask(false)}
+        onSubmit={handleCreateTask}
+      >
+        <VStack space="xs">
+          <Text size="xs" subtle weight="medium">
+            Оберіть справу
+          </Text>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+            <HStack space="xs">
+              {cases.map((c) => (
+                <Chip
+                  key={c.id}
+                  label={`№ ${c.caseNumber}`}
+                  selected={selectedCaseId === c.id}
+                  onPress={() => setSelectedCaseId(c.id)}
+                />
+              ))}
             </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+          </ScrollView>
+        </VStack>
+
+        <Input
+          label="Опис завдання"
+          placeholder="Опишіть дію або документ..."
+          multiline
+          numberOfLines={4}
+          value={newTaskTitle}
+          onChangeText={setNewTaskTitle}
+        />
+
+        <DatePickerField
+          label="Термін виконання"
+          value={newTaskDueDate}
+          onChange={setNewTaskDueDate}
+        />
+      </FormScreenLayout>
     );
   }
 
   // 2. FORM SCREEN: EDIT TASK
   if (isEditingTask && activeTask) {
+    const handleDeleteTask = () => {
+      Alert.alert(
+        "Видалити задачу?",
+        "Задачу буде переміщено в архів (Soft Delete).",
+        [
+          { text: "Скасувати", style: "cancel" },
+          {
+            text: "Видалити",
+            style: "destructive",
+            onPress: () => {
+              deleteTaskInCase(activeTask.caseId, activeTask.id);
+              setIsEditingTask(false);
+              setSelectedTaskRef(null);
+              toast.success("Видалено", "Задачу видалено.");
+            },
+          },
+        ]
+      );
+    };
+
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card variant="elevated" style={styles.formCard}>
-          <VStack space="md">
-            <Heading size="md">Редагувати задачу</Heading>
+      <FormScreenLayout
+        submitLabel="Зберегти"
+        onCancel={() => setIsEditingTask(false)}
+        onSubmit={handleSaveEditTask}
+        onDelete={role === "lawyer" ? handleDeleteTask : undefined}
+        deleteLabel="Видалити задачу"
+      >
+        <Input
+          label="Опис задачі"
+          placeholder="Опис задачі..."
+          multiline
+          numberOfLines={4}
+          value={editTaskTitle}
+          onChangeText={setEditTaskTitle}
+        />
 
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Опис задачі:
-              </Text>
-              <TextInput
-                placeholder="Опис задачі..."
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                multiline
-                numberOfLines={4}
-                value={editTaskTitle}
-                onChangeText={setEditTaskTitle}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                    minHeight: 90,
-                    textAlignVertical: "top",
-                  },
-                ]}
-              />
-            </VStack>
+        <DatePickerField
+          label="Термін виконання"
+          value={editTaskDueDate}
+          onChange={setEditTaskDueDate}
+        />
 
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Термін виконання (РРРР-ММ-ДД):
-              </Text>
-              <TextInput
-                placeholder="2026-11-20"
-                placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
-                value={editTaskDueDate}
-                onChangeText={setEditTaskDueDate}
-                style={[
-                  styles.formInput,
-                  {
-                    backgroundColor: inputBg,
-                    color: inputColor,
-                    borderColor: inputBorder,
-                  },
-                ]}
-              />
-            </VStack>
-
-            <VStack space="xs">
-              <Text size="xs" subtle weight="semibold">
-                Статус задачі:
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <HStack space="xs">
-                  {(
-                    ["В процесі", "Очікує погодження", "Виконано"] as const
-                  ).map((st) => {
-                    const isSelected = editTaskStatus === st;
-                    return (
-                      <TouchableOpacity
-                        key={st}
-                        onPress={() => setEditTaskStatus(st)}
-                        style={[
-                          styles.filterChip,
-                          {
-                            backgroundColor: isSelected
-                              ? isDark
-                                ? "#1E3A8A"
-                                : "#DBEAFE"
-                              : inputBg,
-                            borderColor: isSelected ? "#2563EB" : inputBorder,
-                          },
-                        ]}
-                      >
-                        <Text
-                          size="xs"
-                          weight={isSelected ? "bold" : "normal"}
-                          style={{
-                            color: isSelected
-                              ? isDark
-                                ? "#93C5FD"
-                                : "#1D4ED8"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#475569",
-                          }}
-                        >
-                          {st}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </HStack>
-              </ScrollView>
-            </VStack>
-
-            <HStack space="sm" style={styles.formButtons}>
-              <Button
-                size="sm"
-                variant="outline"
-                action="default"
-                style={styles.flex1}
-                onPress={() => setIsEditingTask(false)}
-              >
-                <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button
-                size="sm"
-                action="primary"
-                style={styles.flex1}
-                onPress={handleSaveEditTask}
-              >
-                <ButtonText>Зберегти</ButtonText>
-              </Button>
+        <VStack space="xs">
+          <Text size="xs" subtle weight="medium">
+            Статус задачі
+          </Text>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
+            <HStack space="xs">
+              {(["В процесі", "Очікує погодження", "Виконано"] as const).map((st) => (
+                <Chip
+                  key={st}
+                  label={st}
+                  selected={editTaskStatus === st}
+                  onPress={() => setEditTaskStatus(st)}
+                />
+              ))}
             </HStack>
-          </VStack>
-        </Card>
-      </ScrollView>
+          </ScrollView>
+        </VStack>
+      </FormScreenLayout>
     );
   }
 
   // 3. DETAIL SCREEN: TASK DETAILS
   if (activeTask) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
         <VStack space="md">
           <Card variant="elevated" style={styles.detailCard}>
             <VStack space="md">
               <HStack style={styles.justifyBetween}>
                 <HStack space="xs" style={styles.alignCenter}>
                   {activeTask.isInternal && (
-                    <LockIcon size={15} color="#868686" />
+                    <LockIcon size={15} color="#9B9A97" />
                   )}
                   <Badge
                     action={
@@ -757,13 +615,13 @@ export function TasksScreen({
                   <Box
                     style={[
                       styles.caseBox,
-                      { backgroundColor: isDark ? "#1E293B" : "#EFF6FF" },
+                      { backgroundColor: isDark ? "#202020" : "#E7F3F8" },
                     ]}
                   >
                     <Text
                       size="xs"
                       weight="bold"
-                      style={{ color: "#2563EB" }}
+                      style={{ color: "#2383E2" }}
                     >
                       Справа № {activeTask.caseNumber}
                     </Text>
@@ -799,10 +657,7 @@ export function TasksScreen({
                   updateTaskInCase(activeTask.caseId, activeTask.id, {
                     status: "Виконано",
                   });
-                  Alert.alert(
-                    "Виконано",
-                    "Задачу переведено у статус «Виконано»!"
-                  );
+                  toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
                 }}
               >
                 <ButtonText>Позначити виконаним</ButtonText>
@@ -816,7 +671,7 @@ export function TasksScreen({
 
   // 4. LIST SCREEN: TASKS LIST
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {/* Top Bar: Left = Status Dropdown OR Sliding Search Field; Right = Circular Search / X Button */}
       <HStack space="xs" style={styles.topActionsRow}>
         {isSearchOpen ? (
@@ -825,16 +680,16 @@ export function TasksScreen({
             style={[
               styles.slidingSearchBar,
               {
-                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-                borderColor: "#2563EB",
+                backgroundColor: isDark ? "#252525" : "#F7F6F3",
+                borderColor: "#2383E2",
               },
             ]}
           >
-            <SearchIcon size={16} color={isDark ? "#94A3B8" : "#64748B"} />
+            <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
             <TextInput
               autoFocus
               placeholder="Пошук завдання чи справи..."
-              placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+              placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
               value={searchQuery}
               onChangeText={setSearchQuery}
               style={[styles.searchInput, { color: inputColor }]}
@@ -853,12 +708,12 @@ export function TasksScreen({
               {isFilterPanelOpen ? (
                 <ChevronUpIcon
                   size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               ) : (
                 <ChevronDownIcon
                   size={18}
-                  color={isDark ? "#94A3B8" : "#64748B"}
+                  color={isDark ? "#9B9B9B" : "#787774"}
                 />
               )}
             </HStack>
@@ -880,20 +735,16 @@ export function TasksScreen({
             styles.circleSearchBtn,
             {
               backgroundColor: isSearchOpen
-                ? isDark
-                  ? "#334155"
-                  : "#E2E8F0"
-                : isDark
-                ? "#1E293B"
-                : "#F1F5F9",
+                ? isDark ? "#2F2F2F" : "#E9E9E7"
+                : isDark ? "#252525" : "#F7F6F3",
               borderColor: inputBorder,
             },
           ]}
         >
           {isSearchOpen ? (
-            <XIcon size={18} color={isDark ? "#F8FAFC" : "#0F172A"} />
+            <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
           ) : (
-            <SearchIcon size={18} color={isDark ? "#94A3B8" : "#475569"} />
+            <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
           )}
         </TouchableOpacity>
       </HStack>
@@ -901,7 +752,7 @@ export function TasksScreen({
       {/* Expandable Status Filter Panel (Only status chips, search is separate) */}
       {isFilterPanelOpen && (
         <View style={styles.filterPanelCard}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
             <HStack space="xs">
               {(
                 [
@@ -921,11 +772,9 @@ export function TasksScreen({
                       styles.filterChip,
                       {
                         backgroundColor: isActive
-                          ? isDark
-                            ? "#1E3A8A"
-                            : "#DBEAFE"
+                          ? isDark ? "#1D282E" : "#E7F3F8"
                           : inputBg,
-                        borderColor: isActive ? "#2563EB" : inputBorder,
+                        borderColor: isActive ? "#2383E2" : inputBorder,
                       },
                     ]}
                   >
@@ -934,12 +783,8 @@ export function TasksScreen({
                       weight={isActive ? "bold" : "normal"}
                       style={{
                         color: isActive
-                          ? isDark
-                            ? "#93C5FD"
-                            : "#1D4ED8"
-                          : isDark
-                          ? "#CBD5E1"
-                          : "#475569",
+                          ? isDark ? "#529CCA" : "#2383E2"
+                          : isDark ? "#9B9B9B" : "#787774",
                       }}
                     >
                       {st}
@@ -1027,7 +872,7 @@ const styles = StyleSheet.create({
   },
   taskCard: {
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 8,
   },
   taskTitle: {
     marginTop: 4,
@@ -1048,7 +893,7 @@ const styles = StyleSheet.create({
   },
   formCard: {
     padding: 18,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   formInput: {
     borderWidth: 1,
@@ -1061,7 +906,7 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 14,
+    borderRadius: 8,
   },
   divider: {
     height: 1,

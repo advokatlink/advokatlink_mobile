@@ -1,4 +1,5 @@
 import { StyleSheet, View, ViewProps } from "react-native";
+import { getBaseColors } from "@/constants/theme";
 import { useGluestack } from "../gluestack-ui-provider";
 
 export interface CardProps extends ViewProps {
@@ -15,28 +16,31 @@ export function Card({
 }: CardProps) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
+  const c = getBaseColors(isDark);
 
-  const padding = size === "sm" ? 12 : size === "lg" ? 24 : 16;
+  const padding = size === "sm" ? 12 : size === "lg" ? 20 : 14;
 
   const variantStyles = {
     elevated: {
-      backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
-      borderColor: isDark ? "#334155" : "#E2E8F0",
-      borderWidth: 0,
-      overflow: "visible",
+      backgroundColor: c.card,
+      borderColor: c.border,
+      borderWidth: 1,
+      overflow: "visible" as const,
       shadowColor: "#000",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: isDark ? 0.3 : 0.08,
-      shadowRadius: 12,
-      elevation: 3,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: isDark ? 0.25 : 0.04,
+      shadowRadius: 3,
+      elevation: 1,
     },
     outline: {
-      backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
-      borderWidth: 0,
+      backgroundColor: c.cardSubtle,
+      borderColor: c.border,
+      borderWidth: 1,
     },
     filled: {
-      backgroundColor: isDark ? "#1E293B" : "#FFFFFF",
-      borderWidth: 0,
+      backgroundColor: c.card,
+      borderColor: c.border,
+      borderWidth: 1,
     },
     ghost: {
       backgroundColor: "transparent",
@@ -56,7 +60,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 16,
+    borderRadius: 8,
     overflow: "hidden",
   },
 });
