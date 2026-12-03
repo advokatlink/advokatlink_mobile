@@ -27,6 +27,7 @@ import {
   Alert,
   Linking,
   ScrollView,
+  Share,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -163,18 +164,44 @@ export function ClientsScreen({
   const inputColor = isDark ? "#F8FAFC" : "#0F172A";
   const inputBorder = isDark ? "#334155" : "#CBD5E1";
 
-  const handleCreateClient = () => {
+  const handleCreateClient = async () => {
     if (!newClientName.trim()) {
       Alert.alert("Помилка", "Вкажіть ПІБ або назву клієнта");
       return;
     }
-    addClient({
+    const result = await addClient({
       name: newClientName.trim(),
-      phone: newClientPhone.trim() || "Не вказано",
-      email: newClientEmail.trim() || "Не вказано",
+      phone: newClientPhone.trim(),
+      email: newClientEmail.trim(),
     });
+    if (result.error) {
+      Alert.alert("Помилка", result.error);
+      return;
+    }
     setIsCreatingClient(false);
-    Alert.alert("Додано", "Нового клієнта успішно додано!");
+    if (result.otpSent) {
+      Alert.alert(
+        "Запрошення надіслано",
+        `Клієнту на пошту ${newClientEmail.trim()} надіслано 6-значний OTP-код для першого входу та створення пароля.`
+      );
+    } else if (result.inviteCode) {
+      const shareText = `Запрошення до кабінету «Мій адвокат».\nEmail: ${newClientEmail.trim()}\nКод: ${result.inviteCode}`;
+      Alert.alert(
+        "Клієнта додано",
+        `Клієнта додано до кабінету, але OTP не вдалося надіслати автоматично (${result.otpError ?? "перевірте SMTP"}). Клієнт може запросити OTP у застосунку на вкладці «Увійти за OTP».`,
+        [
+          { text: "Закрити", style: "cancel" },
+          {
+            text: "Поділитися",
+            onPress: () => {
+              void Share.share({ message: shareText });
+            },
+          },
+        ]
+      );
+    } else {
+      Alert.alert("Додано", "Нового клієнта успішно додано!");
+    }
   };
 
   // CREATE CLIENT FORM VIEW

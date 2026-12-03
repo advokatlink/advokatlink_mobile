@@ -1,5 +1,6 @@
 import { AppHeader, HeaderLeftAction, HeaderRightAction } from "@/components/app-header";
 import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
+import { AuthScreen } from "@/components/screens/auth-screen";
 import { CaseNavState, CasesScreen } from "@/components/screens/cases-screen";
 import {
   ClientNavState,
@@ -14,26 +15,24 @@ import {
 import { TasksNavState, TasksScreen } from "@/components/screens/tasks-screen";
 import { TimelineScreen } from "@/components/screens/timeline-screen";
 import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
-import {
-  Box,
-  Button,
-  ButtonText,
-  Card,
-  HStack,
-  Heading,
-  Text,
-  VStack,
-  useGluestack,
-} from "@/components/ui";
-import { BriefcaseIcon, UserIcon } from "@/components/ui/icons";
+import { useGluestack } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
-import { SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, SafeAreaView, StyleSheet, View } from "react-native";
 
 export default function AppMainScreen() {
-  const { role, selectRole, resetRole } = useRole();
+  const {
+    role,
+    user,
+    lawyerProfile,
+    isLoading,
+    needsInvite,
+    onboardingStep,
+    isLocked,
+    resetRole,
+  } = useRole();
   const { clients } = useAppData();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
@@ -102,8 +101,6 @@ export default function AppMainScreen() {
 
   // Dynamic colors for theme
   const bgScreen = isDark ? "#0F172A" : "#F8FAFC";
-  const taglineBg = isDark ? "#1E293B" : "#EEF2F6";
-  const taglineColor = isDark ? "#94A3B8" : "#475569";
 
   // Calculate unread count for badge
   const unreadCount = clients.reduce((acc, c) => acc + c.unreadCount, 0);
@@ -134,8 +131,24 @@ export default function AppMainScreen() {
     setActiveTab(newTab);
   };
 
-  // If role is selected (Lawyer or Client), show the 5-tab application view
-  if (role) {
+  // Show loading spinner while restoring Supabase session
+  if (isLoading) {
+    return (
+      <SafeAreaView
+        style={[
+          styles.safeArea,
+          styles.loadingCenter,
+          { backgroundColor: bgScreen },
+        ]}
+      >
+        <StatusBar style={isDark ? "light" : "dark"} />
+        <ActivityIndicator size="large" color="#2563EB" />
+      </SafeAreaView>
+    );
+  }
+
+  // If authenticated (real Supabase or Demo), onboarded, and unlocked, show the 5-tab application view
+  if (role && !needsInvite && !isLocked && onboardingStep === "none") {
     // Determine Header properties: Title, showBack, onBack, rightAction, onRightPress
     let headerTitle = "Мій адвокат";
     let showBack = false;
@@ -158,7 +171,7 @@ export default function AppMainScreen() {
     } else if (activeTab === "messages") {
       if (activeChatClientId) {
         if (role === "client") {
-          headerTitle = "Адвокат";
+          headerTitle = lawyerProfile.name || "Адвокат";
         } else {
           const client = clients.find((c) => c.id === activeChatClientId);
           headerTitle = client ? client.name : "Чат";
@@ -432,7 +445,7 @@ export default function AppMainScreen() {
               {activeTab === "services" && (
                 <ServicesScreen
                   onOpenChatWithService={() => {
-                    setActiveChatClientId("client-kovalenko");
+                    setActiveChatClientId(user?.id ?? "client-kovalenko");
                     setActiveTab("messages");
                   }}
                   onServicesNavChange={setServicesNav}
@@ -455,100 +468,8 @@ export default function AppMainScreen() {
     );
   }
 
-  // FIRST SCREEN: ROLE SELECTION (Адвокат та Клієнт)
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: bgScreen }]}>
-      <StatusBar style={isDark ? "light" : "dark"} />
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        {/* Header section with DEV version badge */}
-        <VStack space="sm" style={styles.headerSection}>
-          <Box style={styles.devBadgeBox}>
-            <Text size="xs" weight="bold" style={styles.devBadgeText}>
-              DEV V1.0.2
-            </Text>
-          </Box>
-
-          <Heading size="3xl" weight="extrabold" style={styles.textCenter}>
-            Мій адвокат
-          </Heading>
-
-          <Box style={[styles.taglineBox, { backgroundColor: taglineBg }]}>
-            <Text
-              size="xs"
-              weight="medium"
-              style={[styles.taglineText, { color: taglineColor }]}
-            >
-              Тимчасовий екран вибору ролі для тестування. У релізній версії,
-              застосунок автоматично визначатиме роль користувача після
-              авторизації через базу даних (розділ 1.3 ТЗ).
-            </Text>
-          </Box>
-        </VStack>
-
-        {/* Action Cards: Адвокат та Клієнт */}
-        <VStack space="lg" style={styles.cardsSection}>
-          {/* Card 1: Адвокат */}
-          <Card variant="elevated">
-            <VStack space="md">
-              <HStack style={styles.justifyBetween}>
-                <HStack space="sm">
-                  <BriefcaseIcon size={32} color="#1D4ED8" />
-                  <VStack space="2xs">
-                    <Heading size="lg" weight="bold">
-                      Адвокат
-                    </Heading>
-                    <Text size="xs" subtle>
-                      Робоче місце адвоката
-                    </Text>
-                  </VStack>
-                </HStack>
-              </HStack>
-
-              <Button
-                size="lg"
-                action="primary"
-                variant="solid"
-                onPress={() => selectRole("lawyer")}
-              >
-                <ButtonText>Увійти як Адвокат</ButtonText>
-              </Button>
-            </VStack>
-          </Card>
-
-          {/* Card 2: Клієнт */}
-          <Card variant="elevated">
-            <VStack space="md">
-              <HStack style={styles.justifyBetween}>
-                <HStack space="sm">
-                  <UserIcon size={32} color="#0F766E" />
-                  <VStack space="2xs">
-                    <Heading size="lg" weight="bold">
-                      Клієнт
-                    </Heading>
-                    <Text size="xs" subtle>
-                      Особистий кабінет довірителя
-                    </Text>
-                  </VStack>
-                </HStack>
-              </HStack>
-
-              <Button
-                size="lg"
-                action="secondary"
-                variant="solid"
-                onPress={() => selectRole("client")}
-              >
-                <ButtonText>Увійти як Клієнт</ButtonText>
-              </Button>
-            </VStack>
-          </Card>
-        </VStack>
-
-        {/* Footer info note */}
-        <Box style={styles.footerNote}></Box>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  // AUTH / INVITE / BIOMETRIC LOCK SCREEN
+  return <AuthScreen />;
 }
 
 const styles = StyleSheet.create({
@@ -558,73 +479,11 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  subBar: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: 0,
-  },
-  switchButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+  loadingCenter: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   tabContentContainer: {
     flex: 1,
-  },
-  scrollContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 36,
-    paddingBottom: 40,
-    maxWidth: 540,
-    alignSelf: "center",
-    width: "100%",
-  },
-  headerSection: {
-    alignItems: "center",
-    marginBottom: 28,
-  },
-  devBadgeBox: {
-    backgroundColor: "#EA580C",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginBottom: 4,
-  },
-  devBadgeText: {
-    color: "#FFFFFF",
-    letterSpacing: 0.6,
-  },
-  textCenter: {
-    textAlign: "center",
-  },
-  taglineBox: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginTop: 12,
-  },
-  taglineText: {
-    textAlign: "center",
-  },
-  cardsSection: {
-    gap: 20,
-  },
-  lawyerCardBorder: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#1D4ED8",
-  },
-  clientCardBorder: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#0F766E",
-  },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
-  },
-  footerNote: {
-    marginTop: 32,
-    paddingHorizontal: 16,
   },
 });

@@ -4,13 +4,20 @@ import { AppState, Platform } from "react-native";
 
 import type { Database } from "@/types/database.types";
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
-const supabasePublishableKey =
+export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
+export const supabasePublishableKey =
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 
-if (!supabaseUrl || !supabasePublishableKey) {
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+    supabasePublishableKey &&
+    !supabaseUrl.includes("<your-project-ref>") &&
+    !supabasePublishableKey.includes("<your-publishable-key>")
+);
+
+if (!isSupabaseConfigured) {
   console.warn(
-    "[supabase] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local"
+    "[supabase] Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local — demo mode available"
   );
 }
 
@@ -46,20 +53,20 @@ const secureStorageAdapter = {
 };
 
 export const supabase = createClient<Database>(
-  supabaseUrl,
-  supabasePublishableKey,
+  isSupabaseConfigured ? supabaseUrl : "https://placeholder.supabase.co",
+  isSupabaseConfigured ? supabasePublishableKey : "placeholder-anon-key",
   {
     auth: {
       storage: secureStorageAdapter,
-      autoRefreshToken: true,
-      persistSession: true,
+      autoRefreshToken: isSupabaseConfigured,
+      persistSession: isSupabaseConfigured,
       detectSessionInUrl: false,
     },
   }
 );
 
 // Keep token auto-refresh active only while the app is in foreground
-if (Platform.OS !== "web") {
+if (Platform.OS !== "web" && isSupabaseConfigured) {
   AppState.addEventListener("change", (state) => {
     if (state === "active") {
       supabase.auth.startAutoRefresh();

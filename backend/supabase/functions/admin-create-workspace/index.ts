@@ -1,17 +1,23 @@
 import { createAdminClient } from "../_shared/supabase-admin.ts";
 import { AuthError, requireSuperAdmin } from "../_shared/auth-guard.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
+import { ensureAuthUser, generateInviteCode, sendOtpEmail } from "../_shared/otp.ts";
+
+interface LawyerInput {
+  email: string;
+  full_name?: string;
+  phone?: string;
+}
 
 interface CreateWorkspacePayload {
   workspace_title: string;
-  lawyer_full_name: string;
-  lawyer_email: string;
-  lawyer_phone?: string;
   default_iban?: string;
-  certificate_number?: string;
-  certificate_date?: string;
-  certificate_issued_by?: string;
-  temporary_password?: string;
+  contact_phone?: string;
+  lawyers?: LawyerInput[];
+  // Backward-compatible single-lawyer fields
+  lawyer_email?: string;
+  lawyer_full_name?: string;
+  lawyer_phone?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -28,74 +34,82 @@ Deno.serve(async (req: Request) => {
 
     const body = (await req.json()) as Partial<CreateWorkspacePayload>;
     const workspaceTitle = body.workspace_title?.trim();
-    const lawyerFullName = body.lawyer_full_name?.trim();
-    const lawyerEmail = body.lawyer_email?.trim().toLowerCase();
 
-    if (!workspaceTitle || !lawyerFullName || !lawyerEmail) {
+    const rawLawyers: LawyerInput[] =
+      Array.isArray(body.lawyers) && body.lawyers.length > 0
+        ? body.lawyers
+        : body.lawyer_email
+          ? [
+              {
+                email: body.lawyer_email,
+                full_name: body.lawyer_full_name,
+                phone: body.lawyer_phone,
+              },
+            ]
+          : [];
+
+    const normalizedLawyers = rawLawyers
+      .map((l) => ({
+        email: l.email?.trim().toLowerCase() ?? "",
+        full_name: l.full_name?.trim() || l.email?.trim().split("@")[0] || "Адвокат",
+        phone: l.phone?.trim() ?? null,
+      }))
+      .filter((l) => l.email.includes("@"));
+
+    if (!workspaceTitle || normalizedLawyers.length === 0) {
       return errorResponse(
-        "workspace_title, lawyer_full_name, and lawyer_email are required",
+        "workspace_title and at least one valid lawyer email are required",
         400
       );
     }
 
-    // 1. Find existing profile by email or create new Auth user
-    let lawyerUserId: string;
-    const { data: existingProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .ilike("email", lawyerEmail)
-      .maybeSingle();
+    // 1. Ensure auth users + profiles for all lawyers first (first lawyer becomes owner_id)
+    const provisioned: Array<{
+      id: string;
+      email: string;
+      full_name: string;
+      phone: string | null;
+      isNew: boolean;
+    }> = [];
 
-    if (existingProfile?.id) {
-      lawyerUserId = existingProfile.id;
-    } else if (body.temporary_password) {
-      const { data: created, error: createErr } = await admin.auth.admin.createUser({
-        email: lawyerEmail,
-        password: body.temporary_password,
-        email_confirm: true,
-        user_metadata: { full_name: lawyerFullName },
+    for (const l of normalizedLawyers) {
+      const { userId, isNew } = await ensureAuthUser(admin, l.email, l.full_name);
+
+      const { error: profileErr } = await admin.from("profiles").upsert(
+        {
+          id: userId,
+          email: l.email,
+          full_name: l.full_name,
+          phone: l.phone,
+          is_active: true,
+          needs_password_setup: isNew ? true : undefined,
+        },
+        { onConflict: "id" }
+      );
+      if (profileErr) {
+        return errorResponse(
+          `Failed to upsert profile for ${l.email}: ${profileErr.message}`,
+          500
+        );
+      }
+
+      provisioned.push({
+        id: userId,
+        email: l.email,
+        full_name: l.full_name,
+        phone: l.phone,
+        isNew,
       });
-      if (createErr || !created.user) {
-        return errorResponse(createErr?.message ?? "Failed to create lawyer user", 400);
-      }
-      lawyerUserId = created.user.id;
-    } else {
-      const { data: invited, error: inviteErr } =
-        await admin.auth.admin.inviteUserByEmail(lawyerEmail, {
-          data: { full_name: lawyerFullName },
-        });
-      if (inviteErr || !invited.user) {
-        return errorResponse(inviteErr?.message ?? "Failed to invite lawyer user", 400);
-      }
-      lawyerUserId = invited.user.id;
     }
 
-    // 2. Upsert lawyer profile
-    const { error: profileErr } = await admin.from("profiles").upsert(
-      {
-        id: lawyerUserId,
-        email: lawyerEmail,
-        full_name: lawyerFullName,
-        phone: body.lawyer_phone?.trim() ?? null,
-        certificate_number: body.certificate_number?.trim() ?? null,
-        certificate_date: body.certificate_date?.trim() ?? null,
-        certificate_issued_by: body.certificate_issued_by?.trim() ?? null,
-        is_active: true,
-      },
-      { onConflict: "id" }
-    );
-
-    if (profileErr) {
-      return errorResponse(`Failed to upsert lawyer profile: ${profileErr.message}`, 500);
-    }
-
-    // 3. Create isolated workspace
+    // 2. Create isolated workspace
+    const primaryOwner = provisioned[0];
     const { data: workspace, error: wsErr } = await admin
       .from("workspaces")
       .insert({
-        owner_id: lawyerUserId,
+        owner_id: primaryOwner.id,
         title: workspaceTitle,
-        contact_phone: body.lawyer_phone?.trim() ?? null,
+        contact_phone: body.contact_phone?.trim() ?? primaryOwner.phone ?? null,
         default_iban: body.default_iban?.trim() ?? null,
         is_active: true,
         created_by: actor.user.id,
@@ -107,27 +121,57 @@ Deno.serve(async (req: Request) => {
       return errorResponse(`Failed to create workspace: ${wsErr?.message}`, 500);
     }
 
-    // 4. Attach lawyer to workspace_members
-    const { error: memberErr } = await admin.from("workspace_members").insert({
-      workspace_id: workspace.id,
-      user_id: lawyerUserId,
-      role: "lawyer",
-      is_active: true,
-      invited_by: actor.user.id,
-    });
+    // 3. Attach every lawyer to workspace_members (pending), create invite, send OTP email
+    const results = [];
+    for (const l of provisioned) {
+      await admin.from("workspace_members").upsert(
+        {
+          workspace_id: workspace.id,
+          user_id: l.id,
+          role: "lawyer",
+          is_active: true,
+          deleted_at: null,
+          invited_by: actor.user.id,
+          onboarding_status: "pending",
+        },
+        { onConflict: "workspace_id,user_id" }
+      );
 
-    if (memberErr) {
-      return errorResponse(`Failed to add lawyer membership: ${memberErr.message}`, 500);
+      await admin
+        .from("workspace_invites")
+        .update({ status: "revoked" })
+        .eq("workspace_id", workspace.id)
+        .ilike("client_email", l.email)
+        .eq("status", "pending");
+
+      const inviteCode = generateInviteCode();
+      await admin.from("workspace_invites").insert({
+        workspace_id: workspace.id,
+        invited_by: actor.user.id,
+        invite_code: inviteCode,
+        client_email: l.email,
+        client_name: l.full_name,
+        client_phone: l.phone,
+        role: "lawyer",
+        status: "pending",
+        expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      });
+
+      const otpRes = await sendOtpEmail(l.email);
+      results.push({
+        id: l.id,
+        email: l.email,
+        full_name: l.full_name,
+        onboarding_status: "pending",
+        otp_sent: otpRes.sent,
+        otp_error: otpRes.error ?? null,
+      });
     }
 
     return jsonResponse(
       {
         workspace,
-        lawyer: {
-          id: lawyerUserId,
-          email: lawyerEmail,
-          full_name: lawyerFullName,
-        },
+        lawyers: results,
       },
       201
     );

@@ -26,7 +26,7 @@ import {
 
 export function InvoicesScreen() {
   const { invoices, cases, markInvoicePaid, createInvoice } = useAppData();
-  const { role } = useRole();
+  const { role, user } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
 
@@ -44,7 +44,7 @@ export function InvoicesScreen() {
   // Filter invoices for client vs lawyer
   const roleInvoices =
     role === "client"
-      ? invoices.filter((inv) => inv.clientId === "client-kovalenko")
+      ? invoices.filter((inv) => !user?.id || inv.clientId === user.id)
       : invoices;
 
   const filteredInvoices = roleInvoices.filter((inv) => {

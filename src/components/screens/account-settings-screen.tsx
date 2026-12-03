@@ -19,17 +19,14 @@ import {
   PhoneIcon,
   UserIcon,
 } from "@/components/ui/icons";
-import {
-  clientMockUser,
-  lawyerMockUser,
-  useRole,
-} from "@/context/role-context";
+import { useRole } from "@/context/role-context";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   TextInput,
   TouchableOpacity,
   View,
@@ -45,21 +42,28 @@ export function AccountSettingsScreen({
   onSwitchRole,
   editTriggerRef,
 }: AccountSettingsScreenProps) {
-  const { role, resetRole } = useRole();
+  const {
+    role,
+    user,
+    isDemoMode,
+    biometricsAvailable,
+    biometricsEnabled,
+    setBiometricsEnabled,
+    updateProfile,
+    deleteOwnAccount,
+    signOut,
+  } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
 
-  const baseUser = role === "lawyer" ? lawyerMockUser : clientMockUser;
-
-  const [profileData, setProfileData] = useState({
-    name: baseUser.name,
-    phone: baseUser.phone ?? "",
-    email: baseUser.email ?? "",
-    certificateNumber: baseUser.certificateNumber ?? "№ 004812",
-    certificateDate: baseUser.certificateDate ?? "15.04.2018",
-    certificateIssuedBy:
-      baseUser.certificateIssuedBy ?? "Рада адвокатів міста Києва",
-  });
+  const profileData = {
+    name: user?.name ?? "",
+    phone: user?.phone ?? "",
+    email: user?.email ?? "",
+    certificateNumber: user?.certificateNumber ?? "",
+    certificateDate: user?.certificateDate ?? "",
+    certificateIssuedBy: user?.certificateIssuedBy ?? "",
+  };
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editName, setEditName] = useState(profileData.name);
@@ -74,32 +78,56 @@ export function AccountSettingsScreen({
   useEffect(() => {
     if (editTriggerRef) {
       editTriggerRef.current = () => {
-        setEditName(profileData.name);
-        setEditPhone(profileData.phone);
-        setEditEmail(profileData.email);
-        setEditCertNum(profileData.certificateNumber);
-        setEditCertDate(profileData.certificateDate);
-        setEditCertIssuer(profileData.certificateIssuedBy);
+        setEditName(user?.name ?? "");
+        setEditPhone(user?.phone ?? "");
+        setEditEmail(user?.email ?? "");
+        setEditCertNum(user?.certificateNumber ?? "");
+        setEditCertDate(user?.certificateDate ?? "");
+        setEditCertIssuer(user?.certificateIssuedBy ?? "");
         setIsEditOpen(true);
       };
     }
-  }, [editTriggerRef, profileData]);
+  }, [editTriggerRef, user]);
 
-  const handleSaveProfile = () => {
-    setProfileData({
-      name: editName.trim() || baseUser.name,
+  const handleSaveProfile = async () => {
+    const nextName = editName.trim() || profileData.name;
+    const res = await updateProfile({
+      name: nextName,
       phone: editPhone.trim(),
-      email: editEmail.trim(),
       certificateNumber: editCertNum.trim(),
       certificateDate: editCertDate.trim(),
       certificateIssuedBy: editCertIssuer.trim(),
     });
+    if (res.error) {
+      Alert.alert("Помилка", res.error);
+      return;
+    }
     setIsEditOpen(false);
     Alert.alert("Оновлено", "Дані акаунту успішно збережено!");
   };
 
   const handleLogout = () => {
-    resetRole();
+    void signOut();
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      "Видалити акаунт?",
+      "Ваш профіль та доступ до кабінету буде деактивовано. Юридичний архів справ збережеться згідно з політикою зберігання. Цю дію неможливо скасувати.",
+      [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Видалити акаунт",
+          style: "destructive",
+          onPress: async () => {
+            const res = await deleteOwnAccount();
+            if (res.error) {
+              Alert.alert("Помилка", res.error);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const modalBg = isDark ? "#1E293B" : "#FFFFFF";
@@ -275,30 +303,60 @@ export function AccountSettingsScreen({
 
         <Card variant="elevated">
           <VStack space="sm">
-            <TouchableOpacity
-              onPress={onSwitchRole}
-              activeOpacity={0.7}
-              style={styles.actionRow}
-            >
-              <VStack space="2xs">
-                <Text size="sm" weight="semibold">
-                  Змінити тестову роль
-                </Text>
-                <Text size="2xs" subtle>
-                  Перемкнутися між кабінетом Адвоката та Клієнта
-                </Text>
-              </VStack>
-              <Text size="sm" weight="bold" style={{ color: "#2563EB" }}>
-                Змінити →
-              </Text>
-            </TouchableOpacity>
+            {biometricsAvailable && (
+              <>
+                <HStack style={styles.actionRow}>
+                  <VStack space="2xs" style={{ flex: 1, paddingRight: 12 }}>
+                    <Text size="sm" weight="semibold">
+                      Захист біометрією (FaceID / TouchID)
+                    </Text>
+                    <Text size="2xs" subtle>
+                      Запитувати підтвердження при поверненні у застосунок
+                    </Text>
+                  </VStack>
+                  <Switch
+                    value={biometricsEnabled}
+                    onValueChange={(val) => void setBiometricsEnabled(val)}
+                  />
+                </HStack>
 
-            <View
-              style={[
-                styles.divider,
-                { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
-              ]}
-            />
+                <View
+                  style={[
+                    styles.divider,
+                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
+                  ]}
+                />
+              </>
+            )}
+
+            {isDemoMode && (
+              <>
+                <TouchableOpacity
+                  onPress={onSwitchRole}
+                  activeOpacity={0.7}
+                  style={styles.actionRow}
+                >
+                  <VStack space="2xs">
+                    <Text size="sm" weight="semibold">
+                      Змінити тестову роль
+                    </Text>
+                    <Text size="2xs" subtle>
+                      Перемкнутися між кабінетом Адвоката та Клієнта
+                    </Text>
+                  </VStack>
+                  <Text size="sm" weight="bold" style={{ color: "#2563EB" }}>
+                    Змінити →
+                  </Text>
+                </TouchableOpacity>
+
+                <View
+                  style={[
+                    styles.divider,
+                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
+                  ]}
+                />
+              </>
+            )}
 
             <TouchableOpacity
               onPress={handleLogout}
@@ -312,6 +370,35 @@ export function AccountSettingsScreen({
                 </Text>
               </HStack>
             </TouchableOpacity>
+
+            {!isDemoMode && (
+              <>
+                <View
+                  style={[
+                    styles.divider,
+                    { backgroundColor: isDark ? "#334155" : "#E2E8F0" },
+                  ]}
+                />
+                <TouchableOpacity
+                  onPress={handleDeleteAccount}
+                  activeOpacity={0.7}
+                  style={styles.actionRow}
+                >
+                  <VStack space="2xs">
+                    <Text
+                      size="sm"
+                      weight="semibold"
+                      style={{ color: "#991B1B" }}
+                    >
+                      Видалити акаунт
+                    </Text>
+                    <Text size="2xs" subtle>
+                      Деактивація профілю та відкликання доступу
+                    </Text>
+                  </VStack>
+                </TouchableOpacity>
+              </>
+            )}
           </VStack>
         </Card>
       </VStack>
@@ -364,17 +451,19 @@ export function AccountSettingsScreen({
                 />
 
                 <Text size="xs" subtle weight="medium">
-                  Email:
+                  Email{!isDemoMode ? " (змінюється через Auth)" : ""}:
                 </Text>
                 <TextInput
                   value={editEmail}
                   onChangeText={setEditEmail}
+                  editable={isDemoMode}
                   style={[
                     styles.modalInput,
                     {
                       backgroundColor: inputBg,
                       color: inputColor,
                       borderColor: inputBorder,
+                      opacity: isDemoMode ? 1 : 0.6,
                     },
                   ]}
                 />

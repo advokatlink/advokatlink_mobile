@@ -1,4 +1,4 @@
-import { SupabaseClient, User } from "@supabase/supabase-js";
+import { SupabaseClient, User } from "npm:@supabase/supabase-js@2";
 
 export interface AuthenticatedContext {
   user: User;

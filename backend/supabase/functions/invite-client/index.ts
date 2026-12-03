@@ -1,6 +1,7 @@
 import { createAdminClient } from "../_shared/supabase-admin.ts";
 import { AuthError, requireWorkspaceLawyer } from "../_shared/auth-guard.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
+import { ensureAuthUser, generateInviteCode, sendOtpEmail } from "../_shared/otp.ts";
 
 interface InviteClientPayload {
   workspace_id: string;
@@ -8,15 +9,6 @@ interface InviteClientPayload {
   client_email: string;
   client_phone?: string;
   expires_in_days?: number;
-}
-
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function generateInviteCode(): string {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  const chars = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]);
-  return `ML-${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -37,52 +29,51 @@ Deno.serve(async (req: Request) => {
     const clientPhone = body.client_phone?.trim() ?? null;
     const expiresDays = Math.min(Math.max(Number(body.expires_in_days ?? 7), 1), 30);
 
-    if (!workspaceId || !clientName || !clientEmail) {
+    if (!workspaceId || !clientName || !clientEmail || !clientEmail.includes("@")) {
       return errorResponse(
-        "workspace_id, client_name, and client_email are required",
+        "workspace_id, client_name, and valid client_email are required",
         400
       );
     }
 
     const lawyer = await requireWorkspaceLawyer(req, admin, workspaceId);
 
-    // 1. Check if this email is already an active member of this workspace
-    const { data: existingProfile } = await admin
-      .from("profiles")
-      .select("id")
-      .ilike("email", clientEmail)
-      .maybeSingle();
+    // 1. Ensure auth user + profile (flagging needs_password_setup for new clients)
+    const { userId, isNew } = await ensureAuthUser(admin, clientEmail, clientName);
 
-    if (existingProfile?.id) {
-      const { data: existingMember } = await admin
-        .from("workspace_members")
-        .select("id, is_active")
-        .eq("workspace_id", workspaceId)
-        .eq("user_id", existingProfile.id)
-        .maybeSingle();
-
-      if (existingMember?.is_active) {
-        return errorResponse("Client is already an active member of this workspace", 409);
-      }
-    } else {
-      // Pre-create auth.users entry so Email OTP works even with public signups disabled.
-      // Membership is NOT granted until the client verifies email and calls accept-invite.
-      const { error: createAuthErr } = await admin.auth.admin.createUser({
+    const { error: profileErr } = await admin.from("profiles").upsert(
+      {
+        id: userId,
         email: clientEmail,
-        email_confirm: true,
-        user_metadata: { full_name: clientName },
-      });
-
-      // Ignore "already registered" error if auth.users exists without a profile yet
-      if (
-        createAuthErr &&
-        !createAuthErr.message.toLowerCase().includes("already")
-      ) {
-        return errorResponse(`Failed to prepare client auth: ${createAuthErr.message}`, 400);
-      }
+        full_name: clientName,
+        phone: clientPhone,
+        is_active: true,
+        needs_password_setup: isNew ? true : undefined,
+      },
+      { onConflict: "id" }
+    );
+    if (profileErr) {
+      return errorResponse(`Failed to create client profile: ${profileErr.message}`, 500);
     }
 
-    // 2. Revoke previous pending invites for the same email in this workspace
+    // 2. Attach client directly to workspace_members with pending onboarding status
+    const { error: memberErr } = await admin.from("workspace_members").upsert(
+      {
+        workspace_id: workspaceId,
+        user_id: userId,
+        role: "client",
+        is_active: true,
+        deleted_at: null,
+        invited_by: lawyer.user.id,
+        onboarding_status: "pending",
+      },
+      { onConflict: "workspace_id,user_id" }
+    );
+    if (memberErr) {
+      return errorResponse(`Failed to add client to workspace: ${memberErr.message}`, 500);
+    }
+
+    // 3. Revoke previous pending invites and record new invite
     await admin
       .from("workspace_invites")
       .update({ status: "revoked" })
@@ -90,7 +81,6 @@ Deno.serve(async (req: Request) => {
       .ilike("client_email", clientEmail)
       .eq("status", "pending");
 
-    // 3. Create new invite
     const inviteCode = generateInviteCode();
     const expiresAt = new Date(Date.now() + expiresDays * 86_400_000).toISOString();
 
@@ -103,6 +93,7 @@ Deno.serve(async (req: Request) => {
         client_email: clientEmail,
         client_name: clientName,
         client_phone: clientPhone,
+        role: "client",
         status: "pending",
         expires_at: expiresAt,
       })
@@ -113,9 +104,15 @@ Deno.serve(async (req: Request) => {
       return errorResponse(`Failed to create invite: ${insertErr?.message}`, 500);
     }
 
+    // 4. Automatically send 6-digit OTP email to the client
+    const otpRes = await sendOtpEmail(clientEmail);
+
     return jsonResponse(
       {
         invite,
+        client_id: userId,
+        otp_sent: otpRes.sent,
+        otp_error: otpRes.error ?? null,
         deep_link: `mylawyer://invite?code=${invite.invite_code}`,
       },
       201

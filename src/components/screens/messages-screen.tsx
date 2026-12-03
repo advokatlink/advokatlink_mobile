@@ -11,7 +11,7 @@ import {
 import { UserIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -32,8 +32,8 @@ export function MessagesScreen({
   activeClientId,
   onSelectClient,
 }: MessagesScreenProps = {}) {
-  const { clients, sendMessage } = useAppData();
-  const { role } = useRole();
+  const { clients, sendMessage, markDialogRead } = useAppData();
+  const { role, user, lawyerProfile } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
 
@@ -50,6 +50,12 @@ export function MessagesScreen({
       setInternalClientId(id);
     }
   };
+
+  useEffect(() => {
+    if (selectedClientId) {
+      markDialogRead(selectedClientId);
+    }
+  }, [selectedClientId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [inputText, setInputText] = useState("");
 
@@ -71,21 +77,19 @@ export function MessagesScreen({
 
   // CONTACTS LIST VIEW (Both Lawyer and Client see contacts list when no contact is selected)
   if (!selectedClientId) {
+    const myClientId = user?.id ?? clients[0]?.id ?? "client-kovalenko";
+    const myDialog = clients.find((c) => c.id === myClientId);
     // For client, show lawyer contact card as first chat partner
     const contactsList =
       role === "client"
         ? [
             {
-              id: "client-kovalenko",
-              name: "Адвокат",
-              activeCaseNumber: "757/12842/26",
-              lastMessage:
-                clients.find((c) => c.id === "client-kovalenko")?.lastMessage ??
-                "Вітаю! Матеріали отримано.",
-              lastMessageTime:
-                clients.find((c) => c.id === "client-kovalenko")
-                  ?.lastMessageTime ?? "11:45",
-              unreadCount: 0,
+              id: myClientId,
+              name: lawyerProfile.name || "Адвокат",
+              activeCaseNumber: myDialog?.activeCaseNumber ?? "",
+              lastMessage: myDialog?.lastMessage || "Натисніть, щоб відкрити чат",
+              lastMessageTime: myDialog?.lastMessageTime ?? "",
+              unreadCount: myDialog?.unreadCount ?? 0,
             },
           ]
         : clients;

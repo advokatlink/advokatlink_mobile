@@ -34,7 +34,7 @@ import {
   TaskFilter,
 } from "@/components/screens/tasks-screen";
 import { useAppData } from "@/context/app-data-context";
-import { lawyerMockUser, useRole } from "@/context/role-context";
+import { useRole } from "@/context/role-context";
 import {
   CaseItem,
   HearingItem,
@@ -96,14 +96,14 @@ export function CasesScreen({
     markInvoicePaid,
     cancelInvoice,
   } = useAppData();
-  const { role } = useRole();
+  const { role, user, lawyerProfile } = useRole();
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
 
   // Filter cases for client vs lawyer
   const displayCases =
     role === "client"
-      ? cases.filter((c) => c.clientId === "client-kovalenko")
+      ? cases.filter((c) => !user?.id || c.clientId === user.id)
       : cases;
 
   // Selected case state
@@ -2973,11 +2973,11 @@ export function CasesScreen({
                 <UserIcon size={18} color="#2563EB" />
               </HStack>
               <Text size="sm" weight="semibold">
-                {lawyerMockUser.name}
+                {lawyerProfile.name}
               </Text>
               <Text size="xs" subtle>
-                Тел: {lawyerMockUser.phone ?? "+380501234567"} •{" "}
-                {lawyerMockUser.email ?? "advokat@example.com"}
+                Тел: {lawyerProfile.phone ?? "Не вказано"} •{" "}
+                {lawyerProfile.email ?? "Не вказано"}
               </Text>
 
               <HStack space="xs" style={styles.actionButtonsRow}>
@@ -2988,7 +2988,7 @@ export function CasesScreen({
                   onPress={() => {
                     if (onOpenChat) {
                       onOpenChat(
-                        currentCase.clientId || "client-kovalenko",
+                        currentCase.clientId || user?.id || "",
                         currentCase.id
                       );
                     } else {
@@ -3007,16 +3007,15 @@ export function CasesScreen({
                   variant="outline"
                   action="default"
                   style={styles.flex1}
-                  onPress={() =>
-                    Linking.openURL(
-                      `mailto:${lawyerMockUser.email ?? "advokat@example.com"}`
-                    ).catch(() =>
+                  onPress={() => {
+                    if (!lawyerProfile.email) return;
+                    Linking.openURL(`mailto:${lawyerProfile.email}`).catch(() =>
                       Alert.alert(
                         "Помилка",
                         "Не вдалося відкрити поштовий клієнт"
                       )
-                    )
-                  }
+                    );
+                  }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <MailIcon
@@ -3032,13 +3031,12 @@ export function CasesScreen({
                   variant="outline"
                   action="default"
                   style={styles.flex1}
-                  onPress={() =>
-                    Linking.openURL(
-                      `tel:${lawyerMockUser.phone ?? "+380501234567"}`
-                    ).catch(() =>
+                  onPress={() => {
+                    if (!lawyerProfile.phone) return;
+                    Linking.openURL(`tel:${lawyerProfile.phone}`).catch(() =>
                       Alert.alert("Помилка", "Не вдалося здійснити дзвінок")
-                    )
-                  }
+                    );
+                  }}
                 >
                   <HStack space="2xs" style={styles.alignCenter}>
                     <PhoneIcon
@@ -3074,7 +3072,7 @@ export function CasesScreen({
                   onPress={() => {
                     if (onOpenChat) {
                       onOpenChat(
-                        currentCase.clientId || "client-kovalenko",
+                        currentCase.clientId || user?.id || "",
                         currentCase.id
                       );
                     } else {
