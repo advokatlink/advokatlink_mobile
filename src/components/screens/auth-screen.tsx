@@ -13,7 +13,7 @@ import {
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { BriefcaseIcon, MailIcon } from "@/components/ui/icons";
+import { BriefcaseIcon, EyeIcon, EyeOffIcon, MailIcon } from "@/components/ui/icons";
 import { useRole } from "@/context/role-context";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
@@ -39,6 +39,7 @@ export function AuthScreen() {
     sendEmailOtp,
     verifyEmailOtp,
     signInWithPassword,
+    requestPasswordReset,
     completePasswordSetup,
     finishBiometricsOnboarding,
     acceptInvite,
@@ -50,12 +51,16 @@ export function AuthScreen() {
   const { isDark, colors } = useBaseTheme();
 
   const [authTab, setAuthTab] = useState<"password" | "otp">("password");
+  const [forgotMode, setForgotMode] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [otpCode, setOtpCode] = useState("");
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [inviteCodeInput, setInviteCodeInput] = useState<string | null>(null);
   const inviteCode = inviteCodeInput ?? pendingInviteCode ?? "";
@@ -169,8 +174,24 @@ export function AuthScreen() {
                   value={newPassword}
                   onChangeText={setNewPassword}
                   placeholder="••••••••"
-                  secureTextEntry
+                  secureTextEntry={!showNewPassword}
                   autoCapitalize="none"
+                  rightElement={
+                    <TouchableOpacity
+                      onPress={() => setShowNewPassword((prev) => !prev)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showNewPassword ? "Сховати пароль" : "Показати пароль"
+                      }
+                    >
+                      {showNewPassword ? (
+                        <EyeOffIcon size={18} color={colors.textTertiary} />
+                      ) : (
+                        <EyeIcon size={18} color={colors.textTertiary} />
+                      )}
+                    </TouchableOpacity>
+                  }
                 />
 
                 <Input
@@ -178,8 +199,24 @@ export function AuthScreen() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="••••••••"
-                  secureTextEntry
+                  secureTextEntry={!showConfirmPassword}
                   autoCapitalize="none"
+                  rightElement={
+                    <TouchableOpacity
+                      onPress={() => setShowConfirmPassword((prev) => !prev)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showConfirmPassword ? "Сховати пароль" : "Показати пароль"
+                      }
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOffIcon size={18} color={colors.textTertiary} />
+                      ) : (
+                        <EyeIcon size={18} color={colors.textTertiary} />
+                      )}
+                    </TouchableOpacity>
+                  }
                 />
 
                 {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
@@ -317,6 +354,27 @@ export function AuthScreen() {
     }
   };
 
+  const handleRequestPasswordReset = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      setErrorMsg("Введіть коректну адресу електронної пошти.");
+      return;
+    }
+    setSubmitting(true);
+    const res = await requestPasswordReset(trimmed);
+    setSubmitting(false);
+    if (res.error) {
+      setErrorMsg(res.error);
+    } else {
+      setInfoMsg(
+        res.message ??
+          "Якщо акаунт із цією поштою існує, ми надіслали посилання для відновлення пароля."
+      );
+    }
+  };
+
   const handleAcceptInvite = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
@@ -423,105 +481,190 @@ export function AuthScreen() {
             </Callout>
           )}
 
-          {isSupabaseConfigured && (
-            <Card variant="filled" style={styles.authCard}>
-              <VStack space="md">
-                <SegmentedControl
-                  value={authTab}
-                  onChange={(next) => {
-                    setAuthTab(next);
-                    setErrorMsg(null);
-                    setInfoMsg(null);
-                  }}
-                  options={[
-                    { value: "password", label: "Email та пароль" },
-                    { value: "otp", label: "Увійти за OTP" },
-                  ]}
-                />
-
-                <Input
-                  label="Електронна пошта"
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="name@example.com"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-
-                {authTab === "password" && (
-                  <>
-                    <Input
-                      label="Пароль"
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="••••••••"
-                      secureTextEntry
-                      autoCapitalize="none"
-                    />
-
-                    {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
-
-                    <Button
-                      size="lg"
-                      action="primary"
-                      isLoading={submitting}
-                      onPress={() => void handlePasswordSignIn()}
-                    >
-                      <ButtonText>Увійти</ButtonText>
-                    </Button>
-                  </>
-                )}
-
-                {authTab === "otp" && (
-                  <>
-                    <Input
-                      label="6-значний OTP-код із листа"
-                      value={otpCode}
-                      onChangeText={setOtpCode}
-                      placeholder="••••••••"
-                      keyboardType="number-pad"
-                      maxLength={8}
-                      style={styles.otpInput}
-                    />
-
-                    {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
-                    {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
-
-                    <Button
-                      size="lg"
-                      action="primary"
-                      isLoading={submitting}
-                      onPress={() => void handleVerifyOtp()}
-                    >
-                      <ButtonIcon as={MailIcon} size={16} />
-                      <ButtonText>Увійти за OTP</ButtonText>
-                    </Button>
-
-                    <TouchableOpacity
-                      disabled={resendingOtp}
-                      onPress={() => void handleSendOtp()}
-                      style={styles.centerBtn}
-                    >
-                      <Text
-                        size="xs"
-                        weight="semibold"
-                        style={{ color: colors.accent }}
-                      >
-                        {resendingOtp
-                          ? "Надсилаємо код..."
-                          : "Надіслати новий OTP-код на пошту"}
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-
-                <Text size="2xs" subtle style={styles.textCenter}>
-                  Вперше заходите за запрошенням? Оберіть «Увійти за OTP» та
-                  введіть код із листа.
+          {isSupabaseConfigured && forgotMode && (
+            <VStack space="md" style={styles.authForm}>
+              <VStack space="xs">
+                <Heading size="lg" weight="semibold">
+                  Відновлення пароля
+                </Heading>
+                <Text size="sm" subtle>
+                  Введіть електронну пошту — ми надішлемо одноразове посилання на
+                  сторінку встановлення нового пароля.
                 </Text>
               </VStack>
-            </Card>
+
+              <Input
+                label="Електронна пошта"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="name@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+
+              {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
+              {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
+
+              <Button
+                size="lg"
+                action="primary"
+                isLoading={submitting}
+                onPress={() => void handleRequestPasswordReset()}
+              >
+                <ButtonIcon as={MailIcon} size={16} />
+                <ButtonText>Надіслати посилання</ButtonText>
+              </Button>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setForgotMode(false);
+                  setErrorMsg(null);
+                  setInfoMsg(null);
+                }}
+                style={styles.centerBtn}
+              >
+                <Text
+                  size="xs"
+                  weight="semibold"
+                  style={{ color: colors.accent }}
+                >
+                  Повернутися до входу
+                </Text>
+              </TouchableOpacity>
+            </VStack>
+          )}
+
+          {isSupabaseConfigured && !forgotMode && (
+            <VStack space="md" style={styles.authForm}>
+              <SegmentedControl
+                value={authTab}
+                onChange={(next) => {
+                  setAuthTab(next);
+                  setErrorMsg(null);
+                  setInfoMsg(null);
+                }}
+                options={[
+                  { value: "password", label: "Email та пароль" },
+                  { value: "otp", label: "Увійти за OTP" },
+                ]}
+              />
+
+              <Input
+                label="Електронна пошта"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="name@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+
+              {authTab === "password" && (
+                <>
+                  <Input
+                    label="Пароль"
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="••••••••"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    rightElement={
+                      <TouchableOpacity
+                        onPress={() => setShowPassword((prev) => !prev)}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          showPassword ? "Сховати пароль" : "Показати пароль"
+                        }
+                      >
+                        {showPassword ? (
+                          <EyeOffIcon size={18} color={colors.textTertiary} />
+                        ) : (
+                          <EyeIcon size={18} color={colors.textTertiary} />
+                        )}
+                      </TouchableOpacity>
+                    }
+                  />
+
+                  {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
+
+                  <Button
+                    size="lg"
+                    action="primary"
+                    isLoading={submitting}
+                    onPress={() => void handlePasswordSignIn()}
+                  >
+                    <ButtonText>Увійти</ButtonText>
+                  </Button>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      setForgotMode(true);
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    style={styles.centerBtn}
+                  >
+                    <Text
+                      size="xs"
+                      weight="semibold"
+                      style={{ color: colors.accent }}
+                    >
+                      Забули пароль?
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {authTab === "otp" && (
+                <>
+                  <Input
+                    label="6-значний OTP-код із листа"
+                    value={otpCode}
+                    onChangeText={setOtpCode}
+                    placeholder="••••••••"
+                    keyboardType="number-pad"
+                    maxLength={8}
+                    style={styles.otpInput}
+                  />
+
+                  {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
+                  {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
+
+                  <Button
+                    size="lg"
+                    action="primary"
+                    isLoading={submitting}
+                    onPress={() => void handleVerifyOtp()}
+                  >
+                    <ButtonIcon as={MailIcon} size={16} />
+                    <ButtonText>Увійти за OTP</ButtonText>
+                  </Button>
+
+                  <TouchableOpacity
+                    disabled={resendingOtp}
+                    onPress={() => void handleSendOtp()}
+                    style={styles.centerBtn}
+                  >
+                    <Text
+                      size="xs"
+                      weight="semibold"
+                      style={{ color: colors.accent }}
+                    >
+                      {resendingOtp
+                        ? "Надсилаємо код..."
+                        : "Надіслати новий OTP-код на пошту"}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              <Text size="2xs" subtle style={styles.textCenter}>
+                Вперше заходите за запрошенням? Оберіть «Увійти за OTP» та
+                введіть код із листа.
+              </Text>
+            </VStack>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -566,7 +709,7 @@ const styles = StyleSheet.create({
   fullWidth: {
     width: "100%",
   },
-  authCard: {
+  authForm: {
     marginBottom: 16,
   },
   warnCallout: {

@@ -4,7 +4,7 @@ import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
 
 interface ManageWorkspacePayload {
   workspace_id: string;
-  action: "suspend" | "restore";
+  action: "suspend" | "restore" | "delete";
 }
 
 Deno.serve(async (req: Request) => {
@@ -20,8 +20,31 @@ Deno.serve(async (req: Request) => {
     await requireSuperAdmin(req, admin);
 
     const body = (await req.json()) as Partial<ManageWorkspacePayload>;
-    if (!body.workspace_id || (body.action !== "suspend" && body.action !== "restore")) {
-      return errorResponse("workspace_id and action ('suspend' | 'restore') are required", 400);
+    if (
+      !body.workspace_id ||
+      (body.action !== "suspend" &&
+        body.action !== "restore" &&
+        body.action !== "delete")
+    ) {
+      return errorResponse(
+        "workspace_id and action ('suspend' | 'restore' | 'delete') are required",
+        400
+      );
+    }
+
+    if (body.action === "delete") {
+      const { data: deleted, error } = await admin.rpc("admin_delete_workspace", {
+        p_workspace_id: body.workspace_id,
+      });
+
+      if (error) {
+        return errorResponse(`Failed to delete workspace: ${error.message}`, 500);
+      }
+      if (!deleted) {
+        return errorResponse("Workspace not found", 404);
+      }
+
+      return jsonResponse({ deleted: true, workspace_id: body.workspace_id });
     }
 
     const isActive = body.action === "restore";

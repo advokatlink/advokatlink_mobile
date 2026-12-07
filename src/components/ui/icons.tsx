@@ -7,6 +7,8 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Flame,
   List,
@@ -130,4 +132,12 @@ export function MoreHorizontalIcon({ size = 20, color = "currentColor", strokeWi
 
 export function FlameIcon({ size = 16, color = "#D9730D", strokeWidth = 1.75 }: IconProps) {
   return <Flame size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
+export function EyeIcon({ size = 18, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <Eye size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
+export function EyeOffIcon({ size = 18, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <EyeOff size={size} color={color} strokeWidth={strokeWidth} />;
 }

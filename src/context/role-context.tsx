@@ -63,6 +63,9 @@ interface RoleContextType {
     email: string,
     password: string
   ) => Promise<{ error?: string }>;
+  requestPasswordReset: (
+    email: string
+  ) => Promise<{ error?: string; message?: string }>;
   completePasswordSetup: (newPassword: string) => Promise<{ error?: string }>;
   finishBiometricsOnboarding: () => void;
   acceptInvite: (inviteCode: string) => Promise<{ error?: string }>;
@@ -120,6 +123,7 @@ const RoleContext = createContext<RoleContextType>({
   sendEmailOtp: async () => ({}),
   verifyEmailOtp: async () => ({}),
   signInWithPassword: async () => ({}),
+  requestPasswordReset: async () => ({}),
   completePasswordSetup: async () => ({}),
   finishBiometricsOnboarding: () => {},
   acceptInvite: async () => ({}),
@@ -499,6 +503,28 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    if (!isSupabaseConfigured) {
+      return { error: "Supabase не налаштовано." };
+    }
+    const normalized = email.trim().toLowerCase();
+    const { data, error } = await supabase.functions.invoke("password-reset", {
+      body: { action: "request", email: normalized },
+    });
+    if (error) {
+      return { error: error.message || "Не вдалося надіслати запит." };
+    }
+    if (data?.error) {
+      return { error: String(data.error) };
+    }
+    return {
+      message:
+        typeof data?.message === "string"
+          ? data.message
+          : "Якщо акаунт із цією поштою існує, ми надіслали посилання для відновлення пароля.",
+    };
+  }, []);
+
   const completePasswordSetup = useCallback(async (newPassword: string) => {
     if (!isSupabaseConfigured) {
       return { error: "Supabase не налаштовано." };
@@ -729,6 +755,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         sendEmailOtp,
         verifyEmailOtp,
         signInWithPassword,
+        requestPasswordReset,
         completePasswordSetup,
         finishBiometricsOnboarding,
         acceptInvite,

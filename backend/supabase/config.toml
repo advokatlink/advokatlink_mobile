@@ -49,3 +49,6 @@ otp_expiry = 900
 enabled = true
 policy = "per_worker"
 inspector_port = 8083
+
+[functions.password-reset]
+verify_jwt = false
