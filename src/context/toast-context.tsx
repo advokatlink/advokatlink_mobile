@@ -1,3 +1,11 @@
+import { useBaseTheme } from "@/components/ui";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  Info,
+  X,
+} from "lucide-react-native";
 import React, {
   createContext,
   useCallback,
@@ -16,14 +24,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  AlertCircle,
-  AlertTriangle,
-  Check,
-  Info,
-  X,
-} from "lucide-react-native";
-import { useBaseTheme } from "@/components/ui";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -121,7 +121,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         }),
       ]).start();
     },
-    [heightAnim, opacityAnim]
+    [heightAnim, opacityAnim],
   );
 
   const showToast = useCallback(
@@ -143,7 +143,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         hideToast();
       }, duration);
     },
-    [animateOpen, hideToast, measuredHeight]
+    [animateOpen, hideToast, measuredHeight],
   );
 
   useEffect(() => {
@@ -166,7 +166,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Inverted high-contrast surface: White on Dark theme, Black on Light theme
-  const surfaceBg = isDark ? "#FFFFFF" : "#191919";
+  const surfaceBg = isDark ? "#C2650A" : "#C2650A";
   const borderBottomColor = isDark ? "#E5E5E3" : "#2F2F2F";
   const titleColor = isDark ? "#191919" : "#FFFFFF";
   const messageColor = isDark ? "#575652" : "#D4D4D4";
@@ -221,10 +221,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {renderIcon()}
       </View>
       <View style={styles.textBlock}>
-        <Text
-          style={[styles.title, { color: titleColor }]}
-          numberOfLines={2}
-        >
+        <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>
           {currentToast?.title}
         </Text>
         {currentToast?.message ? (

@@ -1,7 +1,4 @@
-import { toast } from "@/context/toast-context";
 import {
-  Badge,
-  BadgeText,
   Box,
   ButtonText,
   Card,
@@ -20,13 +17,12 @@ import {
 } from "@/components/ui";
 import {
   BriefcaseIcon,
-  FileTextIcon,
   LogoutIcon,
   MailIcon,
   PhoneIcon,
-  UserIcon,
 } from "@/components/ui/icons";
 import { useRole } from "@/context/role-context";
+import { toast } from "@/context/toast-context";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
@@ -77,7 +73,7 @@ export function AccountSettingsScreen({
   const [editCertNum, setEditCertNum] = useState(profileData.certificateNumber);
   const [editCertDate, setEditCertDate] = useState(profileData.certificateDate);
   const [editCertIssuer, setEditCertIssuer] = useState(
-    profileData.certificateIssuedBy
+    profileData.certificateIssuedBy,
   );
 
   useEffect(() => {
@@ -137,40 +133,34 @@ export function AccountSettingsScreen({
             }
           },
         },
-      ]
+      ],
     );
   };
 
   const avatarTag = role === "lawyer" ? colors.tags.info : colors.tags.success;
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
-      <Card variant="filled" style={styles.profileCard}>
-        <VStack space="md" style={styles.alignCenter}>
-          <View
-            style={[
-              styles.avatarLarge,
-              {
-                backgroundColor: avatarTag.bg,
-                borderColor: avatarTag.border,
-              },
-            ]}
-          >
-            <UserIcon size={34} color={avatarTag.text} />
-          </View>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.container}
+    >
+      <VStack space="md" style={styles.alignCenter}>
+        <View
+          style={[
+            styles.avatarLarge,
+            {
+              backgroundColor: avatarTag.bg,
+              borderColor: avatarTag.border,
+            },
+          ]}
+        ></View>
 
-          <VStack space="2xs" style={styles.alignCenter}>
-            <Heading size="lg" weight="bold">
-              {profileData.name}
-            </Heading>
-            <Badge action={role === "lawyer" ? "info" : "success"}>
-              <BadgeText action={role === "lawyer" ? "info" : "success"}>
-                {role === "lawyer" ? "Адвокат" : "Клієнт"}
-              </BadgeText>
-            </Badge>
-          </VStack>
+        <VStack space="2xs" style={styles.alignCenter}>
+          <Heading size="lg" weight="bold">
+            {profileData.name}
+          </Heading>
         </VStack>
-      </Card>
+      </VStack>
 
       {role === "lawyer" && (
         <VStack space="xs" style={styles.section}>
@@ -179,9 +169,8 @@ export function AccountSettingsScreen({
             <VStack space="sm">
               <HStack style={styles.infoRow}>
                 <HStack space="sm" style={styles.alignCenter}>
-                  <FileTextIcon size={16} color={colors.textSecondary} />
                   <Text size="sm" subtle>
-                    Номер свідоцтва
+                    Номер
                   </Text>
                 </HStack>
                 <Text size="sm" weight="semibold">
@@ -303,7 +292,11 @@ export function AccountSettingsScreen({
                       Перемкнутися між кабінетом Адвоката та Клієнта
                     </Text>
                   </VStack>
-                  <Text size="sm" weight="semibold" style={{ color: colors.accent }}>
+                  <Text
+                    size="sm"
+                    weight="semibold"
+                    style={{ color: colors.accent }}
+                  >
                     Змінити →
                   </Text>
                 </TouchableOpacity>
@@ -328,31 +321,17 @@ export function AccountSettingsScreen({
               </HStack>
             </TouchableOpacity>
 
-            {!isDemoMode && (
-              <>
-                <Divider />
-                <TouchableOpacity
-                  onPress={handleDeleteAccount}
-                  activeOpacity={0.7}
-                  style={styles.actionRow}
-                >
-                  <VStack space="2xs">
-                    <Text
-                      size="sm"
-                      weight="semibold"
-                      style={{ color: colors.tags.error.text }}
-                    >
-                      Видалити акаунт
-                    </Text>
-                    <Text size="2xs" subtle>
-                      Деактивація профілю та відкликання доступу
-                    </Text>
-                  </VStack>
-                </TouchableOpacity>
-              </>
-            )}
+            <></>
           </VStack>
         </Card>
+
+        <SecondaryButton
+          size="md"
+          style={styles.deleteBtn}
+          onPress={handleDeleteAccount}
+        >
+          <ButtonText style={styles.deleteBtnTxt}>Видалити акаунт</ButtonText>
+        </SecondaryButton>
       </VStack>
 
       <Box style={styles.footerNote}>
@@ -367,10 +346,7 @@ export function AccountSettingsScreen({
         title="Редагувати акаунт"
         footer={
           <>
-            <SecondaryButton
-              size="sm"
-              onPress={() => setIsEditOpen(false)}
-            >
+            <SecondaryButton size="sm" onPress={() => setIsEditOpen(false)}>
               <ButtonText>Скасувати</ButtonText>
             </SecondaryButton>
             <PrimaryButton
@@ -424,6 +400,14 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 40,
   },
+  deleteBtn: {
+    marginTop: 16,
+    borderWidth: 0,
+    backgroundColor: "#D44C471c",
+  },
+  deleteBtnTxt: {
+    color: "#D44C47",
+  },
   profileCard: {
     padding: 20,
     marginBottom: 20,
@@ -431,11 +415,12 @@ const styles = StyleSheet.create({
   },
   alignCenter: {
     alignItems: "center",
+    padding: 8,
   },
   avatarLarge: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
+    width: 128,
+    height: 128,
+    borderRadius: 128,
     borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
