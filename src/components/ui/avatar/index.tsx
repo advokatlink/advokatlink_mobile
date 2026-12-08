@@ -5,10 +5,34 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { UserIcon } from "../icons";
 import { useBaseTheme } from "../use-base-theme";
 
+export interface AvatarColorPair {
+  start: string;
+  end: string;
+}
+
+/**
+ * 10 curated avatar background gradients mapped to DB `avatar_color_index` (1..10).
+ * High contrast with white initials in both light and dark themes.
+ */
+export const AVATAR_COLOR_PALETTE: readonly AvatarColorPair[] = [
+  { start: "#5B9DF9", end: "#2F6FD6" }, // 1. Blue
+  { start: "#7A7EF8", end: "#4F4FD6" }, // 2. Indigo
+  { start: "#A87BF7", end: "#7B4AD6" }, // 3. Violet
+  { start: "#DF73B5", end: "#B8428A" }, // 4. Pink / Berry
+  { start: "#F27474", end: "#CA4444" }, // 5. Coral / Red
+  { start: "#F59C5A", end: "#D16B27" }, // 6. Amber / Orange
+  { start: "#4DBE8A", end: "#25915F" }, // 7. Emerald
+  { start: "#3FBAB0", end: "#1C8E85" }, // 8. Teal
+  { start: "#49B6E5", end: "#1E85B8" }, // 9. Sky / Cyan
+  { start: "#9B8A7E", end: "#6E5E53" }, // 10. Warm Taupe
+] as const;
+
 export interface AvatarProps {
   firstName?: string;
   lastName?: string;
   size?: number;
+  /** 1-based color index (1..10) stored in `profiles.avatar_color_index` */
+  colorIndex?: number | null;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -55,15 +79,32 @@ export function Avatar({
   firstName,
   lastName,
   size = 44,
+  colorIndex,
   style,
 }: AvatarProps) {
   const { isDark } = useBaseTheme();
   const gradientId = useId();
   const initials = getInitials(firstName, lastName);
 
-  // Subtle iOS Contacts monogram gradient (top lighter -> bottom slightly deeper)
-  const gradientStart = isDark ? "#7F848E" : "#B4BAC6";
-  const gradientEnd = isDark ? "#595D66" : "#89909E";
+  const paletteColor =
+    typeof colorIndex === "number" &&
+    Number.isFinite(colorIndex) &&
+    colorIndex >= 1 &&
+    colorIndex <= AVATAR_COLOR_PALETTE.length
+      ? AVATAR_COLOR_PALETTE[Math.trunc(colorIndex) - 1]
+      : null;
+
+  // Use persistent palette gradient (1..10) or fallback to subtle monogram gradient
+  const gradientStart = paletteColor
+    ? paletteColor.start
+    : isDark
+    ? "#7F848E"
+    : "#B4BAC6";
+  const gradientEnd = paletteColor
+    ? paletteColor.end
+    : isDark
+    ? "#595D66"
+    : "#89909E";
 
   const fontSize = Math.max(11, Math.round(size * 0.4));
   const iconSize = Math.max(14, Math.round(size * 0.48));

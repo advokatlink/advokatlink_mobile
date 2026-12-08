@@ -85,13 +85,13 @@ BEGIN
   -- 6. Cases (Workspace A & Workspace B)
   INSERT INTO public.cases (id, workspace_id, client_id, case_number, title, case_type, status, public_case_state, google_drive_folder_url)
   VALUES
-    (v_case_a1_id, v_ws_a_id, v_client_a1_id, '757/12842/26', 'Стягнення заборгованості за договором поставки', 'civil', 'active',
+    (v_case_a1_id, v_ws_a_id, v_client_a1_id, '757/12842/26', 'Стягнення заборгованості за договором поставки', 'civil', 'open',
      'Отримано ухвалу суду про відкриття провадження, підготовлено та подано відзив на позовну заяву.',
      'https://drive.google.com/drive/folders/1aBcDeFgHiJkLmNoPqRsTuVwXyZ'),
-    (v_case_a2_id, v_ws_a_id, v_client_a2_id, '910/3421/26', 'Визнання недійсним договору оренди нерухомого майна', 'commercial', 'active',
+    (v_case_a2_id, v_ws_a_id, v_client_a2_id, '910/3421/26', 'Визнання недійсним договору оренди нерухомого майна', 'commercial', 'open',
      'Справу призначено до розгляду по суті в Господарському суді м. Києва.',
      'https://drive.google.com/drive/folders/2bCdEfGhIjKlMnOpQrStUvWxYz'),
-    (v_case_b1_id, v_ws_b_id, v_client_b1_id, '461/8821/26', 'Поділ спільного майна подружжя', 'civil', 'active',
+    (v_case_b1_id, v_ws_b_id, v_client_b1_id, '461/8821/26', 'Поділ спільного майна подружжя', 'civil', 'open',
      'Подано позовну заяву до Галицького районного суду м. Львова.',
      'https://drive.google.com/drive/folders/3cDeFgHiJkLmNoPqRsTuVwXyZa')
   ON CONFLICT (id) DO NOTHING;

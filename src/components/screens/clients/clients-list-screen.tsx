@@ -107,6 +107,7 @@ export function ClientsListScreen({
                       firstName={firstName}
                       lastName={lastName}
                       size={46}
+                      colorIndex={client.avatarColorIndex}
                     />
                     <VStack space="2xs" style={styles.flex1}>
                       <Text size="md" weight="bold">

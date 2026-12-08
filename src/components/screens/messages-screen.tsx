@@ -45,6 +45,7 @@ export function MessagesScreen({
             {
               id: myClientId,
               name: lawyerProfile.name || "Адвокат",
+              avatarColorIndex: lawyerProfile.avatarColorIndex,
               lastMessage:
                 myDialog?.lastMessage || "Натисніть, щоб відкрити чат",
               lastMessageTime: myDialog?.lastMessageTime ?? "",

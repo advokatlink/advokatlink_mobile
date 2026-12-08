@@ -1,7 +1,7 @@
 import { FormScreenLayout, Input } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Alert, Share } from "react-native";
 
 interface CreateClientScreenProps {
@@ -41,7 +41,7 @@ export function CreateClientScreen({
       if (result.otpSent) {
         toast.success(
           "Запрошення надіслано",
-          `Клієнту на пошту ${email.trim()} надіслано 6-значний OTP-код для першого входу та створення пароля.`
+          `Клієнту на пошту ${email.trim()} надіслано 6-значний OTP-код для першого входу та створення пароля.`,
         );
       } else if (result.inviteCode) {
         const shareText = `Запрошення до кабінету «Мій адвокат».\nEmail: ${email.trim()}\nКод: ${result.inviteCode}`;
@@ -56,7 +56,7 @@ export function CreateClientScreen({
                 void Share.share({ message: shareText });
               },
             },
-          ]
+          ],
         );
       } else {
         toast.success("Додано", "Нового клієнта успішно додано!");

@@ -30,15 +30,13 @@ export const CASE_TYPE_TO_DB: Record<CaseItem["caseType"], DbEnums["case_type"]>
 };
 
 export const CASE_STATUS_TO_UI: Record<DbEnums["case_status"], CaseItem["status"]> = {
-  active: "В провадженні",
-  suspended: "Зупинено",
-  completed: "Завершено",
+  open: "Відкрита",
+  closed: "Закрита",
 };
 
 export const CASE_STATUS_TO_DB: Record<CaseItem["status"], DbEnums["case_status"]> = {
-  "В провадженні": "active",
-  Зупинено: "suspended",
-  Завершено: "completed",
+  Відкрита: "open",
+  Закрита: "closed",
 };
 
 export const HEARING_FORMAT_TO_UI: Record<
@@ -294,6 +292,7 @@ export function mapMessageRow(
     id: row.id,
     senderRole: isLawyer ? "lawyer" : "client",
     senderName: sender?.full_name ?? (isLawyer ? "Адвокат" : "Клієнт"),
+    senderAvatarColorIndex: sender?.avatar_color_index,
     text: row.body,
     timestamp: formatIsoTime(row.created_at),
     isRead: Boolean(row.read_at),

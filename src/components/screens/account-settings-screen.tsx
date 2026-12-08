@@ -147,7 +147,12 @@ export function AccountSettingsScreen({
       contentContainerStyle={styles.container}
     >
       <VStack space="md" style={styles.alignCenter}>
-        <Avatar firstName={firstName} lastName={lastName} size={128} />
+        <Avatar
+            firstName={firstName}
+            lastName={lastName}
+            size={128}
+            colorIndex={user?.avatarColorIndex}
+          />
 
         <VStack space="2xs" style={styles.alignCenter}>
           <Heading size="lg" weight="bold">

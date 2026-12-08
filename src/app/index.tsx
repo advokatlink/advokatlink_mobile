@@ -229,14 +229,16 @@ export default function AppMainScreen() {
         };
 
         if (caseNav.subScreen === "hearings") {
-          if (caseNav.detailType === "hearing") {
+          if (caseNav.detailType === "hearing" || role !== "lawyer") {
             rightAction = "none";
           } else {
             rightAction = "add";
             onRightPress = () => caseHeaderActionRef.current?.();
           }
         } else if (caseNav.subScreen === "invoices") {
-          if (caseNav.detailType === "invoice") {
+          if (role !== "lawyer") {
+            rightAction = "none";
+          } else if (caseNav.detailType === "invoice") {
             rightAction = "edit";
             onRightPress = () => caseHeaderActionRef.current?.();
           } else {
@@ -245,8 +247,11 @@ export default function AppMainScreen() {
           }
         } else if (caseNav.subScreen === "tasks") {
           if (caseNav.detailType === "task") {
-            rightAction = "edit";
-            onRightPress = () => caseHeaderActionRef.current?.();
+            rightAction = role === "lawyer" ? "edit" : "none";
+            onRightPress =
+              role === "lawyer"
+                ? () => caseHeaderActionRef.current?.()
+                : undefined;
           } else {
             rightAction = "add";
             onRightPress = () => caseHeaderActionRef.current?.();
@@ -265,12 +270,14 @@ export default function AppMainScreen() {
             caseNavBackRef.current();
           }
         };
-        rightAction = "edit";
-        onRightPress = () => caseHeaderActionRef.current?.();
+        rightAction = role === "lawyer" ? "edit" : "none";
+        onRightPress =
+          role === "lawyer" ? () => caseHeaderActionRef.current?.() : undefined;
       } else {
         headerTitle = role === "lawyer" ? "Справи" : "Мої справи";
-        rightAction = "add";
-        onRightPress = () => caseHeaderActionRef.current?.();
+        rightAction = role === "lawyer" ? "add" : "none";
+        onRightPress =
+          role === "lawyer" ? () => caseHeaderActionRef.current?.() : undefined;
       }
     } else if (activeTab === "clients") {
       if (clientNav.isCreating) {

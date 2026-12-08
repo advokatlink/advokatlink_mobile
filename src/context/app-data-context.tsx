@@ -1,11 +1,13 @@
 import { toast } from "@/context/toast-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { useRole } from "@/context/role-context";
 import {
+  CaseClientSummary,
   CaseItem,
   CaseNote,
+  CaseStatus,
   ClientContact,
   HearingItem,
   INITIAL_CASES,
@@ -63,6 +65,9 @@ interface WorkspaceSnapshot {
 
 interface AppDataContextType {
   cases: CaseItem[];
+  archivedCases: CaseItem[];
+  isLoadingArchive: boolean;
+  loadArchivedCases: () => Promise<void>;
   timeline: TimelineEvent[];
   invoices: InvoiceItem[];
   services: ServiceItem[];
@@ -78,12 +83,14 @@ interface AppDataContextType {
     title: string;
     caseType: "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна";
     clientId?: string;
+    clientIds?: string[];
+    clients?: CaseClientSummary[];
     clientName: string;
     clientPhone?: string;
     clientEmail?: string;
-    status?: "В провадженні" | "Зупинено" | "Завершено";
-  }) => void;
-  updateCase: (caseId: string, updated: Partial<CaseItem>) => void;
+    status?: CaseStatus;
+  }) => Promise<boolean>;
+  updateCase: (caseId: string, updated: Partial<CaseItem>) => Promise<boolean>;
   addHearingToCase: (caseId: string, hearing: Omit<HearingItem, "id">) => void;
   updateHearingInCase: (
     caseId: string,
@@ -99,6 +106,7 @@ interface AppDataContextType {
   ) => void;
   createInvoice: (invoiceData: {
     caseId: string;
+    clientId?: string;
     clientName: string;
     amount: number;
     serviceTitle: string;
@@ -146,6 +154,42 @@ const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   clients: [],
 };
 
+function buildCaseClients(
+  primaryClientId: string,
+  extraClientIds: string[],
+  profileMap: Map<string, DbTables["profiles"]["Row"]>
+): {
+  clientId: string;
+  clientIds: string[];
+  clients: CaseClientSummary[];
+  clientName: string;
+  clientPhone: string;
+  clientEmail: string;
+} {
+  const uniqueIds = Array.from(
+    new Set([primaryClientId, ...extraClientIds].filter(Boolean))
+  );
+  const clients: CaseClientSummary[] = uniqueIds.map((id) => {
+    const p = profileMap.get(id);
+    return {
+      id,
+      name: p?.full_name ?? "Клієнт",
+      phone: p?.phone ?? "",
+      email: p?.email ?? "",
+      avatarColorIndex: p?.avatar_color_index ?? undefined,
+    };
+  });
+  const primary = clients[0];
+  return {
+    clientId: primary?.id ?? primaryClientId,
+    clientIds: uniqueIds,
+    clients,
+    clientName: clients.map((c) => c.name).join(", ") || "Клієнт",
+    clientPhone: primary?.phone ?? "",
+    clientEmail: primary?.email ?? "",
+  };
+}
+
 async function fetchWorkspaceSnapshot(
   workspaceId: string,
   userId: string,
@@ -155,6 +199,7 @@ async function fetchWorkspaceSnapshot(
     membersRes,
     profilesRes,
     casesRes,
+    caseClientsRes,
     notesRes,
     docsRes,
     hearingsRes,
@@ -175,7 +220,12 @@ async function fetchWorkspaceSnapshot(
       .select("*")
       .eq("workspace_id", workspaceId)
       .eq("is_active", true)
+      .eq("status", "open")
       .order("created_at", { ascending: false }),
+    supabase
+      .from("case_clients")
+      .select("*")
+      .eq("workspace_id", workspaceId),
     role === "lawyer"
       ? supabase
           .from("case_notes")
@@ -231,6 +281,7 @@ async function fetchWorkspaceSnapshot(
   const members = membersRes.data ?? [];
   const profiles = profilesRes.data ?? [];
   const caseRows = casesRes.data ?? [];
+  const caseClientRows = caseClientsRes.data ?? [];
   const noteRows = notesRes.data ?? [];
   const docRows = docsRes.data ?? [];
   const hearingRows = hearingsRes.data ?? [];
@@ -289,18 +340,26 @@ async function fetchWorkspaceSnapshot(
     );
   }
 
+  const caseClientIdsByCase = new Map<string, string[]>();
+  for (const cc of caseClientRows) {
+    const arr = caseClientIdsByCase.get(cc.case_id) ?? [];
+    arr.push(cc.client_id);
+    caseClientIdsByCase.set(cc.case_id, arr);
+  }
+
   const mappedCases: CaseItem[] = caseRows.map((c) => {
-    const clientProfile = profileMap.get(c.client_id);
     const notes = notesByCase.get(c.id) ?? [];
+    const clientInfo = buildCaseClients(
+      c.client_id,
+      caseClientIdsByCase.get(c.id) ?? [],
+      profileMap
+    );
     return {
       id: c.id,
       caseNumber: c.case_number,
       title: c.title,
       caseType: CASE_TYPE_TO_UI[c.case_type],
-      clientId: c.client_id,
-      clientName: clientProfile?.full_name ?? "Клієнт",
-      clientPhone: clientProfile?.phone ?? "",
-      clientEmail: clientProfile?.email ?? "",
+      ...clientInfo,
       googleDriveFolderUrl: c.google_drive_folder_url ?? "",
       currentPublicState: c.public_case_state,
       stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
@@ -339,7 +398,11 @@ async function fetchWorkspaceSnapshot(
   const clientMembers = members.filter((m) => m.role === "client");
   const mappedClients: ClientContact[] = clientMembers.map((m) => {
     const profile = profileMap.get(m.user_id);
-    const clientCase = caseRows.find((c) => c.client_id === m.user_id);
+    const clientCase = caseRows.find(
+      (c) =>
+        c.client_id === m.user_id ||
+        (caseClientIdsByCase.get(c.id)?.includes(m.user_id) ?? false)
+    );
     const msgBucket = messagesByClient.get(m.user_id);
     const msgs = msgBucket?.list ?? [];
     const lastMsg = msgs[msgs.length - 1];
@@ -349,6 +412,7 @@ async function fetchWorkspaceSnapshot(
       name: profile?.full_name ?? "Клієнт",
       phone: profile?.phone ?? "",
       email: profile?.email ?? "",
+      avatarColorIndex: profile?.avatar_color_index ?? undefined,
       activeCaseNumber: clientCase?.case_number ?? "",
       unreadCount: msgBucket?.unreadForMe ?? 0,
       lastMessage: lastMsg?.text ?? "",
@@ -366,6 +430,162 @@ async function fetchWorkspaceSnapshot(
     services: serviceRows.map(mapServiceRow),
     clients: mappedClients,
   };
+}
+
+async function fetchArchivedCases(
+  workspaceId: string,
+  role: "lawyer" | "client"
+): Promise<CaseItem[]> {
+  const { data: caseRows, error } = await supabase
+    .from("cases")
+    .select("*")
+    .eq("workspace_id", workspaceId)
+    .eq("is_active", true)
+    .eq("status", "closed")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  const closedCases = caseRows ?? [];
+  if (closedCases.length === 0) {
+    return [];
+  }
+
+  const caseIds = closedCases.map((c) => c.id);
+
+  const [
+    profilesRes,
+    caseClientsRes,
+    notesRes,
+    docsRes,
+    hearingsRes,
+    tasksRes,
+    invoicesRes,
+  ] = await Promise.all([
+    supabase.from("profiles").select("*"),
+    supabase
+      .from("case_clients")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .in("case_id", caseIds),
+      role === "lawyer"
+        ? supabase
+            .from("case_notes")
+            .select("*")
+            .eq("workspace_id", workspaceId)
+            .eq("is_active", true)
+            .in("case_id", caseIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({
+            data: [] as DbTables["case_notes"]["Row"][],
+            error: null,
+          }),
+      supabase
+        .from("case_documents")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .eq("is_active", true)
+        .in("case_id", caseIds)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("hearings")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .eq("is_active", true)
+        .in("case_id", caseIds)
+        .order("starts_at", { ascending: true }),
+      supabase
+        .from("tasks")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .eq("is_active", true)
+        .in("case_id", caseIds)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("invoices")
+        .select("case_id")
+        .eq("workspace_id", workspaceId)
+        .eq("is_active", true)
+        .in("case_id", caseIds),
+    ]);
+
+  const profileMap = new Map<string, DbTables["profiles"]["Row"]>(
+    (profilesRes.data ?? []).map((p) => [p.id, p])
+  );
+
+  const notesByCase = new Map<string, CaseNote[]>();
+  for (const n of notesRes.data ?? []) {
+    const arr = notesByCase.get(n.case_id) ?? [];
+    arr.push(mapNoteRow(n));
+    notesByCase.set(n.case_id, arr);
+  }
+
+  const docsByCase = new Map<string, ReturnType<typeof mapDocumentRow>[]>();
+  for (const d of docsRes.data ?? []) {
+    const arr = docsByCase.get(d.case_id) ?? [];
+    arr.push(mapDocumentRow(d));
+    docsByCase.set(d.case_id, arr);
+  }
+
+  const hearingsByCase = new Map<string, HearingItem[]>();
+  for (const h of hearingsRes.data ?? []) {
+    const arr = hearingsByCase.get(h.case_id) ?? [];
+    arr.push(mapHearingRow(h));
+    hearingsByCase.set(h.case_id, arr);
+  }
+
+  const tasksByCase = new Map<string, TaskItem[]>();
+  for (const t of tasksRes.data ?? []) {
+    if (!t.case_id) continue;
+    const arr = tasksByCase.get(t.case_id) ?? [];
+    arr.push(mapTaskRow(t));
+    tasksByCase.set(t.case_id, arr);
+  }
+
+  const invoiceCountByCase = new Map<string, number>();
+  for (const inv of invoicesRes.data ?? []) {
+    if (!inv.case_id) continue;
+    invoiceCountByCase.set(
+      inv.case_id,
+      (invoiceCountByCase.get(inv.case_id) ?? 0) + 1
+    );
+  }
+
+  const caseClientIdsByCase = new Map<string, string[]>();
+  for (const cc of caseClientsRes.data ?? []) {
+    const arr = caseClientIdsByCase.get(cc.case_id) ?? [];
+    arr.push(cc.client_id);
+    caseClientIdsByCase.set(cc.case_id, arr);
+  }
+
+  return closedCases.map((c) => {
+    const notes = notesByCase.get(c.id) ?? [];
+    const clientInfo = buildCaseClients(
+      c.client_id,
+      caseClientIdsByCase.get(c.id) ?? [],
+      profileMap
+    );
+    return {
+      id: c.id,
+      caseNumber: c.case_number,
+      title: c.title,
+      caseType: CASE_TYPE_TO_UI[c.case_type],
+      ...clientInfo,
+      googleDriveFolderUrl: c.google_drive_folder_url ?? "",
+      currentPublicState: c.public_case_state,
+      stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
+      internalNotes: notes.map((n) => n.text).join("\n"),
+      notes,
+      hearings: hearingsByCase.get(c.id) ?? [],
+      tasks: tasksByCase.get(c.id) ?? [],
+      linkedServices: [],
+      documents: docsByCase.get(c.id) ?? [],
+      invoicesCount: invoiceCountByCase.get(c.id) ?? 0,
+      status: CASE_STATUS_TO_UI[c.status],
+    };
+  });
 }
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
@@ -388,7 +608,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [demoClients, setDemoClients] =
     useState<ClientContact[]>(INITIAL_CLIENTS);
 
+  const archiveScopeKey = `${workspaceId ?? ""}:${user?.id ?? ""}:${role ?? ""}`;
+  const [enabledArchiveScope, setEnabledArchiveScope] = useState<string | null>(
+    null
+  );
+  const isArchiveEnabled = enabledArchiveScope === archiveScopeKey;
+
   const queryKey = ["workspace-data", workspaceId, user?.id, role] as const;
+  const archivedQueryKey = ["archived-cases", workspaceId, user?.id, role] as const;
 
   const { data: liveData, isLoading: isLoadingData } = useQuery({
     queryKey,
@@ -401,17 +628,46 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       ),
   });
 
+  const {
+    data: liveArchivedCases,
+    isLoading: isLoadingLiveArchive,
+    isFetching: isFetchingLiveArchive,
+    refetch: refetchArchivedCases,
+  } = useQuery({
+    queryKey: archivedQueryKey,
+    enabled: isLiveMode && isArchiveEnabled,
+    queryFn: () =>
+      fetchArchivedCases(workspaceId as string, role as "lawyer" | "client"),
+  });
+
+  const loadArchivedCases = useCallback(async () => {
+    if (!isLiveMode) return;
+    if (!isArchiveEnabled) {
+      setEnabledArchiveScope(archiveScopeKey);
+      return;
+    }
+    await refetchArchivedCases();
+  }, [isLiveMode, isArchiveEnabled, archiveScopeKey, refetchArchivedCases]);
+
   const invalidateWorkspace = useCallback(() => {
     void queryClient.invalidateQueries({
       queryKey: ["workspace-data", workspaceId],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["archived-cases", workspaceId],
     });
   }, [queryClient, workspaceId]);
 
   const refreshAll = useCallback(async () => {
     if (!isLiveMode) return;
-    await queryClient.invalidateQueries({
-      queryKey: ["workspace-data", workspaceId],
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["workspace-data", workspaceId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["archived-cases", workspaceId],
+      }),
+    ]);
   }, [isLiveMode, queryClient, workspaceId]);
 
   // Subscribe to Supabase Realtime for live messages and timeline updates
@@ -447,7 +703,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isLiveMode, workspaceId, invalidateWorkspace]);
 
-  const cases = isLiveMode ? (liveData ?? EMPTY_SNAPSHOT).cases : demoCases;
+  const cases = useMemo(
+    () =>
+      isLiveMode
+        ? (liveData ?? EMPTY_SNAPSHOT).cases
+        : demoCases.filter((c) => c.status === "Відкрита"),
+    [isLiveMode, liveData, demoCases]
+  );
+  const archivedCases = useMemo(
+    () =>
+      isLiveMode
+        ? (liveArchivedCases ?? [])
+        : demoCases.filter((c) => c.status === "Закрита"),
+    [isLiveMode, liveArchivedCases, demoCases]
+  );
+  const isLoadingArchive =
+    isLiveMode && (isLoadingLiveArchive || isFetchingLiveArchive);
   const timeline = isLiveMode
     ? (liveData ?? EMPTY_SNAPSHOT).timeline
     : demoTimeline;
@@ -612,56 +883,121 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const addCase: AppDataContextType["addCase"] = (newCaseData) => {
-    if (isLiveMode && workspaceId) {
-      const matchedClient =
-        (newCaseData.clientId
-          ? clients.find((c) => c.id === newCaseData.clientId)
-          : undefined) ??
-        clients.find(
-          (c) =>
-            (newCaseData.clientEmail &&
-              c.email.toLowerCase() === newCaseData.clientEmail.toLowerCase()) ||
-            c.name.toLowerCase() === newCaseData.clientName.toLowerCase()
-        ) ??
-        clients[0];
+  const addCase: AppDataContextType["addCase"] = async (newCaseData) => {
+    const requestedClientIds = Array.from(
+      new Set(
+        (newCaseData.clientIds && newCaseData.clientIds.length > 0
+          ? newCaseData.clientIds
+          : newCaseData.clientId
+          ? [newCaseData.clientId]
+          : []
+        ).filter(Boolean)
+      )
+    );
 
-      if (!matchedClient) {
-        toast.info("Немає клієнта", "Спочатку запросіть клієнта у розділі «Клієнти», щоб прив'язати до нього справу.");
-        return;
+    if (isLiveMode && workspaceId) {
+      const validIds = requestedClientIds.filter((id) =>
+        clients.some((c) => c.id === id)
+      );
+
+      if (validIds.length === 0) {
+        const fallbackClient =
+          clients.find(
+            (c) =>
+              (newCaseData.clientEmail &&
+                c.email.toLowerCase() === newCaseData.clientEmail.toLowerCase()) ||
+              c.name.toLowerCase() === newCaseData.clientName.toLowerCase()
+          ) ?? clients[0];
+
+        if (!fallbackClient) {
+          toast.info(
+            "Немає клієнта",
+            "Спочатку запросіть клієнта у розділі «Клієнти», щоб прив'язати до нього справу."
+          );
+          return false;
+        }
+        validIds.push(fallbackClient.id);
       }
 
-      void supabase
+      const { data: insertedCase, error } = await supabase
         .from("cases")
         .insert({
           workspace_id: workspaceId,
-          client_id: matchedClient.id,
+          client_id: validIds[0],
           case_number: newCaseData.caseNumber,
           title: newCaseData.title,
           case_type: CASE_TYPE_TO_DB[newCaseData.caseType],
-          status: CASE_STATUS_TO_DB[newCaseData.status ?? "В провадженні"],
+          status: CASE_STATUS_TO_DB[newCaseData.status ?? "Відкрита"],
           public_case_state:
             "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
         })
-        .then(({ error }) => {
-          if (!handleDbError("addCase", error)) {
-            invalidateWorkspace();
-          }
-        });
-      return;
+        .select("id")
+        .single();
+
+      if (handleDbError("addCase", error) || !insertedCase) {
+        return false;
+      }
+
+      const { error: ccError } = await supabase.from("case_clients").upsert(
+        validIds.map((cid) => ({
+          workspace_id: workspaceId,
+          case_id: insertedCase.id,
+          client_id: cid,
+        })),
+        { onConflict: "case_id,client_id", ignoreDuplicates: true }
+      );
+
+      if (ccError) {
+        console.warn("[supabase] addCase case_clients:", ccError.message);
+        if (validIds.length > 1) {
+          toast.error(
+            "Увага",
+            "Справу створено, але додаткових клієнтів не вдалося прив'язати. Перевірте міграцію БД."
+          );
+        }
+      }
+
+      invalidateWorkspace();
+      return true;
     }
 
     const nowStr = `${new Date().toISOString().split("T")[0]} ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
     const newCaseId = `case-${Date.now()}`;
+    const resolvedClients: CaseClientSummary[] =
+      newCaseData.clients && newCaseData.clients.length > 0
+        ? newCaseData.clients
+        : requestedClientIds.length > 0
+        ? requestedClientIds.map((id) => {
+            const match = demoClients.find((c) => c.id === id);
+            return {
+              id,
+              name: match?.name ?? newCaseData.clientName,
+              phone: match?.phone ?? newCaseData.clientPhone ?? "",
+              email: match?.email ?? newCaseData.clientEmail ?? "",
+              avatarColorIndex: match?.avatarColorIndex,
+            };
+          })
+        : [
+            {
+              id: newCaseData.clientId ?? "client-kovalenko",
+              name: newCaseData.clientName,
+              phone: newCaseData.clientPhone ?? "+380671112233",
+              email: newCaseData.clientEmail ?? "client@example.com",
+            },
+          ];
+
+    const primary = resolvedClients[0];
     const newCase: CaseItem = {
       id: newCaseId,
       caseNumber: newCaseData.caseNumber,
       title: newCaseData.title,
       caseType: newCaseData.caseType,
-      clientId: newCaseData.clientId ?? "client-kovalenko",
-      clientName: newCaseData.clientName,
-      clientPhone: newCaseData.clientPhone ?? "+380671112233",
-      clientEmail: newCaseData.clientEmail ?? "client@example.com",
+      clientId: primary.id,
+      clientIds: resolvedClients.map((c) => c.id),
+      clients: resolvedClients,
+      clientName: resolvedClients.map((c) => c.name).join(", "),
+      clientPhone: primary.phone,
+      clientEmail: primary.email,
       googleDriveFolderUrl: "",
       currentPublicState:
         "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
@@ -673,7 +1009,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       linkedServices: ["Комплексне представництво"],
       documents: [],
       invoicesCount: 0,
-      status: newCaseData.status ?? "В провадженні",
+      status: newCaseData.status ?? "Відкрита",
     };
     setDemoCases((prev) => [newCase, ...prev]);
     addDemoTimelineEvent({
@@ -683,9 +1019,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       caseId: newCaseId,
       clientId: newCase.clientId,
     });
+    return true;
   };
 
-  const updateCase = (caseId: string, updated: Partial<CaseItem>) => {
+  const updateCase: AppDataContextType["updateCase"] = async (
+    caseId,
+    updated
+  ) => {
+    const nextClientIds =
+      updated.clientIds && updated.clientIds.length > 0
+        ? Array.from(new Set(updated.clientIds.filter(Boolean)))
+        : undefined;
+
     if (isLiveMode) {
       const payload: DbTables["cases"]["Update"] = {};
       if (updated.caseNumber !== undefined)
@@ -699,21 +1044,98 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         payload.public_case_state = updated.currentPublicState;
       if (updated.googleDriveFolderUrl !== undefined)
         payload.google_drive_folder_url = updated.googleDriveFolderUrl || null;
+      if (nextClientIds && nextClientIds.length > 0)
+        payload.client_id = nextClientIds[0];
 
-      void supabase
-        .from("cases")
-        .update(payload)
-        .eq("id", caseId)
-        .then(({ error }) => {
-          if (!handleDbError("updateCase", error)) {
-            invalidateWorkspace();
+      if (Object.keys(payload).length > 0) {
+        const { error } = await supabase
+          .from("cases")
+          .update(payload)
+          .eq("id", caseId);
+        if (handleDbError("updateCase", error)) {
+          return false;
+        }
+      }
+
+      if (nextClientIds && nextClientIds.length > 0 && workspaceId) {
+        const { data: existingRows, error: fetchErr } = await supabase
+          .from("case_clients")
+          .select("client_id")
+          .eq("case_id", caseId);
+
+        if (handleDbError("updateCase fetch case_clients", fetchErr)) {
+          return false;
+        }
+
+        const existingIds = (existingRows ?? []).map((r) => r.client_id);
+        const existingSet = new Set(existingIds);
+        const nextSet = new Set(nextClientIds);
+
+        const toInsert = nextClientIds.filter((id) => !existingSet.has(id));
+        const toDelete = existingIds.filter((id) => !nextSet.has(id));
+
+        if (toInsert.length > 0) {
+          const { error: insertErr } = await supabase
+            .from("case_clients")
+            .upsert(
+              toInsert.map((cid) => ({
+                workspace_id: workspaceId,
+                case_id: caseId,
+                client_id: cid,
+              })),
+              { onConflict: "case_id,client_id", ignoreDuplicates: true }
+            );
+          if (handleDbError("updateCase insert case_clients", insertErr)) {
+            return false;
           }
-        });
-      return;
+        }
+
+        if (toDelete.length > 0) {
+          const { error: deleteErr } = await supabase
+            .from("case_clients")
+            .delete()
+            .eq("case_id", caseId)
+            .in("client_id", toDelete);
+          if (handleDbError("updateCase delete case_clients", deleteErr)) {
+            return false;
+          }
+        }
+      }
+
+      invalidateWorkspace();
+      return true;
     }
 
     setDemoCases((prev) =>
-      prev.map((c) => (c.id === caseId ? { ...c, ...updated } : c))
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        let clientPatch: Partial<CaseItem> = {};
+        if (nextClientIds && nextClientIds.length > 0) {
+          const resolvedClients: CaseClientSummary[] =
+            updated.clients && updated.clients.length > 0
+              ? updated.clients
+              : nextClientIds.map((id) => {
+                  const match = demoClients.find((cl) => cl.id === id);
+                  return {
+                    id,
+                    name: match?.name ?? "Клієнт",
+                    phone: match?.phone ?? "",
+                    email: match?.email ?? "",
+                    avatarColorIndex: match?.avatarColorIndex,
+                  };
+                });
+          const primary = resolvedClients[0];
+          clientPatch = {
+            clientId: primary.id,
+            clientIds: resolvedClients.map((cl) => cl.id),
+            clients: resolvedClients,
+            clientName: resolvedClients.map((cl) => cl.name).join(", "),
+            clientPhone: primary.phone,
+            clientEmail: primary.email,
+          };
+        }
+        return { ...c, ...updated, ...clientPatch };
+      })
     );
     addDemoTimelineEvent({
       title: "Оновлено дані справи",
@@ -721,6 +1143,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       type: "case",
       caseId,
     });
+    return true;
   };
 
   const addHearingToCase = (
@@ -791,7 +1214,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (updated.videoConferenceUrl !== undefined)
         payload.video_conference_url = updated.videoConferenceUrl || null;
       if (updated.date !== undefined || updated.time !== undefined) {
-        const existing = cases
+        const existing = [...cases, ...archivedCases]
           .find((c) => c.id === caseId)
           ?.hearings.find((h) => h.id === hearingId);
         const { starts_at, ends_at } = buildHearingTimestamps(
@@ -834,7 +1257,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     dueDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
   ) => {
     if (isLiveMode && workspaceId && user) {
-      const targetCase = cases.find((c) => c.id === caseId);
+      const targetCase = [...cases, ...archivedCases].find(
+        (c) => c.id === caseId
+      );
       const clientId =
         role === "client" ? user.id : (targetCase?.clientId ?? user.id);
 
@@ -965,8 +1390,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const createInvoice: AppDataContextType["createInvoice"] = (data) => {
     if (isLiveMode && workspaceId) {
-      const targetCase = cases.find((c) => c.id === data.caseId);
-      const clientId = targetCase?.clientId ?? clients[0]?.id;
+      const targetCase = [...cases, ...archivedCases].find(
+        (c) => c.id === data.caseId
+      );
+      const clientId =
+        data.clientId ?? targetCase?.clientId ?? clients[0]?.id;
       if (!clientId) {
         toast.error("Помилка", "Не знайдено клієнта для виставлення рахунку.");
         return;
@@ -1458,6 +1886,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     <AppDataContext.Provider
       value={{
         cases,
+        archivedCases,
+        isLoadingArchive,
+        loadArchivedCases,
         timeline,
         invoices,
         services,

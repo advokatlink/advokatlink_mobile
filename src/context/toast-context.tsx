@@ -166,8 +166,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Inverted high-contrast surface: White on Dark theme, Black on Light theme
-  const surfaceBg = isDark ? "#C2650A" : "#C2650A";
-  const borderBottomColor = isDark ? "#E5E5E3" : "#2F2F2F";
+  const surfaceBg = isDark ? "#202020" : "#202020";
+  const borderBottomColor = isDark ? "#2c2c2c" : "#2F2F2F";
   const titleColor = isDark ? "#191919" : "#FFFFFF";
   const messageColor = isDark ? "#575652" : "#D4D4D4";
   const dismissColor = isDark ? "#787774" : "#9B9B9B";

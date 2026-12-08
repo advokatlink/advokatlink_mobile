@@ -72,23 +72,9 @@ export function CaseDetailScreen({
           <Text size="sm" weight="semibold" style={styles.caseNumberText}>
             Справа № {caseItem.caseNumber}
           </Text>
-          <Badge
-            action={
-              caseItem.status === "В провадженні"
-                ? "info"
-                : caseItem.status === "Завершено"
-                ? "success"
-                : "warning"
-            }
-          >
+          <Badge action={caseItem.status === "Відкрита" ? "info" : "muted"}>
             <BadgeText
-              action={
-                caseItem.status === "В провадженні"
-                  ? "info"
-                  : caseItem.status === "Завершено"
-                  ? "success"
-                  : "warning"
-              }
+              action={caseItem.status === "Відкрита" ? "info" : "muted"}
             >
               {caseItem.status}
             </BadgeText>
@@ -217,7 +203,11 @@ export function CaseDetailScreen({
       {/* 4. CLIENT / LAWYER CARD */}
       <HStack>
         <Heading size="xs" style={styles.subHeading}>
-          {role === "client" ? "Адвокат" : "Клієнт"}
+          {role === "client"
+            ? "Адвокат"
+            : caseItem.clients.length > 1
+            ? `Клієнти (${caseItem.clients.length})`
+            : "Клієнт"}
         </Heading>
       </HStack>
 
@@ -225,7 +215,11 @@ export function CaseDetailScreen({
         <Card variant="elevated" style={styles.clientSectionCard}>
           <VStack space="sm">
             <HStack space="sm" style={styles.alignCenter}>
-              <Avatar {...splitFullName(lawyerProfile.name)} size={40} />
+              <Avatar
+                {...splitFullName(lawyerProfile.name)}
+                size={40}
+                colorIndex={lawyerProfile.avatarColorIndex}
+              />
               <Text size="md" weight="semibold">
                 {lawyerProfile.name}
               </Text>
@@ -241,7 +235,7 @@ export function CaseDetailScreen({
                 style={styles.flex1}
                 onPress={() => {
                   if (onOpenChat) {
-                    onOpenChat(caseItem.clientId || user?.id || "", caseItem.id);
+                    onOpenChat(user?.id || caseItem.clientId || "", caseItem.id);
                   } else {
                     toast.info("Чат", "Перехід у розділ повідомлень");
                   }
@@ -282,62 +276,96 @@ export function CaseDetailScreen({
           </VStack>
         </Card>
       ) : (
-        <Card variant="elevated" style={styles.clientSectionCard}>
-          <VStack space="sm">
-            <HStack space="sm" style={styles.alignCenter}>
-              <Avatar {...splitFullName(caseItem.clientName)} size={40} />
-              <Text size="md" weight="semibold">
-                {caseItem.clientName}
-              </Text>
-            </HStack>
-            <Text size="xs" subtle>
-              Тел: {caseItem.clientPhone} • {caseItem.clientEmail}
-            </Text>
+        <VStack space="sm" style={{ marginBottom: 14 }}>
+          {(caseItem.clients.length > 0
+            ? caseItem.clients
+            : [
+                {
+                  id: caseItem.clientId,
+                  name: caseItem.clientName,
+                  phone: caseItem.clientPhone,
+                  email: caseItem.clientEmail,
+                },
+              ]
+          ).map((client) => (
+            <Card
+              key={client.id}
+              variant="elevated"
+              style={styles.clientItemCard}
+            >
+              <VStack space="sm">
+                <HStack space="sm" style={styles.alignCenter}>
+                  <Avatar
+                    {...splitFullName(client.name)}
+                    size={40}
+                    colorIndex={client.avatarColorIndex}
+                  />
+                  <Text size="md" weight="semibold" style={styles.flex1}>
+                    {client.name}
+                  </Text>
+                </HStack>
+                <Text size="xs" subtle>
+                  Тел: {client.phone || "Не вказано"} •{" "}
+                  {client.email || "Не вказано"}
+                </Text>
 
-            <HStack space="xs" style={styles.actionButtonsRow}>
-              <PrimaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (onOpenChat) {
-                    onOpenChat(caseItem.clientId || user?.id || "", caseItem.id);
-                  } else {
-                    toast.info("Чат", "Перехід у розділ повідомлень");
-                  }
-                }}
-              >
-                <ButtonIcon as={ChatIcon} size={14} />
-                <ButtonText>Чат</ButtonText>
-              </PrimaryButton>
+                <HStack space="xs" style={styles.actionButtonsRow}>
+                  <PrimaryButton
+                    size="xs"
+                    style={styles.flex1}
+                    onPress={() => {
+                      if (onOpenChat) {
+                        onOpenChat(client.id || user?.id || "", caseItem.id);
+                      } else {
+                        toast.info("Чат", "Перехід у розділ повідомлень");
+                      }
+                    }}
+                  >
+                    <ButtonIcon as={ChatIcon} size={14} />
+                    <ButtonText>Чат</ButtonText>
+                  </PrimaryButton>
 
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() =>
-                  Linking.openURL(`mailto:${caseItem.clientEmail}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
-                  )
-                }
-              >
-                <ButtonIcon as={MailIcon} size={14} />
-                <ButtonText>Email</ButtonText>
-              </SecondaryButton>
+                  <SecondaryButton
+                    size="xs"
+                    style={styles.flex1}
+                    onPress={() => {
+                      if (!client.email) {
+                        toast.error("Помилка", "Email не вказано");
+                        return;
+                      }
+                      Linking.openURL(`mailto:${client.email}`).catch(() =>
+                        toast.error(
+                          "Помилка",
+                          "Не вдалося відкрити поштовий клієнт"
+                        )
+                      );
+                    }}
+                  >
+                    <ButtonIcon as={MailIcon} size={14} />
+                    <ButtonText>Email</ButtonText>
+                  </SecondaryButton>
 
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() =>
-                  Linking.openURL(`tel:${caseItem.clientPhone}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося здійснити дзвінок")
-                  )
-                }
-              >
-                <ButtonIcon as={PhoneIcon} size={14} />
-                <ButtonText>Дзвінок</ButtonText>
-              </SecondaryButton>
-            </HStack>
-          </VStack>
-        </Card>
+                  <SecondaryButton
+                    size="xs"
+                    style={styles.flex1}
+                    onPress={() => {
+                      if (!client.phone) {
+                        toast.error("Помилка", "Телефон не вказано");
+                        return;
+                      }
+                      Linking.openURL(`tel:${client.phone}`).catch(() =>
+                        toast.error("Помилка", "Не вдалося здійснити дзвінок")
+                      );
+                    }}
+                  >
+                    <ButtonIcon as={PhoneIcon} size={14} />
+                    <ButtonText>Дзвінок</ButtonText>
+                  </SecondaryButton>
+                </HStack>
+              </VStack>
+            </Card>
+          ))}
+        </VStack>
       )}
 
       {/* 5. PERSONAL NOTES */}
@@ -472,6 +500,9 @@ const styles = StyleSheet.create({
   clientSectionCard: {
     padding: 14,
     marginBottom: 14,
+  },
+  clientItemCard: {
+    padding: 14,
   },
   actionButtonsRow: {
     marginTop: 8,

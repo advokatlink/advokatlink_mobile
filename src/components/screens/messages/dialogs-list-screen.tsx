@@ -16,6 +16,7 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 export interface DialogContactItem {
   id: string;
   name: string;
+  avatarColorIndex?: number;
   lastMessage: string;
   lastMessageTime: string;
   unreadCount: number;
@@ -60,6 +61,7 @@ export function DialogsListScreen({
                         firstName={firstName}
                         lastName={lastName}
                         size={42}
+                        colorIndex={contact.avatarColorIndex}
                       />
                       <VStack space="2xs">
                       <Heading size="sm" weight="semibold">

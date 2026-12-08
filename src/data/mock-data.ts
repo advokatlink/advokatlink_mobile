@@ -81,12 +81,24 @@ export interface CaseDocument {
   driveUrl: string;
 }
 
+export type CaseStatus = "Відкрита" | "Закрита";
+
+export interface CaseClientSummary {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  avatarColorIndex?: number;
+}
+
 export interface CaseItem {
   id: string;
   caseNumber: string; // e.g. "757/12842/26"
   title: string;
   caseType: "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна";
   clientId: string;
+  clientIds: string[];
+  clients: CaseClientSummary[];
   clientName: string;
   clientPhone: string;
   clientEmail: string;
@@ -100,13 +112,14 @@ export interface CaseItem {
   linkedServices: string[];
   documents: CaseDocument[];
   invoicesCount: number;
-  status: "В провадженні" | "Зупинено" | "Завершено";
+  status: CaseStatus;
 }
 
 export interface ChatMessage {
   id: string;
   senderRole: "lawyer" | "client";
   senderName: string;
+  senderAvatarColorIndex?: number;
   text: string;
   timestamp: string;
   isRead: boolean;
@@ -117,6 +130,7 @@ export interface ClientContact {
   name: string;
   phone: string;
   email: string;
+  avatarColorIndex?: number;
   activeCaseNumber: string;
   unreadCount: number;
   lastMessage: string;
@@ -349,6 +363,16 @@ export const INITIAL_CASES: CaseItem[] = [
     title: "Стягнення заборгованості за договором поставки",
     caseType: "Цивільна",
     clientId: "client-kovalenko",
+    clientIds: ["client-kovalenko"],
+    clients: [
+      {
+        id: "client-kovalenko",
+        name: "Олександр Коваленко",
+        phone: "+380679876543",
+        email: "o.kovalenko@example.com",
+        avatarColorIndex: 1,
+      },
+    ],
     clientName: "Олександр Коваленко",
     clientPhone: "+380679876543",
     clientEmail: "o.kovalenko@example.com",
@@ -450,7 +474,7 @@ export const INITIAL_CASES: CaseItem[] = [
       },
     ],
     invoicesCount: 2,
-    status: "В провадженні",
+    status: "Відкрита",
   },
   {
     id: "case-2",
@@ -458,6 +482,16 @@ export const INITIAL_CASES: CaseItem[] = [
     title: "Визнання недійсним договору оренди нерухомого майна",
     caseType: "Господарська",
     clientId: "client-melnyk",
+    clientIds: ["client-melnyk"],
+    clients: [
+      {
+        id: "client-melnyk",
+        name: "ТОВ «АгроТрейд» (Мельник І.В.)",
+        phone: "+380503332211",
+        email: "melnyk@agrotrade.ua",
+        avatarColorIndex: 7,
+      },
+    ],
     clientName: "ТОВ «АгроТрейд» (Мельник І.В.)",
     clientPhone: "+380503332211",
     clientEmail: "melnyk@agrotrade.ua",
@@ -524,7 +558,39 @@ export const INITIAL_CASES: CaseItem[] = [
       },
     ],
     invoicesCount: 1,
-    status: "В провадженні",
+    status: "Відкрита",
+  },
+  {
+    id: "case-3",
+    caseNumber: "761/5104/25",
+    title: "Оскарження податкового повідомлення-рішення",
+    caseType: "Адміністративна",
+    clientId: "client-kovalenko",
+    clientIds: ["client-kovalenko"],
+    clients: [
+      {
+        id: "client-kovalenko",
+        name: "Олександр Коваленко",
+        phone: "+380679876543",
+        email: "o.kovalenko@example.com",
+        avatarColorIndex: 1,
+      },
+    ],
+    clientName: "Олександр Коваленко",
+    clientPhone: "+380679876543",
+    clientEmail: "o.kovalenko@example.com",
+    googleDriveFolderUrl: "",
+    currentPublicState:
+      "Рішення суду набрало законної сили, позовні вимоги задоволено повністю.",
+    stateUpdatedAt: "2026-09-14 11:30",
+    internalNotes: "Справу успішно завершено та передано в архів.",
+    notes: [],
+    hearings: [],
+    tasks: [],
+    linkedServices: ["Адміністративне судочинство"],
+    documents: [],
+    invoicesCount: 0,
+    status: "Закрита",
   },
 ];
 
@@ -534,6 +600,7 @@ export const INITIAL_CLIENTS: ClientContact[] = [
     name: "Олександр Коваленко",
     phone: "+380679876543",
     email: "o.kovalenko@example.com",
+    avatarColorIndex: 1,
     activeCaseNumber: "757/12842/26",
     unreadCount: 1,
     lastMessage:
@@ -571,6 +638,7 @@ export const INITIAL_CLIENTS: ClientContact[] = [
     name: "ТОВ «АгроТрейд» (Мельник І.В.)",
     phone: "+380503332211",
     email: "melnyk@agrotrade.ua",
+    avatarColorIndex: 7,
     activeCaseNumber: "910/3421/26",
     unreadCount: 0,
     lastMessage: "Дякую, рахунок сплатили, платіжку завантажили.",

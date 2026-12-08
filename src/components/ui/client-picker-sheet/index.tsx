@@ -17,6 +17,7 @@ import { useBaseTheme } from '../use-base-theme';
 export interface ClientPickerItem {
   id: string;
   name: string;
+  avatarColorIndex?: number;
 }
 
 export interface ClientPickerSheetProps {
@@ -145,6 +146,7 @@ export function ClientPickerSheet({
                       firstName={firstName}
                       lastName={lastName}
                       size={40}
+                      colorIndex={client.avatarColorIndex}
                     />
 
                     <Text

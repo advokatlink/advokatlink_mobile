@@ -25,6 +25,7 @@ export interface UserProfile {
   details: string;
   email?: string;
   phone?: string;
+  avatarColorIndex?: number;
   certificateNumber?: string;
   certificateDate?: string;
   certificateIssuedBy?: string;
@@ -87,6 +88,7 @@ export const lawyerMockUser: UserProfile = {
   details: "Адвокат",
   phone: "+380501234567",
   email: "advokat@example.com",
+  avatarColorIndex: 2,
   certificateNumber: "№ 004812",
   certificateDate: "15.04.2018",
   certificateIssuedBy: "Рада адвокатів міста Києва",
@@ -99,6 +101,7 @@ export const clientMockUser: UserProfile = {
   details: "Справа № 757/12842/26 (Цивільний позов)",
   phone: "+380679876543",
   email: "o.kovalenko@example.com",
+  avatarColorIndex: 1,
 };
 
 const RoleContext = createContext<RoleContextType>({
@@ -359,6 +362,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         details: ws.title,
         email: profileRow?.email ?? authUser.email,
         phone: profileRow?.phone ?? undefined,
+        avatarColorIndex: profileRow?.avatar_color_index ?? undefined,
         certificateNumber: profileRow?.certificate_number ?? undefined,
         certificateDate: profileRow?.certificate_date ?? undefined,
         certificateIssuedBy: profileRow?.certificate_issued_by ?? undefined,
@@ -392,6 +396,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
               details: ws.title,
               email: lawyerRow.email,
               phone: lawyerRow.phone ?? undefined,
+              avatarColorIndex: lawyerRow.avatar_color_index ?? undefined,
               certificateNumber: lawyerRow.certificate_number ?? undefined,
               certificateDate: lawyerRow.certificate_date ?? undefined,
               certificateIssuedBy: lawyerRow.certificate_issued_by ?? undefined,

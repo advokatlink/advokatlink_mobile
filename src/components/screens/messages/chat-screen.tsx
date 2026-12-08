@@ -7,6 +7,7 @@ import {
   Text,
   useBaseTheme,
 } from "@/components/ui";
+import { useRole } from "@/context/role-context";
 import { ClientContact } from "@/data/mock-data";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -26,6 +27,7 @@ interface ChatScreenProps {
 }
 
 export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
+  const { user, lawyerProfile } = useRole();
   const { colors } = useBaseTheme();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -91,6 +93,13 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
           const textColor = isMe ? colors.textInverse : colors.text;
           const metaColor = isMe ? colors.textInverse : colors.textSecondary;
           const { firstName, lastName } = splitFullName(msg.senderName);
+          const avatarColorIndex =
+            msg.senderAvatarColorIndex ??
+            (msg.senderRole === "lawyer"
+              ? lawyerProfile.avatarColorIndex
+              : isMe
+              ? user?.avatarColorIndex
+              : client?.avatarColorIndex);
 
           return (
             <View
@@ -101,7 +110,12 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
               ]}
             >
               {!isMe && (
-                <Avatar firstName={firstName} lastName={lastName} size={30} />
+                <Avatar
+                  firstName={firstName}
+                  lastName={lastName}
+                  size={30}
+                  colorIndex={avatarColorIndex}
+                />
               )}
 
               <View
@@ -132,7 +146,12 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
               </View>
 
               {isMe && (
-                <Avatar firstName={firstName} lastName={lastName} size={30} />
+                <Avatar
+                  firstName={firstName}
+                  lastName={lastName}
+                  size={30}
+                  colorIndex={avatarColorIndex}
+                />
               )}
             </View>
           );

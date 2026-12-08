@@ -1,327 +1,298 @@
 import {
-  Badge,
-  BadgeText,
-  Box,
+  Avatar,
+  ButtonText,
   Card,
   Heading,
-  HStack,
-  SecondaryCircleButton,
+  RelativeTime,
+  SearchInputBar,
+  SecondaryButton,
+  splitFullName,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  SearchIcon,
-  XIcon,
-} from "@/components/ui/icons";
+import { BasePalette } from "@/constants/theme";
 import { CaseItem } from "@/data/mock-data";
-import React, { useState } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-
-const CASE_STATUS_FILTERS = [
-  "Всі",
-  "В провадженні",
-  "Зупинено",
-  "Завершено",
-] as const;
+import { Scroll } from "lucide-react-native";
+import { useState } from "react";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
 interface CasesListScreenProps {
   cases: CaseItem[];
+  archivedCases: CaseItem[];
+  isLoadingArchive: boolean;
+  onLoadArchivedCases: () => Promise<void>;
   role: "lawyer" | "client" | null;
   onSelectCase: (caseItem: CaseItem) => void;
 }
 
 export function CasesListScreen({
   cases,
+  archivedCases,
+  isLoadingArchive,
+  onLoadArchivedCases,
   role,
   onSelectCase,
 }: CasesListScreenProps) {
-  const { isDark, colors } = useBaseTheme();
-  const secondaryCircleIconColor = isDark ? "#FFFFFF" : "#191919";
+  const { colors } = useBaseTheme();
 
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("Всі");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
 
-  const filteredCases = cases.filter((c) => {
-    if (statusFilter !== "Всі" && c.status !== statusFilter) {
-      return false;
+  const matchesSearch = (c: CaseItem) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      c.caseNumber.toLowerCase().includes(q) ||
+      c.title.toLowerCase().includes(q) ||
+      c.clientName.toLowerCase().includes(q)
+    );
+  };
+
+  const openCases = cases.filter(
+    (c) => c.status === "Відкрита" && matchesSearch(c),
+  );
+  const closedCases = archivedCases.filter(
+    (c) => c.status === "Закрита" && matchesSearch(c),
+  );
+
+  const handleToggleArchive = () => {
+    if (isArchiveOpen) {
+      setIsArchiveOpen(false);
+      return;
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchNumber = c.caseNumber.toLowerCase().includes(q);
-      const matchTitle = c.title.toLowerCase().includes(q);
-      const matchClient = c.clientName.toLowerCase().includes(q);
-      if (!matchNumber && !matchTitle && !matchClient) return false;
-    }
-    return true;
-  });
+    setIsArchiveOpen(true);
+    void onLoadArchivedCases();
+  };
+
+  const renderCaseCard = (c: CaseItem) => {
+    const isArchived = c.status === "Закрита";
+    const caseClients =
+      c.clients.length > 0
+        ? c.clients
+        : [
+            {
+              id: c.clientId,
+              name: c.clientName,
+              phone: c.clientPhone,
+              email: c.clientEmail,
+            },
+          ];
+    const visibleAvatars = caseClients.slice(0, 4);
+    const clientNames =
+      caseClients.map((cl) => cl.name).join(", ") || c.clientName;
+
+    return (
+      <TouchableOpacity
+        key={c.id}
+        onPress={() => onSelectCase(c)}
+        activeOpacity={0.7}
+      >
+        <Card
+          variant="elevated"
+          style={[styles.caseCard, isArchived && styles.archivedCard]}
+        >
+          <VStack space="xs">
+            <View style={styles.caseNumberRow}>
+              <Scroll size={14} color={BasePalette.dark.accent} />
+              <Text
+                size="xs"
+                weight="semibold"
+                style={{ color: BasePalette.dark.accent }}
+              >
+                № {c.caseNumber}
+              </Text>
+              <Text style={styles.time} size="xs">
+                • Оновлено
+              </Text>
+              <RelativeTime
+                date={c.stateUpdatedAt}
+                prefix=""
+                style={styles.time}
+                size="xs"
+              />
+            </View>
+            <View
+              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
+            />
+
+            <Heading size="md">{c.title}</Heading>
+
+            {Boolean(c.currentPublicState) && (
+              <Text size="xs" subtle numberOfLines={2} style={styles.stateText}>
+                {c.currentPublicState}
+              </Text>
+            )}
+
+            {role === "lawyer" && (
+              <View style={styles.clientsRow}>
+                <View style={styles.avatarStack}>
+                  {visibleAvatars.map((client, idx) => (
+                    <View
+                      key={client.id || `${c.id}-client-${idx}`}
+                      style={[
+                        styles.avatarWrapper,
+                        idx > 0 && styles.avatarOverlap,
+                        visibleAvatars.length > 1 && {
+                          borderColor: colors.card,
+                          borderWidth: 2,
+                        },
+                        { zIndex: visibleAvatars.length - idx },
+                      ]}
+                    >
+                      <Avatar
+                        {...splitFullName(client.name)}
+                        size={32}
+                        colorIndex={client.avatarColorIndex}
+                      />
+                    </View>
+                  ))}
+                </View>
+
+                <Text
+                  size="xs"
+                  weight="medium"
+                  numberOfLines={2}
+                  style={styles.clientsNamesText}
+                >
+                  {clientNames}
+                </Text>
+              </View>
+            )}
+          </VStack>
+        </Card>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <HStack space="xs" style={[styles.justifyBetween, styles.mb4]}>
-        {isSearchOpen ? (
-          <HStack
-            space="xs"
-            style={[
-              styles.slidingSearchBar,
-              { backgroundColor: colors.inputBg },
-            ]}
-          >
-            <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
-            <TextInput
-              autoFocus
-              placeholder="Пошук за номером, назвою чи клієнтом..."
-              placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              style={[styles.searchInput, { color: colors.text }]}
-            />
-          </HStack>
-        ) : (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-            style={styles.filterExpandBtn}
-          >
-            <HStack space="xs" style={styles.alignCenter}>
-              <Text size="sm" weight="bold">
-                {statusFilter === "Всі"
-                  ? `Всі провадження (${cases.length})`
-                  : `${statusFilter} (${filteredCases.length})`}
-              </Text>
-              {isFilterPanelOpen ? (
-                <ChevronUpIcon
-                  size={18}
-                  color={isDark ? "#9B9B9B" : "#787774"}
-                />
-              ) : (
-                <ChevronDownIcon
-                  size={18}
-                  color={isDark ? "#9B9B9B" : "#787774"}
-                />
-              )}
-            </HStack>
-          </TouchableOpacity>
-        )}
-
-        <SecondaryCircleButton
-          size="md"
-          onPress={() => {
-            if (isSearchOpen) {
-              setSearchQuery("");
-              setIsSearchOpen(false);
-            } else {
-              setIsSearchOpen(true);
-            }
-          }}
-          icon={
-            isSearchOpen ? (
-              <XIcon size={16} color={secondaryCircleIconColor} />
-            ) : (
-              <SearchIcon size={16} color={secondaryCircleIconColor} />
-            )
-          }
-        />
-      </HStack>
-
-      {isFilterPanelOpen && (
-        <View style={styles.filterPanelCard}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            <HStack space="xs">
-              {CASE_STATUS_FILTERS.map((st) => {
-                const isActive = statusFilter === st;
-                return (
-                  <TouchableOpacity
-                    key={st}
-                    onPress={() => setStatusFilter(st)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isActive
-                          ? isDark
-                            ? "#1D282E"
-                            : "#E7F3F8"
-                          : colors.inputBg,
-                        borderColor: isActive ? "#2383E2" : colors.borderStrong,
-                      },
-                    ]}
-                  >
-                    <Text
-                      size="xs"
-                      weight={isActive ? "bold" : "normal"}
-                      style={{
-                        color: isActive
-                          ? isDark
-                            ? "#529CCA"
-                            : "#2383E2"
-                          : isDark
-                          ? "#9B9B9B"
-                          : "#787774",
-                      }}
-                    >
-                      {st}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </HStack>
-          </ScrollView>
-        </View>
-      )}
+      <SearchInputBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Пошук за номером, назвою чи клієнтом..."
+        style={styles.searchBar}
+      />
 
       <VStack space="md">
-        {filteredCases.length === 0 ? (
+        {openCases.length === 0 ? (
           <Card variant="elevated">
             <Text
               size="sm"
               subtle
               style={{ textAlign: "center", paddingVertical: 12 }}
             >
-              Справ за цими критеріями не знайдено.
+              {searchQuery.trim()
+                ? "Відкритих справ за цими критеріями не знайдено."
+                : "Відкритих справ поки немає."}
             </Text>
           </Card>
         ) : (
-          filteredCases.map((c) => (
-            <TouchableOpacity
-              key={c.id}
-              onPress={() => onSelectCase(c)}
-              activeOpacity={0.7}
-            >
-              <Card variant="elevated" style={styles.caseCard}>
-                <VStack space="sm">
-                  <HStack style={styles.justifyBetween}>
-                    <Badge action="info">
-                      <BadgeText action="info">№ {c.caseNumber}</BadgeText>
-                    </Badge>
-                    <Badge
-                      action={
-                        c.status === "В провадженні"
-                          ? "info"
-                          : c.status === "Завершено"
-                          ? "success"
-                          : "warning"
-                      }
-                    >
-                      <BadgeText
-                        action={
-                          c.status === "В провадженні"
-                            ? "info"
-                            : c.status === "Завершено"
-                            ? "success"
-                            : "warning"
-                        }
-                      >
-                        {c.status}
-                      </BadgeText>
-                    </Badge>
-                  </HStack>
-
-                  <Heading size="md">{c.title}</Heading>
-
-                  {role === "lawyer" && (
-                    <Text size="xs" weight="medium">
-                      Клієнт: {c.clientName}
-                    </Text>
-                  )}
-
-                  <Box style={styles.stateSnippet}>
-                    <Text
-                      size="xs"
-                      numberOfLines={2}
-                      style={styles.stateSnippetText}
-                    >
-                      «{c.currentPublicState}»
-                    </Text>
-                  </Box>
-
-                  <HStack style={styles.justifyBetween}>
-                    <Text size="2xs" subtle>
-                      Оновлено: {c.stateUpdatedAt}
-                    </Text>
-                  </HStack>
-                </VStack>
-              </Card>
-            </TouchableOpacity>
-          ))
+          openCases.map(renderCaseCard)
         )}
+
+        {isArchiveOpen && (
+          <VStack space="md" style={styles.archiveSection}>
+            <Text size="xs" subtle weight="semibold">
+              Архів ({closedCases.length})
+            </Text>
+
+            {!isLoadingArchive && closedCases.length === 0 ? (
+              <Card variant="elevated">
+                <Text
+                  size="sm"
+                  subtle
+                  style={{ textAlign: "center", paddingVertical: 12 }}
+                >
+                  {searchQuery.trim()
+                    ? "Закритих справ за цими критеріями не знайдено."
+                    : "Архів порожній."}
+                </Text>
+              </Card>
+            ) : (
+              closedCases.map(renderCaseCard)
+            )}
+          </VStack>
+        )}
+
+        <SecondaryButton
+          size="md"
+          isLoading={isLoadingArchive}
+          onPress={handleToggleArchive}
+          style={styles.archiveToggleBtn}
+        >
+          <ButtonText>
+            {isArchiveOpen ? "Закрити архів" : "Відкрити архів"}
+          </ButtonText>
+        </SecondaryButton>
       </VStack>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  time: {
+    // fontStyle: "italic",
+    fontWeight: "bold",
+    opacity: 0.35,
+  },
   container: {
     padding: 16,
     paddingBottom: 40,
   },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
-  },
-  mb4: {
-    marginBottom: 16,
-  },
-  slidingSearchBar: {
-    flex: 1,
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 0,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    paddingVertical: 2,
-  },
-  filterExpandBtn: {
-    paddingHorizontal: 2,
-    paddingVertical: 6,
-  },
-  alignCenter: {
-    alignItems: "center",
-    gap: 6,
-  },
-  filterPanelCard: {
-    marginBottom: 12,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1,
+  searchBar: {
+    marginBottom: 14,
   },
   caseCard: {
     padding: 16,
   },
-  stateSnippet: {
-    backgroundColor: "#2383E215",
-    padding: 10,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    marginVertical: 4,
+  caseNumberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
-  stateSnippetText: {
+  archivedCard: {
+    opacity: 0.75,
+  },
+  stateText: {
     lineHeight: 18,
+    marginBottom: 4,
+  },
+  clientsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 12,
+  },
+  avatarStack: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  avatarWrapper: {
+    borderRadius: 18,
+  },
+  avatarOverlap: {
+    marginLeft: -10,
+  },
+  clientsNamesText: {
+    flex: 1,
+    lineHeight: 17,
+  },
+  archiveSection: {
+    marginTop: 4,
+  },
+  archiveToggleBtn: {
+    width: "100%",
+    marginTop: 4,
+  },
+  divider: {
+    height: 1,
+    width: "100%",
+    opacity: 0.5,
+    marginTop: 8,
+    marginBottom: 8,
   },
 });

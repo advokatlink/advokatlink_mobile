@@ -42,6 +42,7 @@ export function ClientDetailScreen({
   const clientCases = cases.filter(
     (c) =>
       c.clientId === client.id ||
+      c.clientIds.includes(client.id) ||
       c.clientName.toLowerCase() === client.name.toLowerCase() ||
       (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber)
   );
@@ -55,7 +56,12 @@ export function ClientDetailScreen({
         <Card variant="elevated" style={styles.clientCard}>
           <VStack space="sm">
             <HStack space="sm" style={styles.clientHeader}>
-              <Avatar firstName={firstName} lastName={lastName} size={46} />
+              <Avatar
+                firstName={firstName}
+                lastName={lastName}
+                size={46}
+                colorIndex={client.avatarColorIndex}
+              />
               <VStack space="2xs" style={styles.flex1}>
                 <Heading size="md">{client.name}</Heading>
                 <Text size="xs" subtle>
@@ -164,23 +170,9 @@ export function ClientDetailScreen({
                       >
                         Справа № {c.caseNumber}
                       </Text>
-                      <Badge
-                        action={
-                          c.status === "В провадженні"
-                            ? "info"
-                            : c.status === "Завершено"
-                            ? "success"
-                            : "warning"
-                        }
-                      >
+                      <Badge action={c.status === "Відкрита" ? "info" : "muted"}>
                         <BadgeText
-                          action={
-                            c.status === "В провадженні"
-                              ? "info"
-                              : c.status === "Завершено"
-                              ? "success"
-                              : "warning"
-                          }
+                          action={c.status === "Відкрита" ? "info" : "muted"}
                         >
                           {c.status}
                         </BadgeText>

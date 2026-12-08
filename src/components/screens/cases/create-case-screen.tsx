@@ -40,44 +40,43 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
   const [title, setTitle] = useState("");
   const [clientIds, setClientIds] = useState<string[]>([]);
   const [isClientPickerOpen, setIsClientPickerOpen] = useState(false);
-  const [caseTypes, setCaseTypes] = useState<CaseCategory[]>(["Цивільна"]);
+  const [caseType, setCaseType] = useState<CaseCategory>("Цивільна");
 
   const selectedClients = clients.filter((c) => clientIds.includes(c.id));
 
-  const toggleCaseType = (type: CaseCategory) => {
-    setCaseTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
-    );
-  };
-
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (isSubmitting) return;
-    if (
-      !caseNumber.trim() ||
-      !title.trim() ||
-      selectedClients.length === 0 ||
-      caseTypes.length === 0
-    ) {
+    if (!caseNumber.trim() || !title.trim() || selectedClients.length === 0) {
       toast.error(
         "Помилка",
-        "Будь ласка, заповніть номер справи, назву, категорію та оберіть клієнта."
+        "Будь ласка, заповніть номер справи, назву та оберіть хоча б одного клієнта."
       );
       return;
     }
     const primaryClient = selectedClients[0];
     setIsSubmitting(true);
     try {
-      addCase({
+      const created = await addCase({
         caseNumber: caseNumber.trim(),
         title: title.trim(),
-        caseType: caseTypes[0],
+        caseType,
         clientId: primaryClient.id,
+        clientIds: selectedClients.map((c) => c.id),
+        clients: selectedClients.map((c) => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone,
+          email: c.email,
+          avatarColorIndex: c.avatarColorIndex,
+        })),
         clientName: selectedClients.map((c) => c.name).join(", "),
         clientPhone: primaryClient.phone,
         clientEmail: primaryClient.email,
       });
-      onSuccess();
-      toast.success("Створено", "Нову справу успішно додано!");
+      if (created) {
+        onSuccess();
+        toast.success("Створено", "Нову справу успішно додано!");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -88,7 +87,9 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
       <FormScreenLayout
         submitLabel="Створити"
         isSubmitting={isSubmitting}
-        onSubmit={handleSubmit}
+        onSubmit={() => {
+          void handleSubmit();
+        }}
       >
         <Input
           label="Номер справи"
@@ -106,7 +107,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
 
         <VStack space="xs">
           <Text size="xs" weight="bold" style={{ color: colors.text }}>
-            Клієнт
+            Клієнти
           </Text>
           <TouchableOpacity
             activeOpacity={0.7}
@@ -118,7 +119,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
           >
             <Text
               size="md"
-              numberOfLines={1}
+              numberOfLines={2}
               style={{
                 flex: 1,
                 color:
@@ -129,7 +130,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
             >
               {selectedClients.length > 0
                 ? selectedClients.map((c) => c.name).join(", ")
-                : "Оберіть клієнта"}
+                : "Оберіть клієнта або клієнтів"}
             </Text>
             <ChevronDownIcon size={18} color={colors.textSecondary} />
           </TouchableOpacity>
@@ -141,7 +142,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
           </Text>
           <HStack space="xs" style={styles.chipsWrap}>
             {CASE_CATEGORIES.map((type) => {
-              const isSelected = caseTypes.includes(type);
+              const isSelected = caseType === type;
               return (
                 <Chip
                   key={type}
@@ -152,7 +153,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
                       <CheckIcon size={14} color={colors.textInverse} />
                     ) : undefined
                   }
-                  onPress={() => toggleCaseType(type)}
+                  onPress={() => setCaseType(type)}
                 />
               );
             })}
@@ -162,7 +163,12 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
 
       <ClientPickerSheet
         visible={isClientPickerOpen}
-        clients={clients.map((c) => ({ id: c.id, name: c.name }))}
+        title="Вибір клієнтів"
+        clients={clients.map((c) => ({
+          id: c.id,
+          name: c.name,
+          avatarColorIndex: c.avatarColorIndex,
+        }))}
         selectedIds={clientIds}
         onClose={() => setIsClientPickerOpen(false)}
         onConfirm={setClientIds}
@@ -181,6 +187,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderCurve: "continuous",
     paddingHorizontal: 14,
+    paddingVertical: 10,
     minHeight: 46,
   },
   chipsWrap: {

@@ -52,18 +52,42 @@ export function CasesScreen({
   activeCaseNavRef,
   headerActionRef,
 }: CasesScreenProps) {
-  const { cases, invoices, deleteCase } = useAppData();
+  const {
+    cases,
+    archivedCases,
+    isLoadingArchive,
+    loadArchivedCases,
+    invoices,
+    deleteCase,
+  } = useAppData();
   const { role, user } = useRole();
+
+  const allCases = [...cases, ...archivedCases];
 
   const displayCases =
     role === "client"
-      ? cases.filter((c) => !user?.id || c.clientId === user.id)
+      ? cases.filter(
+          (c) =>
+            !user?.id ||
+            c.clientId === user.id ||
+            c.clientIds.includes(user.id)
+        )
       : cases;
+
+  const displayArchivedCases =
+    role === "client"
+      ? archivedCases.filter(
+          (c) =>
+            !user?.id ||
+            c.clientId === user.id ||
+            c.clientIds.includes(user.id)
+        )
+      : archivedCases;
 
   // Navigation state
   const [selectedCase, setSelectedCase] = useState<CaseItem | null>(() => {
     if (initialSelectedCaseId) {
-      return cases.find((c) => c.id === initialSelectedCaseId) ?? null;
+      return allCases.find((c) => c.id === initialSelectedCaseId) ?? null;
     }
     return null;
   });
@@ -324,7 +348,7 @@ export function CasesScreen({
   // 2. CASE DETAIL & SUB-SCREENS
   if (selectedCase) {
     const currentCase =
-      cases.find((c) => c.id === selectedCase.id) ?? selectedCase;
+      allCases.find((c) => c.id === selectedCase.id) ?? selectedCase;
     const caseInvoices = invoices.filter(
       (inv) => inv.caseId === currentCase.id
     );
@@ -394,6 +418,7 @@ export function CasesScreen({
         <CreateInvoiceScreen
           caseId={currentCase.id}
           clientName={currentCase.clientName}
+          caseClients={currentCase.clients}
           onCancel={() => setIsCreateInvoiceOpen(false)}
           onSuccess={() => setIsCreateInvoiceOpen(false)}
         />
@@ -539,6 +564,9 @@ export function CasesScreen({
   return (
     <CasesListScreen
       cases={displayCases}
+      archivedCases={displayArchivedCases}
+      isLoadingArchive={isLoadingArchive}
+      onLoadArchivedCases={loadArchivedCases}
       role={role}
       onSelectCase={setSelectedCase}
     />
