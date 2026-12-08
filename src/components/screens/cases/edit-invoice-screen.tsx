@@ -1,0 +1,144 @@
+import {
+  Chip,
+  DatePickerField,
+  FormScreenLayout,
+  HStack,
+  Input,
+  Text,
+  VStack,
+} from "@/components/ui";
+import { useAppData } from "@/context/app-data-context";
+import { toast } from "@/context/toast-context";
+import { InvoiceItem, InvoiceStatus } from "@/data/mock-data";
+import React, { useState } from "react";
+import { Alert, ScrollView } from "react-native";
+
+const INVOICE_STATUSES: InvoiceStatus[] = [
+  "Чернетка",
+  "Виставлено",
+  "Сплачено",
+  "Частково сплачено",
+  "Протерміновано",
+  "Скасовано",
+];
+
+interface EditInvoiceScreenProps {
+  invoice: InvoiceItem;
+  role: "lawyer" | "client" | null;
+  onCancel: () => void;
+  onSaved: (updated: {
+    number: string;
+    amount: number;
+    serviceTitle: string;
+    dueDate: string;
+    status: InvoiceStatus;
+  }) => void;
+  onDeleted: () => void;
+}
+
+export function EditInvoiceScreen({
+  invoice,
+  role,
+  onCancel,
+  onSaved,
+  onDeleted,
+}: EditInvoiceScreenProps) {
+  const { updateInvoice, deleteInvoice } = useAppData();
+
+  const [number, setNumber] = useState(invoice.number);
+  const [amount, setAmount] = useState(String(invoice.amount));
+  const [serviceTitle, setServiceTitle] = useState(invoice.serviceTitle);
+  const [dueDate, setDueDate] = useState(invoice.dueDate);
+  const [status, setStatus] = useState<InvoiceStatus>(invoice.status);
+
+  const handleSave = () => {
+    const num = parseFloat(amount);
+    if (!num || num <= 0) {
+      toast.error("Помилка", "Вкажіть коректну суму.");
+      return;
+    }
+    const payload = {
+      number: number.trim(),
+      amount: num,
+      serviceTitle: serviceTitle.trim(),
+      dueDate: dueDate.trim(),
+      status,
+    };
+    updateInvoice(invoice.id, payload);
+    onSaved(payload);
+    toast.success("Оновлено", "Рахунок успішно відредаговано!");
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      "Видалити рахунок?",
+      "Рахунок буде переміщено в архів (Soft Delete).",
+      [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Видалити",
+          style: "destructive",
+          onPress: () => {
+            deleteInvoice(invoice.id);
+            onDeleted();
+            toast.success("Видалено", "Рахунок видалено.");
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <FormScreenLayout
+      submitLabel="Зберегти"
+      onCancel={onCancel}
+      onSubmit={handleSave}
+      onDelete={role === "lawyer" ? handleDelete : undefined}
+      deleteLabel="Видалити рахунок"
+    >
+      <Input label="Номер рахунку" value={number} onChangeText={setNumber} />
+
+      <Input
+        label="Сума (грн)"
+        keyboardType="numeric"
+        value={amount}
+        onChangeText={setAmount}
+      />
+
+      <Input
+        label="Послуга / Опис"
+        multiline
+        value={serviceTitle}
+        onChangeText={setServiceTitle}
+      />
+
+      <DatePickerField
+        label="Крайній термін оплати"
+        value={dueDate}
+        onChange={setDueDate}
+      />
+
+      <VStack space="xs">
+        <Text size="xs" subtle weight="medium">
+          Статус
+        </Text>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+        >
+          <HStack space="xs">
+            {INVOICE_STATUSES.map((st) => (
+              <Chip
+                key={st}
+                label={st}
+                selected={status === st}
+                onPress={() => setStatus(st)}
+              />
+            ))}
+          </HStack>
+        </ScrollView>
+      </VStack>
+    </FormScreenLayout>
+  );
+}
