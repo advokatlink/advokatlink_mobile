@@ -7,9 +7,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Avatar, splitFullName } from '../avatar';
 import { PrimaryCircleButton } from '../button';
 import { Heading } from '../heading';
-import { CheckIcon, UserIcon } from '../icons';
+import { CheckIcon } from '../icons';
 import { Text } from '../text';
 import { useBaseTheme } from '../use-base-theme';
 
@@ -26,14 +27,6 @@ export interface ClientPickerSheetProps {
   onConfirm: (selectedIds: string[]) => void;
   title?: string;
   emptyText?: string;
-}
-
-function getInitials(name: string): string {
-  const cleaned = name.replace(/[«»"'()]/g, ' ').trim();
-  const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
 export function ClientPickerSheet({
@@ -68,7 +61,6 @@ export function ClientPickerSheet({
     onClose();
   };
 
-  const avatarBg = isDark ? '#3A3A3C' : '#9B9A97';
   const confirmIconColor = isDark ? '#191919' : '#FFFFFF';
 
   return (
@@ -132,7 +124,7 @@ export function ClientPickerSheet({
               keyboardShouldPersistTaps="handled">
               {clients.map((client, idx) => {
                 const isSelected = draftIds.includes(client.id);
-                const initials = getInitials(client.name);
+                const { firstName, lastName } = splitFullName(client.name);
                 return (
                   <Pressable
                     key={client.id}
@@ -149,18 +141,11 @@ export function ClientPickerSheet({
                           : 'transparent',
                       },
                     ]}>
-                    <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
-                      {initials ? (
-                        <Text
-                          size="sm"
-                          weight="semibold"
-                          style={styles.avatarText}>
-                          {initials}
-                        </Text>
-                      ) : (
-                        <UserIcon size={18} color="#FFFFFF" />
-                      )}
-                    </View>
+                    <Avatar
+                      firstName={firstName}
+                      lastName={lastName}
+                      size={40}
+                    />
 
                     <Text
                       size="md"
@@ -249,17 +234,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     gap: 12,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
   },
   clientName: {
     flex: 1,

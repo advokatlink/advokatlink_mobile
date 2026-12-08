@@ -1,11 +1,12 @@
 import {
+  Avatar,
   ButtonText,
   Input,
   PrimaryButton,
+  splitFullName,
   Text,
   useBaseTheme,
 } from "@/components/ui";
-import { UserIcon } from "@/components/ui/icons";
 import { ClientContact } from "@/data/mock-data";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -89,8 +90,7 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
           const bubbleBorder = isMe ? colors.ink : colors.border;
           const textColor = isMe ? colors.textInverse : colors.text;
           const metaColor = isMe ? colors.textInverse : colors.textSecondary;
-          const avatarBg = colors.bgSecondary;
-          const avatarIconColor = colors.textSecondary;
+          const { firstName, lastName } = splitFullName(msg.senderName);
 
           return (
             <View
@@ -101,14 +101,7 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
               ]}
             >
               {!isMe && (
-                <View
-                  style={[
-                    styles.msgAvatar,
-                    { backgroundColor: avatarBg, borderColor: colors.border },
-                  ]}
-                >
-                  <UserIcon size={15} color={avatarIconColor} />
-                </View>
+                <Avatar firstName={firstName} lastName={lastName} size={30} />
               )}
 
               <View
@@ -139,14 +132,7 @@ export function ChatScreen({ client, role, onSendMessage }: ChatScreenProps) {
               </View>
 
               {isMe && (
-                <View
-                  style={[
-                    styles.msgAvatar,
-                    { backgroundColor: avatarBg, borderColor: colors.border },
-                  ]}
-                >
-                  <UserIcon size={15} color={avatarIconColor} />
-                </View>
+                <Avatar firstName={firstName} lastName={lastName} size={30} />
               )}
             </View>
           );
@@ -202,14 +188,6 @@ const styles = StyleSheet.create({
   },
   alignLeft: {
     justifyContent: "flex-start",
-  },
-  msgAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   messageBubble: {
     maxWidth: "75%",

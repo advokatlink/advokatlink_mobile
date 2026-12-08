@@ -1,4 +1,5 @@
 import {
+  Avatar,
   Badge,
   BadgeText,
   ButtonIcon,
@@ -8,11 +9,11 @@ import {
   HStack,
   PrimaryButton,
   SecondaryButton,
+  splitFullName,
   Text,
-  useGluestack,
   VStack,
 } from "@/components/ui";
-import { ChatIcon, MailIcon, PhoneIcon, UserIcon } from "@/components/ui/icons";
+import { ChatIcon, MailIcon, PhoneIcon } from "@/components/ui/icons";
 import { toast } from "@/context/toast-context";
 import { CaseItem, ClientContact } from "@/data/mock-data";
 import React from "react";
@@ -21,7 +22,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  View,
 } from "react-native";
 
 interface ClientDetailScreenProps {
@@ -37,9 +37,7 @@ export function ClientDetailScreen({
   onOpenChatWithClient,
   onOpenCaseDetail,
 }: ClientDetailScreenProps) {
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
-  const iconBg = isDark ? "#202020" : "#E7F3F8";
+  const { firstName, lastName } = splitFullName(client.name);
 
   const clientCases = cases.filter(
     (c) =>
@@ -57,9 +55,7 @@ export function ClientDetailScreen({
         <Card variant="elevated" style={styles.clientCard}>
           <VStack space="sm">
             <HStack space="sm" style={styles.clientHeader}>
-              <View style={[styles.avatarCircle, { backgroundColor: iconBg }]}>
-                <UserIcon size={24} color="#2383E2" />
-              </View>
+              <Avatar firstName={firstName} lastName={lastName} size={46} />
               <VStack space="2xs" style={styles.flex1}>
                 <Heading size="md">{client.name}</Heading>
                 <Text size="xs" subtle>
@@ -217,13 +213,6 @@ const styles = StyleSheet.create({
   },
   clientHeader: {
     alignItems: "center",
-  },
-  avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
   },
   contactDetails: {
     marginTop: 6,

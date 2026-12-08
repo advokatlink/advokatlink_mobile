@@ -1,4 +1,5 @@
 import {
+  Avatar,
   Box,
   ButtonText,
   Card,
@@ -11,6 +12,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   SectionHeader,
+  splitFullName,
   Text,
   useBaseTheme,
   VStack,
@@ -21,6 +23,7 @@ import {
   MailIcon,
   PhoneIcon,
 } from "@/components/ui/icons";
+import { APP_NAME, APP_VERSION } from "@/constants/app";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
 import React, { useEffect, useState } from "react";
@@ -30,7 +33,6 @@ import {
   StyleSheet,
   Switch,
   TouchableOpacity,
-  View,
 } from "react-native";
 
 interface AccountSettingsScreenProps {
@@ -137,7 +139,7 @@ export function AccountSettingsScreen({
     );
   };
 
-  const avatarTag = role === "lawyer" ? colors.tags.info : colors.tags.success;
+  const { firstName, lastName } = splitFullName(profileData.name);
 
   return (
     <ScrollView
@@ -145,15 +147,7 @@ export function AccountSettingsScreen({
       contentContainerStyle={styles.container}
     >
       <VStack space="md" style={styles.alignCenter}>
-        <View
-          style={[
-            styles.avatarLarge,
-            {
-              backgroundColor: avatarTag.bg,
-              borderColor: avatarTag.border,
-            },
-          ]}
-        ></View>
+        <Avatar firstName={firstName} lastName={lastName} size={128} />
 
         <VStack space="2xs" style={styles.alignCenter}>
           <Heading size="lg" weight="bold">
@@ -336,7 +330,7 @@ export function AccountSettingsScreen({
 
       <Box style={styles.footerNote}>
         <Text size="xs" subtle style={styles.textCenter}>
-          «Мій адвокат» v1.0.0
+          «{APP_NAME}» v{APP_VERSION}
         </Text>
       </Box>
 
@@ -416,15 +410,6 @@ const styles = StyleSheet.create({
   alignCenter: {
     alignItems: "center",
     padding: 8,
-  },
-  avatarLarge: {
-    width: 128,
-    height: 128,
-    borderRadius: 128,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   section: {
     marginBottom: 20,

@@ -1,8 +1,10 @@
 import {
+  Avatar,
   Card,
   EmptyState,
   FilterSearchBar,
   HStack,
+  splitFullName,
   Text,
   useGluestack,
   VStack,
@@ -10,15 +12,7 @@ import {
 import { UserIcon } from "@/components/ui/icons";
 import { CaseItem, ClientContact } from "@/data/mock-data";
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-
-function getClientInitials(name: string): string {
-  const cleaned = name.replace(/[«»"'()]/g, " ").trim();
-  const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
-}
+import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 interface ClientsListScreenProps {
   clients: ClientContact[];
@@ -38,8 +32,6 @@ export function ClientsListScreen({
     "Всі" | "Зі справами" | "Без справ"
   >("Всі");
   const [searchQuery, setSearchQuery] = useState("");
-
-  const iosAvatarBg = isDark ? "#787774" : "#9B9A97";
 
   const getClientCasesCount = (client: ClientContact) =>
     cases.filter(
@@ -101,7 +93,7 @@ export function ClientsListScreen({
         ) : (
           filteredClients.map((client) => {
             const clientCasesCount = getClientCasesCount(client);
-            const initials = getClientInitials(client.name);
+            const { firstName, lastName } = splitFullName(client.name);
 
             return (
               <TouchableOpacity
@@ -111,24 +103,11 @@ export function ClientsListScreen({
               >
                 <Card variant="elevated" style={styles.listItemCard}>
                   <HStack space="md" style={styles.alignCenterY}>
-                    <View
-                      style={[
-                        styles.iosAvatarCircle,
-                        { backgroundColor: iosAvatarBg },
-                      ]}
-                    >
-                      {initials ? (
-                        <Text
-                          size="md"
-                          weight="semibold"
-                          style={styles.iosAvatarText}
-                        >
-                          {initials}
-                        </Text>
-                      ) : (
-                        <UserIcon size={22} color="#FFFFFF" />
-                      )}
-                    </View>
+                    <Avatar
+                      firstName={firstName}
+                      lastName={lastName}
+                      size={46}
+                    />
                     <VStack space="2xs" style={styles.flex1}>
                       <Text size="md" weight="bold">
                         {client.name}
@@ -160,17 +139,6 @@ const styles = StyleSheet.create({
   },
   listItemCard: {
     padding: 14,
-  },
-  iosAvatarCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iosAvatarText: {
-    color: "#FFFFFF",
-    letterSpacing: 0.3,
   },
   alignCenterY: {
     alignItems: "center",

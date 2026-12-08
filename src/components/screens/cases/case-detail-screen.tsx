@@ -1,4 +1,5 @@
 import {
+  Avatar,
   Badge,
   BadgeText,
   Box,
@@ -9,6 +10,7 @@ import {
   HStack,
   PrimaryButton,
   SecondaryButton,
+  splitFullName,
   Text,
   useBaseTheme,
   VStack,
@@ -22,7 +24,6 @@ import {
   MailIcon,
   PhoneIcon,
   ReceiptIcon,
-  UserIcon,
 } from "@/components/ui/icons";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
@@ -223,12 +224,12 @@ export function CaseDetailScreen({
       {role === "client" ? (
         <Card variant="elevated" style={styles.clientSectionCard}>
           <VStack space="sm">
-            <HStack space="xs" style={styles.alignCenter}>
-              <UserIcon size={18} color="#2383E2" />
+            <HStack space="sm" style={styles.alignCenter}>
+              <Avatar {...splitFullName(lawyerProfile.name)} size={40} />
+              <Text size="md" weight="semibold">
+                {lawyerProfile.name}
+              </Text>
             </HStack>
-            <Text size="sm" weight="semibold">
-              {lawyerProfile.name}
-            </Text>
             <Text size="xs" subtle>
               Тел: {lawyerProfile.phone ?? "Не вказано"} •{" "}
               {lawyerProfile.email ?? "Не вказано"}
@@ -283,10 +284,8 @@ export function CaseDetailScreen({
       ) : (
         <Card variant="elevated" style={styles.clientSectionCard}>
           <VStack space="sm">
-            <HStack>
-              <View style={styles.clientIconCircle}>
-                <UserIcon size={20} color="#2383E2" />
-              </View>
+            <HStack space="sm" style={styles.alignCenter}>
+              <Avatar {...splitFullName(caseItem.clientName)} size={40} />
               <Text size="md" weight="semibold">
                 {caseItem.clientName}
               </Text>
@@ -473,14 +472,6 @@ const styles = StyleSheet.create({
   clientSectionCard: {
     padding: 14,
     marginBottom: 14,
-  },
-  clientIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#2383E220",
-    alignItems: "center",
-    justifyContent: "center",
   },
   actionButtonsRow: {
     marginTop: 8,

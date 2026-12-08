@@ -1,13 +1,15 @@
 import {
+  Avatar,
   Card,
   EmptyState,
   Heading,
   HStack,
+  splitFullName,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { ChatIcon, UserIcon } from "@/components/ui/icons";
+import { ChatIcon } from "@/components/ui/icons";
 import React from "react";
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
@@ -43,27 +45,23 @@ export function DialogsListScreen({
         />
       ) : (
         <VStack space="sm">
-          {contacts.map((contact) => (
-            <TouchableOpacity
-              key={contact.id}
-              onPress={() => onSelectContact(contact.id)}
-              activeOpacity={0.7}
-            >
-              <Card variant="filled" style={styles.clientCard}>
-                <HStack style={styles.justifyBetween}>
-                  <HStack space="md">
-                    <View
-                      style={[
-                        styles.avatar,
-                        {
-                          backgroundColor: colors.bgSecondary,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <UserIcon size={18} color={colors.text} />
-                    </View>
-                    <VStack space="2xs">
+          {contacts.map((contact) => {
+            const { firstName, lastName } = splitFullName(contact.name);
+            return (
+              <TouchableOpacity
+                key={contact.id}
+                onPress={() => onSelectContact(contact.id)}
+                activeOpacity={0.7}
+              >
+                <Card variant="filled" style={styles.clientCard}>
+                  <HStack style={styles.justifyBetween}>
+                    <HStack space="md" style={styles.alignCenterY}>
+                      <Avatar
+                        firstName={firstName}
+                        lastName={lastName}
+                        size={42}
+                      />
+                      <VStack space="2xs">
                       <Heading size="sm" weight="semibold">
                         {contact.name}
                       </Heading>
@@ -95,10 +93,11 @@ export function DialogsListScreen({
                       </View>
                     )}
                   </VStack>
-                </HStack>
-              </Card>
-            </TouchableOpacity>
-          ))}
+                  </HStack>
+                </Card>
+              </TouchableOpacity>
+            );
+          })}
         </VStack>
       )}
     </ScrollView>
@@ -119,14 +118,8 @@ const styles = StyleSheet.create({
   clientCard: {
     padding: 14,
   },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    borderWidth: 1,
+  alignCenterY: {
     alignItems: "center",
-    justifyContent: "center",
   },
   lastMsgText: {
     maxWidth: 200,

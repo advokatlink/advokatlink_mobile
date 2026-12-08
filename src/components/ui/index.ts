@@ -6,6 +6,7 @@ export * from './hstack';
 export * from './heading';
 export * from './text';
 export * from './card';
+export * from './avatar';
 export * from './badge';
 export * from './button';
 export * from './input';

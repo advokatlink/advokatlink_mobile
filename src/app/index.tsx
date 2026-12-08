@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/constants/app";
 import { AppHeader, HeaderLeftAction, HeaderRightAction } from "@/components/app-header";
 import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
 import { AuthScreen } from "@/components/screens/auth-screen";
@@ -149,7 +150,7 @@ export default function AppMainScreen() {
   // If authenticated (real Supabase or Demo), onboarded, and unlocked, show the 5-tab application view
   if (role && !needsInvite && !isLocked && onboardingStep === "none") {
     // Determine Header properties: Title, showBack, onBack, rightAction, onRightPress
-    let headerTitle = "Мій адвокат";
+    let headerTitle = APP_NAME;
     let showBack = false;
     let onBackAction: (() => void) | undefined = undefined;
     let leftAction: HeaderLeftAction = "none";
@@ -164,7 +165,7 @@ export default function AppMainScreen() {
       rightAction = "edit";
       onRightPress = () => accountEditRef.current?.();
     } else if (activeTab === "timeline") {
-      headerTitle = "Мій Адвокат";
+      headerTitle = APP_NAME;
       rightAction = "profile";
       onRightPress = () => setIsAccountSettingsOpen(true);
     } else if (activeTab === "messages") {

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/constants/app";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,7 +13,7 @@ import {
  * логотип, назву, підзаголовок, кольори та тривалість показу.
  */
 export const SPLASH_CONFIG = {
-  title: "Мій адвокат",
+  title: APP_NAME,
   subtitle: "Особистий кабінет клієнта та адвоката",
   footerText: "Захищений правовий простір",
   bgLight: "#0F172A",
