@@ -2,6 +2,7 @@ export interface TimelineEvent {
   id: string;
   date: string; // YYYY-MM-DD
   time: string;
+  createdAtIso?: string;
   title: string;
   description: string;
   type: "case" | "hearing" | "invoice" | "task" | "message" | "system";
@@ -105,6 +106,7 @@ export interface CaseItem {
   googleDriveFolderUrl: string;
   currentPublicState: string;
   stateUpdatedAt: string;
+  stateUpdatedAtIso?: string;
   internalNotes: string;
   notes: CaseNote[];
   hearings: HearingItem[];

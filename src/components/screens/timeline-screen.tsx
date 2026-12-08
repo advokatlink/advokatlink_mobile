@@ -7,18 +7,19 @@ import {
   EmptyState,
   Heading,
   HStack,
+  RelativeTime,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
 import {
-  BriefcaseIcon,
   CalendarIcon,
   ChatIcon,
   CheckSquareIcon,
   ClockIcon,
   LockIcon,
   ReceiptIcon,
+  ScrollIcon,
 } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
@@ -76,7 +77,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
   const getEventBadge = (type: string) => {
     switch (type) {
       case "case":
-        return { label: "Справа", action: "info" as const, Icon: BriefcaseIcon };
+        return { label: "Справа", action: "info" as const, Icon: ScrollIcon };
       case "hearing":
         return { label: "Засідання", action: "purple" as const, Icon: CalendarIcon };
       case "invoice":
@@ -142,20 +143,28 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                       >
                         <Card variant="filled" style={styles.fullWidthCard}>
                           <VStack space="xs">
-                            <HStack style={styles.justifyBetween}>
-                              <HStack space="xs" style={styles.alignCenter}>
-                                <Badge action="warning">
-                                  <CheckSquareIcon size={13} color={tagColor} />
-                                  <BadgeText action="warning">Завдання</BadgeText>
-                                </Badge>
-                                {event.lawyerOnly && (
-                                  <LockIcon size={14} color={colors.textTertiary} />
-                                )}
-                              </HStack>
-
+                            <HStack space="xs" style={styles.metaRow}>
+                              <Badge action="warning">
+                                <CheckSquareIcon size={13} color={tagColor} />
+                                <BadgeText action="warning">Завдання</BadgeText>
+                              </Badge>
+                              {event.lawyerOnly && (
+                                <LockIcon size={14} color={colors.textTertiary} />
+                              )}
                               <Text size="2xs" subtle weight="medium">
-                                {event.time} • {event.date}
+                                •
                               </Text>
+                              <RelativeTime
+                                date={
+                                  event.createdAtIso ??
+                                  (event.time
+                                    ? `${event.date} ${event.time}`
+                                    : event.date)
+                                }
+                                size="2xs"
+                                subtle
+                                weight="medium"
+                              />
                             </HStack>
 
                             <Text
@@ -186,25 +195,33 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                     >
                       <Card variant="filled" style={styles.fullWidthCard}>
                         <VStack space="xs">
-                          <HStack style={styles.justifyBetween}>
-                            <HStack space="xs">
-                              <Badge action={badgeInfo.action}>
-                                <IconComponent size={13} color={tagColor} />
-                                <BadgeText action={badgeInfo.action}>
-                                  {badgeInfo.label}
-                                </BadgeText>
+                          <HStack space="xs" style={styles.metaRow}>
+                            <Badge action={badgeInfo.action}>
+                              <IconComponent size={13} color={tagColor} />
+                              <BadgeText action={badgeInfo.action}>
+                                {badgeInfo.label}
+                              </BadgeText>
+                            </Badge>
+                            {event.lawyerOnly && (
+                              <Badge action="error">
+                                <LockIcon size={12} color={colors.tags.error.text} />
+                                <BadgeText action="error">Внутрішнє</BadgeText>
                               </Badge>
-                              {event.lawyerOnly && (
-                                <Badge action="error">
-                                  <LockIcon size={12} color={colors.tags.error.text} />
-                                  <BadgeText action="error">Внутрішнє</BadgeText>
-                                </Badge>
-                              )}
-                            </HStack>
-
+                            )}
                             <Text size="2xs" subtle weight="medium">
-                              {event.time} • {event.date}
+                              •
                             </Text>
+                            <RelativeTime
+                              date={
+                                event.createdAtIso ??
+                                (event.time
+                                  ? `${event.date} ${event.time}`
+                                  : event.date)
+                              }
+                              size="2xs"
+                              subtle
+                              weight="medium"
+                            />
                           </HStack>
 
                           <Heading size="sm" weight="semibold" style={styles.mt1}>
@@ -250,13 +267,9 @@ const styles = StyleSheet.create({
   taskTitle: {
     marginTop: 2,
   },
-  alignCenter: {
+  metaRow: {
     alignItems: "center",
-    gap: 6,
-  },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexWrap: "wrap",
     width: "100%",
   },
   eventDesc: {

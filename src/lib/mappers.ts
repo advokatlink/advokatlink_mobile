@@ -272,6 +272,7 @@ export function mapTimelineRow(
     id: row.id,
     date: formatIsoDate(row.created_at),
     time: formatIsoTime(row.created_at),
+    createdAtIso: row.created_at,
     title: row.title,
     description: row.description ?? "",
     type: row.event_type,

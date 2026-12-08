@@ -154,6 +154,34 @@ const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   clients: [],
 };
 
+function parseCaseStateUpdatedMs(caseItem: CaseItem): number {
+  const raw = caseItem.stateUpdatedAtIso ?? caseItem.stateUpdatedAt;
+  if (!raw) return 0;
+  const localMatch =
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(
+      raw.trim()
+    );
+  if (localMatch) {
+    const [, y, m, d, hh, mm, ss] = localMatch;
+    return new Date(
+      Number(y),
+      Number(m) - 1,
+      Number(d),
+      Number(hh),
+      Number(mm),
+      ss ? Number(ss) : 0
+    ).getTime();
+  }
+  const ms = Date.parse(raw);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function sortCasesByStateUpdatedDesc(items: CaseItem[]): CaseItem[] {
+  return [...items].sort(
+    (a, b) => parseCaseStateUpdatedMs(b) - parseCaseStateUpdatedMs(a)
+  );
+}
+
 function buildCaseClients(
   primaryClientId: string,
   extraClientIds: string[],
@@ -221,6 +249,7 @@ async function fetchWorkspaceSnapshot(
       .eq("workspace_id", workspaceId)
       .eq("is_active", true)
       .eq("status", "open")
+      .order("public_state_updated_at", { ascending: false })
       .order("created_at", { ascending: false }),
     supabase
       .from("case_clients")
@@ -363,6 +392,7 @@ async function fetchWorkspaceSnapshot(
       googleDriveFolderUrl: c.google_drive_folder_url ?? "",
       currentPublicState: c.public_case_state,
       stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
+      stateUpdatedAtIso: c.public_state_updated_at,
       internalNotes: notes.map((n) => n.text).join("\n"),
       notes,
       hearings: hearingsByCase.get(c.id) ?? [],
@@ -442,6 +472,7 @@ async function fetchArchivedCases(
     .eq("workspace_id", workspaceId)
     .eq("is_active", true)
     .eq("status", "closed")
+    .order("public_state_updated_at", { ascending: false })
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -576,6 +607,7 @@ async function fetchArchivedCases(
       googleDriveFolderUrl: c.google_drive_folder_url ?? "",
       currentPublicState: c.public_case_state,
       stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
+      stateUpdatedAtIso: c.public_state_updated_at,
       internalNotes: notes.map((n) => n.text).join("\n"),
       notes,
       hearings: hearingsByCase.get(c.id) ?? [],
@@ -705,16 +737,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   const cases = useMemo(
     () =>
-      isLiveMode
-        ? (liveData ?? EMPTY_SNAPSHOT).cases
-        : demoCases.filter((c) => c.status === "Відкрита"),
+      sortCasesByStateUpdatedDesc(
+        isLiveMode
+          ? (liveData ?? EMPTY_SNAPSHOT).cases
+          : demoCases.filter((c) => c.status === "Відкрита")
+      ),
     [isLiveMode, liveData, demoCases]
   );
   const archivedCases = useMemo(
     () =>
-      isLiveMode
-        ? (liveArchivedCases ?? [])
-        : demoCases.filter((c) => c.status === "Закрита"),
+      sortCasesByStateUpdatedDesc(
+        isLiveMode
+          ? (liveArchivedCases ?? [])
+          : demoCases.filter((c) => c.status === "Закрита")
+      ),
     [isLiveMode, liveArchivedCases, demoCases]
   );
   const isLoadingArchive =
@@ -740,7 +776,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const dateStr = now.toISOString().split("T")[0];
     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     setDemoTimeline((prev) => [
-      { id: `evt-${Date.now()}`, date: dateStr, time: timeStr, ...event },
+      {
+        id: `evt-${Date.now()}`,
+        date: dateStr,
+        time: timeStr,
+        createdAtIso: now.toISOString(),
+        ...event,
+      },
       ...prev,
     ]);
   };
@@ -768,11 +810,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const nowStr = `${new Date().toISOString().split("T")[0]} ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+    const now = new Date();
+    const nowStr = `${now.toISOString().split("T")[0]} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const nowIso = now.toISOString();
     setDemoCases((prev) =>
       prev.map((c) =>
         c.id === caseId
-          ? { ...c, currentPublicState: newState, stateUpdatedAt: nowStr }
+          ? {
+              ...c,
+              currentPublicState: newState,
+              stateUpdatedAt: nowStr,
+              stateUpdatedAtIso: nowIso,
+            }
           : c
       )
     );
@@ -961,7 +1010,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
 
-    const nowStr = `${new Date().toISOString().split("T")[0]} ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+    const now = new Date();
+    const nowStr = `${now.toISOString().split("T")[0]} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const nowIso = now.toISOString();
     const newCaseId = `case-${Date.now()}`;
     const resolvedClients: CaseClientSummary[] =
       newCaseData.clients && newCaseData.clients.length > 0
@@ -1002,6 +1053,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       currentPublicState:
         "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
       stateUpdatedAt: nowStr,
+      stateUpdatedAtIso: nowIso,
       internalNotes: "",
       notes: [],
       hearings: [],

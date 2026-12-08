@@ -11,6 +11,7 @@ import {
   EyeOff,
   FileText,
   Flame,
+  House,
   List,
   Lock,
   LogOut,
@@ -21,6 +22,7 @@ import {
   Phone,
   Plus,
   Receipt,
+  Scroll,
   Search,
   Settings,
   SquareCheck,
@@ -35,6 +37,10 @@ export interface IconProps {
   strokeWidth?: number;
 }
 
+export function HomeIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <House size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
 export function ClockIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
   return <Clock size={size} color={color} strokeWidth={strokeWidth} />;
 }
@@ -45,6 +51,10 @@ export function ChatIcon({ size = 20, color = "currentColor", strokeWidth = 1.75
 
 export function BriefcaseIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
   return <Briefcase size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
+export function ScrollIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <Scroll size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
 export function ReceiptIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {

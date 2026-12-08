@@ -11,7 +11,7 @@ import {
 import { getBaseColors } from "@/constants/theme";
 import { useGluestack } from "../gluestack-ui-provider";
 
-export type ButtonVariant = "solid" | "outline" | "link";
+export type ButtonVariant = "solid" | "outline" | "link" | "subtle";
 export type ButtonAction =
   | "primary"
   | "secondary"
@@ -48,6 +48,15 @@ export interface ButtonProps extends Omit<PressableProps, "style"> {
 
 export type StandardButtonProps = Omit<ButtonProps, "variant" | "action">;
 
+export type SubtleButtonIcon =
+  | React.ComponentType<{ size?: number; color?: string }>
+  | React.ReactElement<{ size?: number; color?: string }>
+  | React.ReactNode;
+
+export interface SubtleButtonProps extends StandardButtonProps {
+  icon?: SubtleButtonIcon;
+}
+
 export interface CircleButtonProps extends Omit<PressableProps, "style"> {
   size?: CircleButtonSize;
   isDisabled?: boolean;
@@ -58,6 +67,14 @@ export interface CircleButtonProps extends Omit<PressableProps, "style"> {
 }
 
 const IOS_BUTTON_RADIUS = 16;
+
+const BUTTON_FONT_SIZES: Record<ButtonSize, number> = {
+  xs: 12,
+  sm: 13,
+  md: 15,
+  lg: 15,
+  xl: 16,
+};
 
 function getActionPalette(isDark: boolean, action: ButtonAction) {
   const c = getBaseColors(isDark);
@@ -113,6 +130,7 @@ export function Button({
 }: ButtonProps) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
+  const c = getBaseColors(isDark);
   const actionColors = getActionPalette(isDark, action);
   const effectiveDisabled = Boolean(isDisabled || disabled || isLoading);
 
@@ -152,6 +170,8 @@ export function Button({
             borderWidth = 1.5;
           } else if (variant === "link") {
             bg = pressed ? actionColors.pressedTint : "transparent";
+          } else if (variant === "subtle") {
+            bg = pressed ? c.bgTertiary : c.bgSecondary;
           }
 
           const baseStyle: ViewStyle = {
@@ -199,6 +219,81 @@ export function PrimaryButton(props: StandardButtonProps) {
  */
 export function SecondaryButton(props: StandardButtonProps) {
   return <Button variant="outline" action="secondary" {...props} />;
+}
+
+function isIconComponent(
+  icon: SubtleButtonIcon,
+): icon is React.ComponentType<{ size?: number; color?: string }> {
+  if (typeof icon === "function") {
+    return true;
+  }
+  if (
+    typeof icon === "object" &&
+    icon !== null &&
+    !React.isValidElement(icon) &&
+    "$$typeof" in icon
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function renderSubtleIcon(
+  icon: SubtleButtonIcon | undefined,
+  size: number,
+  color: string,
+): React.ReactNode {
+  if (icon === null || icon === undefined || typeof icon === "boolean") {
+    return null;
+  }
+  if (React.isValidElement(icon)) {
+    const element = icon as React.ReactElement<{ size?: number; color?: string }>;
+    return React.cloneElement(element, {
+      size: element.props.size ?? size,
+      color: element.props.color ?? color,
+    });
+  }
+  if (isIconComponent(icon)) {
+    const IconComponent = icon;
+    return <IconComponent size={size} color={color} />;
+  }
+  return icon;
+}
+
+/**
+ * Standard Subtle Button (iOS roundedRectangle radius: 16).
+ * Dark theme: slightly lighter than general background.
+ * Light theme: slightly darker than general background.
+ * Accepts an optional icon placed before the text, matching the text size and color.
+ */
+export function SubtleButton({
+  size = "md",
+  icon,
+  label,
+  children,
+  ...props
+}: SubtleButtonProps) {
+  const { colorMode } = useGluestack();
+  const isDark = colorMode === "dark";
+  const palette = getActionPalette(isDark, "secondary");
+  const iconSize = BUTTON_FONT_SIZES[size];
+  const iconColor = palette.outlineText;
+
+  const renderedIcon = renderSubtleIcon(icon, iconSize, iconColor);
+  const content = label ? (
+    <ButtonText>{label}</ButtonText>
+  ) : typeof children === "string" || typeof children === "number" ? (
+    <ButtonText>{children}</ButtonText>
+  ) : (
+    children
+  );
+
+  return (
+    <Button variant="subtle" action="secondary" size={size} {...props}>
+      {renderedIcon}
+      {content}
+    </Button>
+  );
 }
 
 const CIRCLE_SIZES: Record<CircleButtonSize, number> = {
@@ -327,6 +422,66 @@ export function SecondaryCircleButton({
   );
 }
 
+/**
+ * Subtle Circle Button.
+ * Dark theme: slightly lighter than general background.
+ * Light theme: slightly darker than general background.
+ */
+export function SubtleCircleButton({
+  size = "md",
+  isDisabled = false,
+  isLoading = false,
+  disabled,
+  icon,
+  style,
+  children,
+  ...props
+}: CircleButtonProps) {
+  const { colorMode } = useGluestack();
+  const isDark = colorMode === "dark";
+  const c = getBaseColors(isDark);
+  const effectiveDisabled = Boolean(isDisabled || disabled || isLoading);
+  const dimension = CIRCLE_SIZES[size];
+
+  return (
+    <ButtonContext.Provider
+      value={{
+        variant: "link",
+        action: "secondary",
+        size: "md",
+        isDisabled: effectiveDisabled,
+        isLoading,
+      }}
+    >
+      <Pressable
+        disabled={effectiveDisabled}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={({ pressed }) => {
+          const baseStyle: ViewStyle = {
+            width: dimension,
+            height: dimension,
+            borderRadius: dimension / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: pressed ? c.bgTertiary : c.bgSecondary,
+            opacity: isLoading ? 0.72 : effectiveDisabled ? 0.45 : 1,
+          };
+          const userStyle =
+            typeof style === "function" ? style({ pressed }) : style;
+          return [baseStyle, userStyle];
+        }}
+        {...(props as any)}
+      >
+        {isLoading ? (
+          <ActivityIndicator size="small" color={c.text} />
+        ) : (
+          icon ?? children
+        )}
+      </Pressable>
+    </ButtonContext.Provider>
+  );
+}
+
 export interface ButtonTextProps extends RNTextProps {
   children?: React.ReactNode;
 }
@@ -336,13 +491,7 @@ export function ButtonText({ style, children, ...props }: ButtonTextProps) {
   const { colorMode } = useGluestack();
   const actionColors = getActionPalette(colorMode === "dark", action);
 
-  const fontSizes = {
-    xs: 12,
-    sm: 13,
-    md: 15,
-    lg: 15,
-    xl: 16,
-  }[size];
+  const fontSize = BUTTON_FONT_SIZES[size];
 
   const color = variant === "solid" ? actionColors.text : actionColors.outlineText;
 
@@ -352,7 +501,7 @@ export function ButtonText({ style, children, ...props }: ButtonTextProps) {
         styles.text,
         {
           color,
-          fontSize: fontSizes,
+          fontSize,
         },
         style,
       ]}

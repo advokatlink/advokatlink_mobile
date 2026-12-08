@@ -9,8 +9,10 @@ import {
   Heading,
   HStack,
   PrimaryButton,
+  RelativeTime,
   SecondaryButton,
   splitFullName,
+  SubtleButton,
   Text,
   useBaseTheme,
   VStack,
@@ -25,10 +27,11 @@ import {
   PhoneIcon,
   ReceiptIcon,
 } from "@/components/ui/icons";
+import { BasePalette } from "@/constants/theme";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
 import { CaseItem } from "@/data/mock-data";
-import React from "react";
+import { RefreshCcwDot, Scroll } from "lucide-react-native";
 import {
   Linking,
   ScrollView,
@@ -69,19 +72,60 @@ export function CaseDetailScreen({
       {/* 1. TOP HEADER */}
       <VStack space="xs" style={styles.caseHeaderSection}>
         <HStack space="xs" style={styles.alignCenter}>
-          <Text size="sm" weight="semibold" style={styles.caseNumberText}>
-            Справа № {caseItem.caseNumber}
-          </Text>
-          <Badge action={caseItem.status === "Відкрита" ? "info" : "muted"}>
-            <BadgeText
-              action={caseItem.status === "Відкрита" ? "info" : "muted"}
-            >
-              {caseItem.status}
-            </BadgeText>
-          </Badge>
+          <View style={styles.caseNumberRow}>
+            <Text size="sm" weight="semibold" style={styles.caseNumberText}>
+              <Scroll size={14} color={BasePalette.dark.accent} /> №{" "}
+              {caseItem.caseNumber}
+            </Text>
+            <Badge action={caseItem.status === "Відкрита" ? "info" : "muted"}>
+              <BadgeText
+                action={caseItem.status === "Відкрита" ? "info" : "muted"}
+              >
+                {caseItem.status}
+              </BadgeText>
+            </Badge>
+          </View>
         </HStack>
 
         <Heading size="xl">{caseItem.title}</Heading>
+      </VStack>
+
+      {/* 3. PUBLIC CASE STATE */}
+      <VStack space="xs" style={styles.caseState}>
+        <Text
+          size="xs"
+          style={{
+            color: isDark
+              ? BasePalette.dark.textTertiary
+              : BasePalette.light.textTertiary,
+          }}
+        >
+          Стан справи • Оновлено{" "}
+          <RelativeTime
+            date={caseItem.stateUpdatedAtIso ?? caseItem.stateUpdatedAt}
+            prefix=""
+            style={{
+              color: isDark
+                ? BasePalette.dark.textTertiary
+                : BasePalette.light.textTertiary,
+            }}
+            size="xs"
+          />
+        </Text>
+
+        <VStack space="sm">
+          <HStack style={{ alignItems: "flex-start" }}>
+            <Text size="sm" style={styles.stateText}>
+              {caseItem.currentPublicState}
+            </Text>
+          </HStack>
+          {role === "lawyer" && (
+            <SubtleButton size="sm" onPress={onEditPublicState}>
+              <ButtonIcon as={RefreshCcwDot} size={14} />
+              <ButtonText>Оновити</ButtonText>
+            </SubtleButton>
+          )}
+        </VStack>
       </VStack>
 
       {/* 2. SECTION CARDS ROW */}
@@ -178,37 +222,15 @@ export function CaseDetailScreen({
         </TouchableOpacity>
       </HStack>
 
-      {/* 3. PUBLIC CASE STATE */}
-      <Heading size="xs" style={styles.subHeading}>
-        Стан справи
-      </Heading>
-      <Card variant="elevated" style={styles.stateCard}>
-        <VStack space="sm">
-          <HStack style={{ alignItems: "flex-start" }}>
-            <Text size="sm" style={styles.stateText}>
-              «{caseItem.currentPublicState}»
-            </Text>
-          </HStack>
-          <Text size="2xs" subtle>
-            {caseItem.stateUpdatedAt}
-          </Text>
-          {role === "lawyer" && (
-            <SecondaryButton size="xs" onPress={onEditPublicState}>
-              <ButtonText>Оновити стан справи</ButtonText>
-            </SecondaryButton>
-          )}
-        </VStack>
-      </Card>
-
       {/* 4. CLIENT / LAWYER CARD */}
       <HStack>
-        <Heading size="xs" style={styles.subHeading}>
+        <Text size="xs">
           {role === "client"
             ? "Адвокат"
             : caseItem.clients.length > 1
-            ? `Клієнти (${caseItem.clients.length})`
-            : "Клієнт"}
-        </Heading>
+              ? `Клієнти (${caseItem.clients.length})`
+              : "Клієнт"}
+        </Text>
       </HStack>
 
       {role === "client" ? (
@@ -235,7 +257,10 @@ export function CaseDetailScreen({
                 style={styles.flex1}
                 onPress={() => {
                   if (onOpenChat) {
-                    onOpenChat(user?.id || caseItem.clientId || "", caseItem.id);
+                    onOpenChat(
+                      user?.id || caseItem.clientId || "",
+                      caseItem.id,
+                    );
                   } else {
                     toast.info("Чат", "Перехід у розділ повідомлень");
                   }
@@ -251,7 +276,10 @@ export function CaseDetailScreen({
                 onPress={() => {
                   if (!lawyerProfile.email) return;
                   Linking.openURL(`mailto:${lawyerProfile.email}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
+                    toast.error(
+                      "Помилка",
+                      "Не вдалося відкрити поштовий клієнт",
+                    ),
                   );
                 }}
               >
@@ -265,7 +293,7 @@ export function CaseDetailScreen({
                 onPress={() => {
                   if (!lawyerProfile.phone) return;
                   Linking.openURL(`tel:${lawyerProfile.phone}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося здійснити дзвінок")
+                    toast.error("Помилка", "Не вдалося здійснити дзвінок"),
                   );
                 }}
               >
@@ -336,8 +364,8 @@ export function CaseDetailScreen({
                       Linking.openURL(`mailto:${client.email}`).catch(() =>
                         toast.error(
                           "Помилка",
-                          "Не вдалося відкрити поштовий клієнт"
-                        )
+                          "Не вдалося відкрити поштовий клієнт",
+                        ),
                       );
                     }}
                   >
@@ -354,7 +382,7 @@ export function CaseDetailScreen({
                         return;
                       }
                       Linking.openURL(`tel:${client.phone}`).catch(() =>
-                        toast.error("Помилка", "Не вдалося здійснити дзвінок")
+                        toast.error("Помилка", "Не вдалося здійснити дзвінок"),
                       );
                     }}
                   >
@@ -439,12 +467,13 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
+  time: {},
   caseHeaderSection: {
     marginTop: 10,
     marginBottom: 12,
   },
   caseNumberText: {
-    color: "#787774",
+    color: BasePalette.dark.accent,
   },
   sectionButtonsRow: {
     width: "100%",
@@ -487,9 +516,7 @@ const styles = StyleSheet.create({
   itemCountText: {
     color: "#9B9A97",
   },
-  subHeading: {
-    paddingBottom: 8,
-  },
+
   stateCard: {
     marginBottom: 14,
   },
@@ -546,5 +573,12 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  caseState: { marginBottom: 24 },
+  caseNumberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 8,
   },
 });

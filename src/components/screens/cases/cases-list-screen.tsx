@@ -106,7 +106,7 @@ export function CasesListScreen({
                 • Оновлено
               </Text>
               <RelativeTime
-                date={c.stateUpdatedAt}
+                date={c.stateUpdatedAtIso ?? c.stateUpdatedAt}
                 prefix=""
                 style={styles.time}
                 size="xs"
@@ -233,7 +233,7 @@ export function CasesListScreen({
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   time: {
     // fontStyle: "italic",
     fontWeight: "bold",

@@ -26,14 +26,7 @@ export function Divider({ label, style }: DividerProps) {
   return (
     <View style={[styles.row, style]}>
       <View style={[styles.line, { backgroundColor: colors.border }]} />
-      <View
-        style={[
-          styles.labelBox,
-          {
-            backgroundColor: colors.bgSecondary,
-            borderColor: colors.border,
-          },
-        ]}>
+      <View style={styles.labelBox}>
         <Text size="xs" weight="medium" subtle>
           {label}
         </Text>
@@ -60,8 +53,6 @@ const styles = StyleSheet.create({
   labelBox: {
     paddingHorizontal: 10,
     paddingVertical: 3,
-    borderRadius: 4,
-    borderWidth: 1,
-    marginHorizontal: 8,
+    marginHorizontal: 4,
   },
 });

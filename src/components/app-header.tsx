@@ -7,6 +7,7 @@ import {
   IconButton,
   PrimaryCircleButton,
   SecondaryCircleButton,
+  SubtleCircleButton,
   useBaseTheme,
 } from '@/components/ui';
 import {
@@ -62,7 +63,7 @@ export function AppHeader({
 
     if (rightAction === 'edit') {
       return (
-        <SecondaryCircleButton
+        <SubtleCircleButton
           size="md"
           onPress={onRightPress}
           icon={<EditIcon size={16} color={secondaryCircleIconColor} />}
@@ -82,7 +83,7 @@ export function AppHeader({
 
     if (rightAction === 'profile') {
       return (
-        <SecondaryCircleButton
+        <SubtleCircleButton
           size="md"
           onPress={onRightPress}
           icon={<UserIcon size={16} color={secondaryCircleIconColor} />}
