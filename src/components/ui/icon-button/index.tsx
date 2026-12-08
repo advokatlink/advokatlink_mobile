@@ -23,9 +23,9 @@ export function IconButton({
   const { colors } = useBaseTheme();
 
   const dimensions = {
-    sm: { width: 28, height: 28, borderRadius: 6 },
-    md: { width: 32, height: 32, borderRadius: 6 },
-    lg: { width: 38, height: 38, borderRadius: 8 },
+    sm: { width: 32, height: 32, borderRadius: 16 },
+    md: { width: 36, height: 36, borderRadius: 18 },
+    lg: { width: 44, height: 44, borderRadius: 22 },
   }[size];
 
   const palette = {

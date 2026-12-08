@@ -1,16 +1,24 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HStack, Heading, IconButton, useBaseTheme } from '@/components/ui';
+import {
+  HStack,
+  Heading,
+  IconButton,
+  PrimaryCircleButton,
+  SecondaryCircleButton,
+  useBaseTheme,
+} from '@/components/ui';
 import {
   ArrowLeftIcon,
   EditIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  TrashIcon,
   UserIcon,
 } from '@/components/ui/icons';
 
-export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'none';
+export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'delete' | 'none';
 export type HeaderLeftAction = 'add' | 'none';
 
 export interface AppHeaderProps {
@@ -32,8 +40,10 @@ export function AppHeader({
   rightAction = 'none',
   onRightPress,
 }: AppHeaderProps) {
-  const { colors } = useBaseTheme();
+  const { isDark, colors } = useBaseTheme();
   const insets = useSafeAreaInsets();
+  const primaryCircleIconColor = isDark ? '#191919' : '#FFFFFF';
+  const secondaryCircleIconColor = isDark ? '#FFFFFF' : '#191919';
 
   const renderRightButton = () => {
     if (rightAction === 'none' || !onRightPress) {
@@ -42,40 +52,51 @@ export function AppHeader({
 
     if (rightAction === 'add') {
       return (
-        <IconButton
-          variant="solid"
+        <PrimaryCircleButton
+          size="md"
           onPress={onRightPress}
-          icon={<PlusIcon size={18} color={colors.textInverse} />}
+          icon={<PlusIcon size={18} color={primaryCircleIconColor} />}
         />
       );
     }
 
     if (rightAction === 'edit') {
       return (
-        <IconButton
-          variant="subtle"
+        <SecondaryCircleButton
+          size="md"
           onPress={onRightPress}
-          icon={<EditIcon size={16} color={colors.text} />}
+          icon={<EditIcon size={16} color={secondaryCircleIconColor} />}
         />
       );
     }
 
     if (rightAction === 'more') {
       return (
-        <IconButton
-          variant="subtle"
+        <SecondaryCircleButton
+          size="md"
           onPress={onRightPress}
-          icon={<MoreHorizontalIcon size={16} color={colors.text} />}
+          icon={<MoreHorizontalIcon size={16} color={secondaryCircleIconColor} />}
         />
       );
     }
 
     if (rightAction === 'profile') {
       return (
-        <IconButton
-          variant="subtle"
+        <SecondaryCircleButton
+          size="md"
           onPress={onRightPress}
-          icon={<UserIcon size={16} color={colors.text} />}
+          icon={<UserIcon size={16} color={secondaryCircleIconColor} />}
+        />
+      );
+    }
+
+    if (rightAction === 'delete') {
+      return (
+        <IconButton
+          variant="danger"
+          size="md"
+          onPress={onRightPress}
+          icon={<TrashIcon size={16} color={colors.tags.error.text} />}
         />
       );
     }
@@ -102,10 +123,10 @@ export function AppHeader({
               icon={<ArrowLeftIcon size={20} color={colors.text} />}
             />
           ) : leftAction === 'add' && onLeftPress ? (
-            <IconButton
-              variant="solid"
+            <PrimaryCircleButton
+              size="md"
               onPress={onLeftPress}
-              icon={<PlusIcon size={18} color={colors.textInverse} />}
+              icon={<PlusIcon size={18} color={primaryCircleIconColor} />}
             />
           ) : null}
         </View>

@@ -10,13 +10,13 @@ import { Platform } from 'react-native';
 export const BasePalette = {
   light: {
     // Surfaces
-    bg: '#FFFFFF',
-    bgSecondary: '#F7F6F3',
-    bgTertiary: '#EFEFED',
-    bgHover: '#F1F1EF',
+    bg: '#F5F5F7',
+    bgSecondary: '#ECECEF',
+    bgTertiary: '#E3E3E8',
+    bgHover: '#EBEBEF',
     card: '#FFFFFF',
-    cardSubtle: '#F7F6F3',
-    inputBg: '#F7F6F3',
+    cardSubtle: '#FAFAFC',
+    inputBg: '#E9E9EE',
 
     // Borders
     border: '#E9E9E7',
@@ -49,12 +49,12 @@ export const BasePalette = {
   dark: {
     // Surfaces
     bg: '#191919',
-    bgSecondary: '#202020',
-    bgTertiary: '#2A2A2A',
-    bgHover: '#2C2C2C',
-    card: '#202020',
-    cardSubtle: '#252525',
-    inputBg: '#252525',
+    bgSecondary: '#222222',
+    bgTertiary: '#2C2C2C',
+    bgHover: '#2E2E2E',
+    card: '#242424',
+    cardSubtle: '#222222',
+    inputBg: '#121212',
 
     // Borders
     border: '#2F2F2F',

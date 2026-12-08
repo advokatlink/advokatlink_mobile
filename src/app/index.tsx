@@ -15,7 +15,7 @@ import {
 import { TasksNavState, TasksScreen } from "@/components/screens/tasks-screen";
 import { TimelineScreen } from "@/components/screens/timeline-screen";
 import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
-import { useGluestack } from "@/components/ui";
+import { useBaseTheme } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { StatusBar } from "expo-status-bar";
@@ -34,8 +34,7 @@ export default function AppMainScreen() {
     resetRole,
   } = useRole();
   const { clients } = useAppData();
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { isDark, colors } = useBaseTheme();
 
   // Active bottom tab
   const [activeTab, setActiveTab] = useState<AppTabKey>("timeline");
@@ -100,7 +99,7 @@ export default function AppMainScreen() {
   const servicesHeaderActionRef = useRef<(() => void) | null>(null);
 
   // Dynamic colors for Base theme
-  const bgScreen = isDark ? "#191919" : "#FFFFFF";
+  const bgScreen = colors.bg;
 
   // Calculate unread count for badge
   const unreadCount = clients.reduce((acc, c) => acc + c.unreadCount, 0);
@@ -205,7 +204,12 @@ export default function AppMainScreen() {
         onBackAction = () => {
           caseNavBackRef.current?.();
         };
-        rightAction = "none";
+        if (caseNav.formRightAction === "delete") {
+          rightAction = "delete";
+          onRightPress = () => caseHeaderActionRef.current?.();
+        } else {
+          rightAction = "none";
+        }
       } else if (caseNav.subScreen) {
         const subTitles: Record<string, string> = {
           docs: "Документи",

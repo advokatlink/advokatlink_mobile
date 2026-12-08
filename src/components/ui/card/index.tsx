@@ -20,27 +20,28 @@ export function Card({
 
   const padding = size === "sm" ? 12 : size === "lg" ? 20 : 14;
 
+  const iosShadow = {
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: isDark ? 0.28 : 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  };
+
   const variantStyles = {
     elevated: {
       backgroundColor: c.card,
-      borderColor: c.border,
-      borderWidth: 1,
-      overflow: "visible" as const,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: isDark ? 0.25 : 0.04,
-      shadowRadius: 3,
-      elevation: 1,
+      ...iosShadow,
     },
     outline: {
-      backgroundColor: c.cardSubtle,
-      borderColor: c.border,
-      borderWidth: 1,
-    },
-    filled: {
       backgroundColor: c.card,
       borderColor: c.border,
       borderWidth: 1,
+      ...iosShadow,
+    },
+    filled: {
+      backgroundColor: c.card,
+      ...iosShadow,
     },
     ghost: {
       backgroundColor: "transparent",
@@ -60,7 +61,7 @@ export function Card({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 8,
-    overflow: "hidden",
+    borderRadius: 16,
+    borderCurve: "continuous",
   },
 });

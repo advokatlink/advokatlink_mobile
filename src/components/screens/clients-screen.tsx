@@ -2,7 +2,7 @@ import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
-  Button,
+  ButtonIcon,
   ButtonText,
   Card,
   EmptyState,
@@ -11,6 +11,8 @@ import {
   Heading,
   Input,
   HStack,
+  PrimaryButton,
+  SecondaryButton,
   Text,
   useGluestack,
   VStack,
@@ -283,9 +285,8 @@ export function ClientsScreen({
 
               {/* Communication Action Buttons (like in cases) */}
               <HStack space="xs" style={styles.actionButtonsRow}>
-                <Button
+                <PrimaryButton
                   size="xs"
-                  action="primary"
                   style={styles.flex1}
                   onPress={() => {
                     if (onOpenChatWithClient) {
@@ -295,16 +296,12 @@ export function ClientsScreen({
                     }
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <ChatIcon size={14} color="#FFFFFF" />
-                    <ButtonText>Чат</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={ChatIcon} size={14} />
+                  <ButtonText>Чат</ButtonText>
+                </PrimaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() => {
                     if (!selectedClient.email) {
@@ -316,19 +313,12 @@ export function ClientsScreen({
                     );
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <MailIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Email</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={MailIcon} size={14} />
+                  <ButtonText>Email</ButtonText>
+                </SecondaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() => {
                     if (!selectedClient.phone) {
@@ -340,14 +330,9 @@ export function ClientsScreen({
                     );
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <PhoneIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Дзвінок</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={PhoneIcon} size={14} />
+                  <ButtonText>Дзвінок</ButtonText>
+                </SecondaryButton>
               </HStack>
             </VStack>
           </Card>
@@ -541,11 +526,9 @@ const styles = StyleSheet.create({
   },
   listItemCard: {
     padding: 14,
-    borderRadius: 8,
   },
   clientCard: {
     padding: 16,
-    borderRadius: 8,
   },
   clientHeader: {
     alignItems: "center",
@@ -647,7 +630,6 @@ const styles = StyleSheet.create({
   },
   caseCard: {
     padding: 14,
-    borderRadius: 8,
     marginBottom: 8,
   },
   justifyBetween: {

@@ -1,11 +1,11 @@
 import {
-  Button,
   ButtonText,
   Card,
   EmptyState,
   Heading,
   HStack,
   Input,
+  PrimaryButton,
   Text,
   useBaseTheme,
   VStack,
@@ -298,9 +298,9 @@ export function MessagesScreen({
             returnKeyType="send"
           />
         </View>
-        <Button size="md" action="primary" onPress={handleSend}>
+        <PrimaryButton size="md" onPress={handleSend}>
           <ButtonText>Надіслати</ButtonText>
-        </Button>
+        </PrimaryButton>
       </View>
     </KeyboardAvoidingView>
   );
@@ -323,7 +323,8 @@ const styles = StyleSheet.create({
   avatar: {
     width: 40,
     height: 40,
-    borderRadius: 8,
+    borderRadius: 12,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -357,16 +358,17 @@ const styles = StyleSheet.create({
   msgAvatar: {
     width: 30,
     height: 30,
-    borderRadius: 6,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   messageBubble: {
     maxWidth: "75%",
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
   },
   timeLabel: {

@@ -8,6 +8,8 @@ import {
   Card,
   Heading,
   Input,
+  PrimaryButton,
+  SecondaryButton,
   SegmentedControl,
   Text,
   useBaseTheme,
@@ -100,14 +102,13 @@ export function AuthScreen() {
               <Text size="sm" subtle style={styles.textCenter}>
                 Підтвердіть особу за допомогою біометрії для доступу до кабінету.
               </Text>
-              <Button
+              <PrimaryButton
                 size="lg"
-                action="primary"
                 style={styles.fullWidth}
                 onPress={() => void unlockWithBiometrics()}
               >
                 <ButtonText>Розблокувати</ButtonText>
-              </Button>
+              </PrimaryButton>
               <Button
                 size="sm"
                 variant="link"
@@ -221,14 +222,13 @@ export function AuthScreen() {
 
                 {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
-                <Button
+                <PrimaryButton
                   size="lg"
-                  action="primary"
                   isLoading={submitting}
                   onPress={() => void handleCreatePassword()}
                 >
                   <ButtonText>Зберегти пароль та продовжити</ButtonText>
-                </Button>
+                </PrimaryButton>
               </VStack>
             </Card>
           </ScrollView>
@@ -268,21 +268,18 @@ export function AuthScreen() {
               </Text>
 
               {biometricsAvailable && (
-                <Button
+                <PrimaryButton
                   size="lg"
-                  action="primary"
                   style={styles.fullWidth}
                   isLoading={submitting}
                   onPress={() => void handleEnableBiometrics()}
                 >
                   <ButtonText>Підключити біометрію</ButtonText>
-                </Button>
+                </PrimaryButton>
               )}
 
-              <Button
+              <SecondaryButton
                 size="lg"
-                variant="outline"
-                action="default"
                 style={styles.fullWidth}
                 isDisabled={submitting}
                 onPress={finishBiometricsOnboarding}
@@ -290,7 +287,7 @@ export function AuthScreen() {
                 <ButtonText>
                   {biometricsAvailable ? "Пропустити" : "Перейти до кабінету"}
                 </ButtonText>
-              </Button>
+              </SecondaryButton>
             </VStack>
           </Card>
         </View>
@@ -424,14 +421,13 @@ export function AuthScreen() {
 
                 {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
-                <Button
+                <PrimaryButton
                   size="lg"
-                  action="primary"
                   isLoading={submitting}
                   onPress={() => void handleAcceptInvite()}
                 >
                   <ButtonText>Прийняти запрошення</ButtonText>
-                </Button>
+                </PrimaryButton>
 
                 <Button
                   size="sm"
@@ -506,15 +502,14 @@ export function AuthScreen() {
               {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
               {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
-              <Button
+              <PrimaryButton
                 size="lg"
-                action="primary"
                 isLoading={submitting}
                 onPress={() => void handleRequestPasswordReset()}
               >
                 <ButtonIcon as={MailIcon} size={16} />
                 <ButtonText>Надіслати посилання</ButtonText>
-              </Button>
+              </PrimaryButton>
 
               <TouchableOpacity
                 onPress={() => {
@@ -589,14 +584,13 @@ export function AuthScreen() {
 
                   {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
-                  <Button
+                  <PrimaryButton
                     size="lg"
-                    action="primary"
                     isLoading={submitting}
                     onPress={() => void handlePasswordSignIn()}
                   >
                     <ButtonText>Увійти</ButtonText>
-                  </Button>
+                  </PrimaryButton>
 
                   <TouchableOpacity
                     onPress={() => {
@@ -632,15 +626,14 @@ export function AuthScreen() {
                   {infoMsg && <Callout tone="info">{infoMsg}</Callout>}
                   {errorMsg && <Callout tone="error">{errorMsg}</Callout>}
 
-                  <Button
+                  <PrimaryButton
                     size="lg"
-                    action="primary"
                     isLoading={submitting}
                     onPress={() => void handleVerifyOtp()}
                   >
                     <ButtonIcon as={MailIcon} size={16} />
                     <ButtonText>Увійти за OTP</ButtonText>
-                  </Button>
+                  </PrimaryButton>
 
                   <TouchableOpacity
                     disabled={resendingOtp}
@@ -694,7 +687,8 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 54,
     height: 54,
-    borderRadius: 12,
+    borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

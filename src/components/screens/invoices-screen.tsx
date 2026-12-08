@@ -2,7 +2,6 @@ import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
-  Button,
   ButtonIcon,
   ButtonText,
   Card,
@@ -12,6 +11,8 @@ import {
   HStack,
   Input,
   ModalSheet,
+  PrimaryButton,
+  SecondaryButton,
   SectionHeader,
   Text,
   useBaseTheme,
@@ -79,14 +80,13 @@ export function InvoicesScreen() {
         <SectionHeader
           title="Керування рахунками"
           rightElement={
-            <Button
+            <PrimaryButton
               size="xs"
-              action="primary"
               onPress={() => setIsCreateOpen(true)}
             >
               <ButtonIcon as={PlusIcon} size={14} />
               <ButtonText>Виставити</ButtonText>
-            </Button>
+            </PrimaryButton>
           }
         />
       )}
@@ -158,31 +158,27 @@ export function InvoicesScreen() {
                     </Text>
 
                     {role === "lawyer" && !isPaid && (
-                      <Button
+                      <PrimaryButton
                         size="xs"
-                        action="positive"
                         onPress={() => markInvoicePaid(inv.id)}
                       >
                         <ButtonText>Встановити «Оплачено»</ButtonText>
-                      </Button>
+                      </PrimaryButton>
                     )}
 
                     {role === "client" && !isPaid && (
                       <HStack space="xs">
                         {Boolean(inv.iban) && (
-                          <Button
+                          <SecondaryButton
                             size="xs"
-                            variant="outline"
-                            action="default"
                             onPress={() => handleCopyIban(inv.iban)}
                           >
                             <ButtonText>IBAN</ButtonText>
-                          </Button>
+                          </SecondaryButton>
                         )}
                         {Boolean(inv.paymentLink) && (
-                          <Button
+                          <PrimaryButton
                             size="xs"
-                            action="primary"
                             onPress={() =>
                               Linking.openURL(inv.paymentLink!).catch(() =>
                                 toast.error("Помилка", "Не вдалося відкрити платіжну сторінку"),
@@ -190,7 +186,7 @@ export function InvoicesScreen() {
                             }
                           >
                             <ButtonText>Оплатити карткою ↗</ButtonText>
-                          </Button>
+                          </PrimaryButton>
                         )}
                       </HStack>
                     )}
@@ -208,17 +204,15 @@ export function InvoicesScreen() {
         title="Виставити рахунок клієнту"
         footer={
           <>
-            <Button
+            <SecondaryButton
               size="sm"
-              variant="outline"
-              action="default"
               onPress={() => setIsCreateOpen(false)}
             >
               <ButtonText>Скасувати</ButtonText>
-            </Button>
-            <Button size="sm" action="primary" onPress={handleCreateInvoice}>
+            </SecondaryButton>
+            <PrimaryButton size="sm" onPress={handleCreateInvoice}>
               <ButtonText>Виставити рахунок</ButtonText>
-            </Button>
+            </PrimaryButton>
           </>
         }
       >

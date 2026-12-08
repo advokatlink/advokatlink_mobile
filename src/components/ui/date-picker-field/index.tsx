@@ -3,7 +3,7 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
-import { Button, ButtonText } from '../button';
+import { ButtonText, PrimaryButton, SecondaryButton } from '../button';
 import { CalendarIcon, ClockIcon, XIcon } from '../icons';
 import { Input } from '../input';
 import { ModalSheet } from '../modal-sheet';
@@ -134,7 +134,7 @@ export function DatePickerField({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {Boolean(label) && (
-        <Text size="xs" weight="medium" subtle style={styles.label}>
+        <Text size="xs" weight="bold" style={[styles.label, { color: colors.text }]}>
           {label}
         </Text>
       )}
@@ -145,7 +145,6 @@ export function DatePickerField({
           styles.trigger,
           {
             backgroundColor: pressed ? colors.bgTertiary : colors.inputBg,
-            borderColor: isOpen ? colors.ink : colors.borderStrong,
           },
         ]}>
         <Text
@@ -186,16 +185,14 @@ export function DatePickerField({
           title={label || 'Оберіть дату'}
           footer={
             <>
-              <Button
+              <SecondaryButton
                 size="sm"
-                variant="outline"
-                action="default"
                 onPress={() => setIsOpen(false)}>
                 <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button size="sm" action="primary" onPress={handleIosConfirm}>
+              </SecondaryButton>
+              <PrimaryButton size="sm" onPress={handleIosConfirm}>
                 <ButtonText>Обрати</ButtonText>
-              </Button>
+              </PrimaryButton>
             </>
           }>
           <View style={styles.iosPickerBox}>
@@ -265,7 +262,7 @@ export function TimePickerField({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {Boolean(label) && (
-        <Text size="xs" weight="medium" subtle style={styles.label}>
+        <Text size="xs" weight="bold" style={[styles.label, { color: colors.text }]}>
           {label}
         </Text>
       )}
@@ -276,7 +273,6 @@ export function TimePickerField({
           styles.trigger,
           {
             backgroundColor: pressed ? colors.bgTertiary : colors.inputBg,
-            borderColor: isOpen ? colors.ink : colors.borderStrong,
           },
         ]}>
         <Text
@@ -318,16 +314,14 @@ export function TimePickerField({
           title={label || 'Оберіть час'}
           footer={
             <>
-              <Button
+              <SecondaryButton
                 size="sm"
-                variant="outline"
-                action="default"
                 onPress={() => setIsOpen(false)}>
                 <ButtonText>Скасувати</ButtonText>
-              </Button>
-              <Button size="sm" action="primary" onPress={handleIosConfirm}>
+              </SecondaryButton>
+              <PrimaryButton size="sm" onPress={handleIosConfirm}>
                 <ButtonText>Обрати</ButtonText>
-              </Button>
+              </PrimaryButton>
             </>
           }>
           <View style={styles.iosPickerBox}>
@@ -351,17 +345,18 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    marginBottom: 5,
+    marginBottom: 6,
   },
   trigger: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 11,
-    minHeight: 42,
+    borderWidth: 0,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    minHeight: 46,
   },
   iosPickerBox: {
     alignItems: 'center',

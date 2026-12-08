@@ -43,7 +43,7 @@ export function SelectDropdown({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {Boolean(label) && (
-        <Text size="xs" weight="medium" subtle style={styles.label}>
+        <Text size="xs" weight="bold" style={[styles.label, { color: colors.text }]}>
           {label}
         </Text>
       )}
@@ -54,7 +54,6 @@ export function SelectDropdown({
           styles.trigger,
           {
             backgroundColor: pressed ? colors.bgTertiary : colors.inputBg,
-            borderColor: isOpen ? colors.ink : colors.borderStrong,
           },
         ]}>
         <Text
@@ -146,22 +145,24 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    marginBottom: 5,
+    marginBottom: 6,
   },
   trigger: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 11,
-    minHeight: 42,
+    borderWidth: 0,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    minHeight: 46,
   },
   menu: {
-    marginTop: 4,
+    marginTop: 6,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     overflow: 'hidden',
   },
   menuScroll: {

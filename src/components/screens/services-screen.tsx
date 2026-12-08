@@ -2,7 +2,6 @@ import { toast } from "@/context/toast-context";
 import {
   Badge,
   BadgeText,
-  Button,
   ButtonText,
   Card,
   Chip,
@@ -10,8 +9,9 @@ import {
   Heading,
   Input,
   HStack,
+  PrimaryButton,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import {
@@ -60,8 +60,7 @@ export function ServicesScreen({
 }: ServicesScreenProps) {
   const { services, updateService, addService, deleteService } = useAppData();
   const { role } = useRole();
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { isDark, colors } = useBaseTheme();
 
   // Collapsible categories & subcategories state
   const [collapsedCategories, setCollapsedCategories] = useState<
@@ -243,8 +242,8 @@ export function ServicesScreen({
     );
   };
 
-  const inputColor = isDark ? "#E3E3E3" : "#37352F";
-  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
+  const inputColor = colors.text;
+  const inputBorder = colors.borderStrong;
 
   // 1. FORM SCREEN: CREATE SERVICE
   if (isCreatingService) {
@@ -435,13 +434,12 @@ export function ServicesScreen({
           </Card>
 
           {role === "client" && (
-            <Button
+            <PrimaryButton
               size="md"
-              action="primary"
               onPress={() => handleOrderService(activeService)}
             >
               <ButtonText>Замовити послугу</ButtonText>
-            </Button>
+            </PrimaryButton>
           )}
         </VStack>
       </ScrollView>
@@ -490,10 +488,10 @@ export function ServicesScreen({
     } => group !== null
   );
 
-  const chevronColor = isDark ? "#9B9A97" : "#9B9A97";
-  const iosGroupBg = isDark ? "#202020" : "#FFFFFF";
-  const iosSeparatorColor = isDark ? "#2F2F2F" : "#E9E9E7";
-  const searchBarBg = isDark ? "#252525" : "#F7F6F3";
+  const chevronColor = colors.textTertiary;
+  const iosGroupBg = colors.card;
+  const iosSeparatorColor = colors.border;
+  const searchBarBg = colors.inputBg;
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
@@ -504,7 +502,6 @@ export function ServicesScreen({
           styles.searchBarContainer,
           {
             backgroundColor: searchBarBg,
-            borderColor: normalizedQuery ? "#2383E2" : inputBorder,
           },
         ]}
       >
@@ -686,10 +683,11 @@ const styles = StyleSheet.create({
   },
   searchBarContainer: {
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 0,
     marginBottom: 14,
   },
   searchInput: {
@@ -719,8 +717,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   iosGroupedList: {
-    borderRadius: 8,
-    overflow: "hidden",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   iosRow: {
     paddingHorizontal: 14,
@@ -735,7 +738,6 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 8,
   },
   divider: {
     height: 1,

@@ -8,6 +8,7 @@ import {
   ButtonText,
   Card,
   Chip,
+  ClientPickerSheet,
   DatePickerField,
   TimePickerField,
   EmptyState,
@@ -16,7 +17,9 @@ import {
   HStack,
   Input,
   ModalSheet,
-  SelectDropdown,
+  PrimaryButton,
+  SecondaryButton,
+  SecondaryCircleButton,
   Text,
   useBaseTheme,
   useGluestack,
@@ -25,6 +28,7 @@ import {
 import {
   CalendarIcon,
   ChatIcon,
+  CheckIcon,
   CheckSquareIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -75,6 +79,7 @@ export interface CaseNavState {
   subScreen: CaseSectionTab | null;
   detailType?: "hearing" | "invoice" | "task" | null;
   formTitle?: string | null;
+  formRightAction?: "delete" | "none";
 }
 
 interface CasesScreenProps {
@@ -176,10 +181,11 @@ export function CasesScreen({
   const [isSubmittingCase, setIsSubmittingCase] = useState(false);
   const [newCaseNumber, setNewCaseNumber] = useState("");
   const [newCaseTitle, setNewCaseTitle] = useState("");
-  const [newCaseClientId, setNewCaseClientId] = useState<string | null>(null);
-  const [newCaseType, setNewCaseType] = useState<
-    "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна"
-  >("Цивільна");
+  const [newCaseClientIds, setNewCaseClientIds] = useState<string[]>([]);
+  const [isClientPickerOpen, setIsClientPickerOpen] = useState(false);
+  const [newCaseTypes, setNewCaseTypes] = useState<
+    ("Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна")[]
+  >(["Цивільна"]);
 
   // Modal: Add / Edit Google Drive folder URL
   const [isDriveModalOpen, setIsDriveModalOpen] = useState(false);
@@ -263,6 +269,29 @@ export function CasesScreen({
     setIsEditCaseOpen(true);
   }, []);
 
+  const handleDeleteCase = useCallback(
+    (caseId: string) => {
+      Alert.alert(
+        "Видалити справу?",
+        "Справу буде переміщено в архів (Soft Delete).",
+        [
+          { text: "Скасувати", style: "cancel" },
+          {
+            text: "Видалити",
+            style: "destructive",
+            onPress: () => {
+              deleteCase(caseId);
+              setIsEditCaseOpen(false);
+              setSelectedCase(null);
+              toast.success("Видалено", "Справу видалено.");
+            },
+          },
+        ]
+      );
+    },
+    [deleteCase]
+  );
+
   const handleOpenEditInvoice = useCallback((inv: InvoiceItem) => {
     setEditInvoiceNumber(inv.number);
     setEditInvoiceAmount(String(inv.amount));
@@ -322,6 +351,8 @@ export function CasesScreen({
         subScreen: activeCaseSubScreen,
         detailType,
         formTitle: activeFormTitle,
+        formRightAction:
+          isEditCaseOpen && role === "lawyer" ? "delete" : "none",
       });
     }
   }, [
@@ -331,6 +362,8 @@ export function CasesScreen({
     selectedInvoice,
     selectedTaskId,
     activeFormTitle,
+    isEditCaseOpen,
+    role,
     onCaseNavChange,
   ]);
 
@@ -425,7 +458,11 @@ export function CasesScreen({
     if (!headerActionRef) return;
 
     if (activeFormTitle) {
-      headerActionRef.current = null;
+      if (isEditCaseOpen && selectedCase && role === "lawyer") {
+        headerActionRef.current = () => handleDeleteCase(selectedCase.id);
+      } else {
+        headerActionRef.current = null;
+      }
       return;
     }
 
@@ -501,8 +538,11 @@ export function CasesScreen({
     cases,
     invoices,
     handleOpenEditCase,
+    handleDeleteCase,
     handleOpenEditInvoice,
     handleOpenEditTask,
+    isEditCaseOpen,
+    role,
   ]);
 
   const handleSaveEditCase = () => {
@@ -531,26 +571,36 @@ export function CasesScreen({
 
   const handleCreateCase = () => {
     if (isSubmittingCase) return;
-    const chosenClient = clients.find((c) => c.id === newCaseClientId);
-    if (!newCaseNumber.trim() || !newCaseTitle.trim() || !chosenClient) {
-      toast.error("Помилка", "Будь ласка, заповніть номер справи, назву та оберіть клієнта.");
+    const chosenClients = clients.filter((c) => newCaseClientIds.includes(c.id));
+    if (
+      !newCaseNumber.trim() ||
+      !newCaseTitle.trim() ||
+      chosenClients.length === 0 ||
+      newCaseTypes.length === 0
+    ) {
+      toast.error(
+        "Помилка",
+        "Будь ласка, заповніть номер справи, назву, категорію та оберіть клієнта."
+      );
       return;
     }
+    const primaryClient = chosenClients[0];
     setIsSubmittingCase(true);
     try {
       addCase({
         caseNumber: newCaseNumber.trim(),
         title: newCaseTitle.trim(),
-        caseType: newCaseType,
-        clientId: chosenClient.id,
-        clientName: chosenClient.name,
-        clientPhone: chosenClient.phone,
-        clientEmail: chosenClient.email,
+        caseType: newCaseTypes[0],
+        clientId: primaryClient.id,
+        clientName: chosenClients.map((c) => c.name).join(", "),
+        clientPhone: primaryClient.phone,
+        clientEmail: primaryClient.email,
       });
       setIsCreateCaseOpen(false);
       setNewCaseNumber("");
       setNewCaseTitle("");
-      setNewCaseClientId(null);
+      setNewCaseClientIds([]);
+      setNewCaseTypes(["Цивільна"]);
       toast.success("Створено", "Нову справу успішно додано!");
     } finally {
       setIsSubmittingCase(false);
@@ -715,11 +765,12 @@ export function CasesScreen({
   };
 
   // Helper colors
-  const inputBg = isDark ? "#252525" : "#F7F6F3";
-  const inputColor = isDark ? "#E3E3E3" : "#37352F";
-  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
-  const sectionBtnBg = isDark ? "#202020" : "#FFFFFF";
-  const sectionBtnBorder = isDark ? "#2F2F2F" : "#E9E9E7";
+  const inputBg = colors.inputBg;
+  const inputColor = colors.text;
+  const inputBorder = colors.borderStrong;
+  const sectionBtnBg = colors.card;
+  const sectionBtnBorder = colors.border;
+  const secondaryCircleIconColor = isDark ? "#FFFFFF" : "#191919";
 
   // ============================================================================
   // SEPARATE FULL-SCREEN FORM VIEWS (Replacing all Modals)
@@ -727,63 +778,109 @@ export function CasesScreen({
 
   // FORM 1: Create New Case
   if (isCreateCaseOpen) {
+    const selectedClients = clients.filter((c) =>
+      newCaseClientIds.includes(c.id)
+    );
+    const toggleCaseType = (
+      type: "Цивільна" | "Господарська" | "Кримінальна" | "Адміністративна"
+    ) => {
+      setNewCaseTypes((prev) =>
+        prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]
+      );
+    };
+
     return (
-      <FormScreenLayout
-        submitLabel="Створити"
-        isSubmitting={isSubmittingCase}
-        onCancel={() => setIsCreateCaseOpen(false)}
-        onSubmit={handleCreateCase}
-      >
-        <Input
-          label="Номер справи"
-          placeholder="Введіть номер"
-          value={newCaseNumber}
-          onChangeText={setNewCaseNumber}
-        />
+      <>
+        <FormScreenLayout
+          submitLabel="Створити"
+          isSubmitting={isSubmittingCase}
+          onSubmit={handleCreateCase}
+        >
+          <Input
+            label="Номер справи"
+            placeholder="Введіть номер"
+            value={newCaseNumber}
+            onChangeText={setNewCaseNumber}
+          />
 
-        <Input
-          label="Назва справи"
-          placeholder="Назва справи"
-          value={newCaseTitle}
-          onChangeText={setNewCaseTitle}
-        />
+          <Input
+            label="Назва справи"
+            placeholder="Назва справи"
+            value={newCaseTitle}
+            onChangeText={setNewCaseTitle}
+          />
 
-        <SelectDropdown
-          label="Клієнт"
-          placeholder="Оберіть клієнта"
-          value={newCaseClientId}
-          onChange={(clientId) => setNewCaseClientId(clientId)}
-          options={clients.map((c) => ({
-            value: c.id,
-            label: c.name,
-            subtitle: c.email || c.phone || undefined,
-          }))}
-          emptyText="Немає клієнтів. Спочатку додайте клієнта у розділі «Клієнти»."
-        />
+          <VStack space="xs">
+            <Text size="xs" weight="bold" style={{ color: colors.text }}>
+              Клієнт
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setIsClientPickerOpen(true)}
+              style={[
+                styles.clientPickerTrigger,
+                { backgroundColor: colors.inputBg },
+              ]}
+            >
+              <Text
+                size="md"
+                numberOfLines={1}
+                style={{
+                  flex: 1,
+                  color:
+                    selectedClients.length > 0
+                      ? colors.text
+                      : colors.textTertiary,
+                }}
+              >
+                {selectedClients.length > 0
+                  ? selectedClients.map((c) => c.name).join(", ")
+                  : "Оберіть клієнта"}
+              </Text>
+              <ChevronDownIcon size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </VStack>
 
-        <VStack space="xs">
-          <Text size="xs" subtle weight="medium">
-            Категорія справи
-          </Text>
-          <HStack space="xs" style={{ flexWrap: "wrap", gap: 6 }}>
-            {(
-              [
-                "Цивільна",
-                "Господарська",
-                "Кримінальна",
-                "Адміністративна",
-              ] as const
-            ).map((type) => (
-              <Chip
-                key={type}
-                label={type}
-                selected={newCaseType === type}
-                onPress={() => setNewCaseType(type)}
-              />
-            ))}
-          </HStack>
-        </VStack>
-      </FormScreenLayout>
+          <VStack space="xs">
+            <Text size="xs" weight="bold" style={{ color: colors.text }}>
+              Категорія справи
+            </Text>
+            <HStack space="xs" style={{ flexWrap: "wrap", gap: 8 }}>
+              {(
+                [
+                  "Цивільна",
+                  "Господарська",
+                  "Кримінальна",
+                  "Адміністративна",
+                ] as const
+              ).map((type) => {
+                const isSelected = newCaseTypes.includes(type);
+                return (
+                  <Chip
+                    key={type}
+                    label={type}
+                    selected={isSelected}
+                    rightIcon={
+                      isSelected ? (
+                        <CheckIcon size={14} color={colors.textInverse} />
+                      ) : undefined
+                    }
+                    onPress={() => toggleCaseType(type)}
+                  />
+                );
+              })}
+            </HStack>
+          </VStack>
+        </FormScreenLayout>
+
+        <ClientPickerSheet
+          visible={isClientPickerOpen}
+          clients={clients.map((c) => ({ id: c.id, name: c.name }))}
+          selectedIds={newCaseClientIds}
+          onClose={() => setIsClientPickerOpen(false)}
+          onConfirm={setNewCaseClientIds}
+        />
+      </>
     );
   }
 
@@ -797,33 +894,10 @@ export function CasesScreen({
 
     // FORM 2: Edit Case
     if (isEditCaseOpen) {
-      const handleDeleteCase = () => {
-        Alert.alert(
-          "Видалити справу?",
-          "Справу буде переміщено в архів (Soft Delete).",
-          [
-            { text: "Скасувати", style: "cancel" },
-            {
-              text: "Видалити",
-              style: "destructive",
-              onPress: () => {
-                deleteCase(currentCase.id);
-                setIsEditCaseOpen(false);
-                setSelectedCase(null);
-                toast.success("Видалено", "Справу видалено.");
-              },
-            },
-          ]
-        );
-      };
-
       return (
         <FormScreenLayout
           submitLabel="Зберегти"
-          onCancel={() => setIsEditCaseOpen(false)}
           onSubmit={handleSaveEditCase}
-          onDelete={role === "lawyer" ? handleDeleteCase : undefined}
-          deleteLabel="Видалити справу"
         >
           <Input
             label="Номер справи"
@@ -1322,19 +1396,18 @@ export function CasesScreen({
               }
               action={
                 role === "lawyer" ? (
-                  <Button size="md" action="primary" onPress={openDriveModal}>
+                  <PrimaryButton size="md" onPress={openDriveModal}>
                     <ButtonIcon as={PlusIcon} size={16} />
                     <ButtonText>Додати посилання на Google Drive</ButtonText>
-                  </Button>
+                  </PrimaryButton>
                 ) : undefined
               }
             />
           ) : (
             <VStack space="md">
               <HStack space="sm" style={{ alignItems: "center", width: "100%" }}>
-                <Button
+                <PrimaryButton
                   size="lg"
-                  action="primary"
                   style={{ flex: 1 }}
                   onPress={() =>
                     Linking.openURL(currentCase.googleDriveFolderUrl).catch(() =>
@@ -1347,25 +1420,14 @@ export function CasesScreen({
                 >
                   <ButtonIcon as={ExternalLinkIcon} size={18} />
                   <ButtonText>Відкрити Google Drive</ButtonText>
-                </Button>
+                </PrimaryButton>
 
                 {role === "lawyer" && (
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SecondaryCircleButton
+                    size="lg"
                     onPress={openDriveModal}
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 24,
-                      borderWidth: 1,
-                      borderColor: colors.borderStrong,
-                      backgroundColor: colors.bgSecondary,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <EditIcon size={18} color={colors.text} />
-                  </TouchableOpacity>
+                    icon={<EditIcon size={18} color={secondaryCircleIconColor} />}
+                  />
                 )}
               </HStack>
 
@@ -1399,17 +1461,15 @@ export function CasesScreen({
             }
             footer={
               <>
-                <Button
+                <SecondaryButton
                   size="sm"
-                  variant="outline"
-                  action="default"
                   onPress={() => setIsDriveModalOpen(false)}
                 >
                   <ButtonText>Скасувати</ButtonText>
-                </Button>
-                <Button size="sm" action="primary" onPress={handleSaveDriveUrl}>
+                </SecondaryButton>
+                <PrimaryButton size="sm" onPress={handleSaveDriveUrl}>
                   <ButtonText>Зберегти</ButtonText>
-                </Button>
+                </PrimaryButton>
               </>
             }
           >
@@ -1570,10 +1630,8 @@ export function CasesScreen({
                 </VStack>
 
                 {/* Single hearing calendar button */}
-                <Button
+                <SecondaryButton
                   size="sm"
-                  action="primary"
-                  variant="outline"
                   onPress={() => {
                     toast.info("Календар", `Засідання від ${selectedHearing.date} додано в календар!`);
                   }}
@@ -1581,7 +1639,7 @@ export function CasesScreen({
                 >
                   <ButtonIcon as={CalendarIcon} size={16} />
                   <ButtonText>Занести в календар</ButtonText>
-                </Button>
+                </SecondaryButton>
 
                 {role === "lawyer" && (
                   <Button
@@ -1624,21 +1682,14 @@ export function CasesScreen({
           <VStack space="sm">
             {/* Sync all hearings to calendar button */}
             <HStack space="xs" style={styles.hearingsHeaderActions}>
-              <Button
+              <SecondaryButton
                 size="xs"
-                variant="outline"
-                action="default"
                 style={styles.flex1}
                 onPress={handleSyncToCalendar}
               >
-                <HStack space="2xs" style={styles.alignCenter}>
-                  <CalendarIcon
-                    size={14}
-                    color={isDark ? "#529CCA" : "#2383E2"}
-                  />
-                  <ButtonText>Занести в календар</ButtonText>
-                </HStack>
-              </Button>
+                <ButtonIcon as={CalendarIcon} size={14} />
+                <ButtonText>Занести в календар</ButtonText>
+              </SecondaryButton>
             </HStack>
 
             {currentCase.hearings.length === 0 ? (
@@ -1860,9 +1911,8 @@ export function CasesScreen({
             {/* Horizontal section below card: "Встановити оплачено" and "Скасувати" */}
             <HStack space="sm">
               {inv.status !== "Сплачено" && (
-                <Button
+                <PrimaryButton
                   size="sm"
-                  action="positive"
                   style={styles.flex1}
                   onPress={() => {
                     markInvoicePaid(inv.id);
@@ -1870,7 +1920,7 @@ export function CasesScreen({
                   }}
                 >
                   <ButtonText>Встановити оплачено</ButtonText>
-                </Button>
+                </PrimaryButton>
               )}
 
               {inv.status !== "Скасовано" && (
@@ -1923,8 +1973,7 @@ export function CasesScreen({
                   style={[
                     styles.slidingSearchBar,
                     {
-                      backgroundColor: isDark ? "#252525" : "#F7F6F3",
-                      borderColor: "#2383E2",
+                      backgroundColor: colors.inputBg,
                     },
                   ]}
                 >
@@ -1970,8 +2019,8 @@ export function CasesScreen({
                 </TouchableOpacity>
               )}
 
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SecondaryCircleButton
+                size="md"
                 onPress={() => {
                   if (isInvoiceSearchOpen) {
                     setInvoiceSearchQuery("");
@@ -1980,25 +2029,14 @@ export function CasesScreen({
                     setIsInvoiceSearchOpen(true);
                   }
                 }}
-                style={[
-                  styles.circleSearchBtn,
-                  {
-                    backgroundColor: isInvoiceSearchOpen
-                      ? isDark ? "#2F2F2F" : "#E9E9E7"
-                      : isDark ? "#252525" : "#F7F6F3",
-                    borderColor: inputBorder,
-                  },
-                ]}
-              >
-                {isInvoiceSearchOpen ? (
-                  <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
-                ) : (
-                  <SearchIcon
-                    size={18}
-                    color={isDark ? "#9B9B9B" : "#787774"}
-                  />
-                )}
-              </TouchableOpacity>
+                icon={
+                  isInvoiceSearchOpen ? (
+                    <XIcon size={16} color={secondaryCircleIconColor} />
+                  ) : (
+                    <SearchIcon size={16} color={secondaryCircleIconColor} />
+                  )
+                }
+              />
             </HStack>
 
             {/* Expandable status filter chips (no search bar inside) */}
@@ -2195,21 +2233,18 @@ export function CasesScreen({
 
               <HStack space="sm">
                 {taskItem.status === "Очікує погодження" && (
-                  <Button
+                  <PrimaryButton
                     size="sm"
-                    action="positive"
                     style={styles.flex1}
                     onPress={() => approveTask(currentCase.id, taskItem.id)}
                   >
                     <ButtonText>Погодити задачу</ButtonText>
-                  </Button>
+                  </PrimaryButton>
                 )}
 
                 {taskItem.status !== "Виконано" && (
-                  <Button
+                  <SecondaryButton
                     size="sm"
-                    variant="outline"
-                    action="primary"
                     style={styles.flex1}
                     onPress={() => {
                       updateTaskInCase(currentCase.id, taskItem.id, {
@@ -2219,7 +2254,7 @@ export function CasesScreen({
                     }}
                   >
                     <ButtonText>Позначити виконаним</ButtonText>
-                  </Button>
+                  </SecondaryButton>
                 )}
               </HStack>
             </VStack>
@@ -2261,8 +2296,7 @@ export function CasesScreen({
                 style={[
                   styles.slidingSearchBar,
                   {
-                    backgroundColor: isDark ? "#252525" : "#F7F6F3",
-                    borderColor: "#2383E2",
+                    backgroundColor: colors.inputBg,
                   },
                 ]}
               >
@@ -2303,8 +2337,8 @@ export function CasesScreen({
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <SecondaryCircleButton
+              size="md"
               onPress={() => {
                 if (isCaseTaskSearchOpen) {
                   setCaseTaskSearchQuery("");
@@ -2313,22 +2347,14 @@ export function CasesScreen({
                   setIsCaseTaskSearchOpen(true);
                 }
               }}
-              style={[
-                styles.circleSearchBtn,
-                {
-                  backgroundColor: isCaseTaskSearchOpen
-                    ? isDark ? "#2F2F2F" : "#E9E9E7"
-                    : isDark ? "#252525" : "#F7F6F3",
-                  borderColor: inputBorder,
-                },
-              ]}
-            >
-              {isCaseTaskSearchOpen ? (
-                <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
-              ) : (
-                <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
-              )}
-            </TouchableOpacity>
+              icon={
+                isCaseTaskSearchOpen ? (
+                  <XIcon size={16} color={secondaryCircleIconColor} />
+                ) : (
+                  <SearchIcon size={16} color={secondaryCircleIconColor} />
+                )
+              }
+            />
           </HStack>
 
           {/* Expandable Status Filter Panel */}
@@ -2560,17 +2586,15 @@ export function CasesScreen({
               {currentCase.stateUpdatedAt}
             </Text>
             {role === "lawyer" && (
-              <Button
+              <SecondaryButton
                 size="xs"
-                action="default"
-                variant="outline"
                 onPress={() => {
                   setNewStateText(currentCase.currentPublicState);
                   setIsEditStateOpen(true);
                 }}
               >
                 <ButtonText>Оновити стан справи</ButtonText>
-              </Button>
+              </SecondaryButton>
             )}
           </VStack>
         </Card>
@@ -2603,9 +2627,8 @@ export function CasesScreen({
               </Text>
 
               <HStack space="xs" style={styles.actionButtonsRow}>
-                <Button
+                <PrimaryButton
                   size="xs"
-                  action="primary"
                   style={styles.flex1}
                   onPress={() => {
                     if (onOpenChat) {
@@ -2618,16 +2641,12 @@ export function CasesScreen({
                     }
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <ChatIcon size={14} color="#FFFFFF" />
-                    <ButtonText>Чат</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={ChatIcon} size={14} />
+                  <ButtonText>Чат</ButtonText>
+                </PrimaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() => {
                     if (!lawyerProfile.email) return;
@@ -2636,19 +2655,12 @@ export function CasesScreen({
                     );
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <MailIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Email</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={MailIcon} size={14} />
+                  <ButtonText>Email</ButtonText>
+                </SecondaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() => {
                     if (!lawyerProfile.phone) return;
@@ -2657,14 +2669,9 @@ export function CasesScreen({
                     );
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <PhoneIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Дзвінок</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={PhoneIcon} size={14} />
+                  <ButtonText>Дзвінок</ButtonText>
+                </SecondaryButton>
               </HStack>
             </VStack>
           </Card>
@@ -2684,9 +2691,8 @@ export function CasesScreen({
               </Text>
 
               <HStack space="xs" style={styles.actionButtonsRow}>
-                <Button
+                <PrimaryButton
                   size="xs"
-                  action="primary"
                   style={styles.flex1}
                   onPress={() => {
                     if (onOpenChat) {
@@ -2699,16 +2705,12 @@ export function CasesScreen({
                     }
                   }}
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <ChatIcon size={14} color="#FFFFFF" />
-                    <ButtonText>Чат</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={ChatIcon} size={14} />
+                  <ButtonText>Чат</ButtonText>
+                </PrimaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() =>
                     Linking.openURL(`mailto:${currentCase.clientEmail}`).catch(
@@ -2717,19 +2719,12 @@ export function CasesScreen({
                     )
                   }
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <MailIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Email</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={MailIcon} size={14} />
+                  <ButtonText>Email</ButtonText>
+                </SecondaryButton>
 
-                <Button
+                <SecondaryButton
                   size="xs"
-                  variant="outline"
-                  action="default"
                   style={styles.flex1}
                   onPress={() =>
                     Linking.openURL(`tel:${currentCase.clientPhone}`).catch(
@@ -2738,14 +2733,9 @@ export function CasesScreen({
                     )
                   }
                 >
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <PhoneIcon
-                      size={14}
-                      color={isDark ? "#D4D4D4" : "#37352F"}
-                    />
-                    <ButtonText>Дзвінок</ButtonText>
-                  </HStack>
-                </Button>
+                  <ButtonIcon as={PhoneIcon} size={14} />
+                  <ButtonText>Дзвінок</ButtonText>
+                </SecondaryButton>
               </HStack>
             </VStack>
           </Card>
@@ -2766,13 +2756,12 @@ export function CasesScreen({
             <VStack space="sm">
               <HStack style={styles.justifyBetween}>
                 <Heading size="sm">Особисті нотатки</Heading>
-                <Button
+                <PrimaryButton
                   size="xs"
-                  action="primary"
                   onPress={() => setIsAddNoteOpen(true)}
                 >
                   <ButtonText>+ Додати</ButtonText>
-                </Button>
+                </PrimaryButton>
               </HStack>
 
               <VStack space="xs" style={styles.notesStack}>
@@ -2846,8 +2835,7 @@ export function CasesScreen({
             style={[
               styles.slidingSearchBar,
               {
-                backgroundColor: isDark ? "#252525" : "#F7F6F3",
-                borderColor: "#2383E2",
+                backgroundColor: colors.inputBg,
               },
             ]}
           >
@@ -2888,8 +2876,8 @@ export function CasesScreen({
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <SecondaryCircleButton
+          size="md"
           onPress={() => {
             if (isCaseSearchOpen) {
               setCaseSearchQuery("");
@@ -2898,22 +2886,14 @@ export function CasesScreen({
               setIsCaseSearchOpen(true);
             }
           }}
-          style={[
-            styles.circleSearchBtn,
-            {
-              backgroundColor: isCaseSearchOpen
-                ? isDark ? "#2F2F2F" : "#E9E9E7"
-                : isDark ? "#252525" : "#F7F6F3",
-              borderColor: inputBorder,
-            },
-          ]}
-        >
-          {isCaseSearchOpen ? (
-            <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
-          ) : (
-            <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
-          )}
-        </TouchableOpacity>
+          icon={
+            isCaseSearchOpen ? (
+              <XIcon size={16} color={secondaryCircleIconColor} />
+            ) : (
+              <SearchIcon size={16} color={secondaryCircleIconColor} />
+            )
+          }
+        />
       </HStack>
 
       {/* Expandable Status Filter Panel (Only status chips, search is separate) */}
@@ -3065,7 +3045,8 @@ const styles = StyleSheet.create({
   stateSnippet: {
     backgroundColor: "#2383E215",
     padding: 10,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
     marginVertical: 4,
   },
   stateSnippetText: {
@@ -3093,11 +3074,17 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 0,
     alignItems: "flex-start",
     justifyContent: "center",
     gap: 8,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   itemCountBadge: {
     backgroundColor: "#E9E9E718",
@@ -3133,14 +3120,16 @@ const styles = StyleSheet.create({
   paleYellowNotesCard: {
     padding: 14,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
   },
   notesStack: {
     marginTop: 6,
   },
   paleYellowNoteItem: {
     padding: 10,
-    borderRadius: 8,
+    borderRadius: 12,
+    borderCurve: "continuous",
     borderLeftWidth: 3,
     marginVertical: 4,
   },
@@ -3208,7 +3197,8 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
   },
   filterExpandBtn: {
@@ -3218,10 +3208,11 @@ const styles = StyleSheet.create({
   slidingSearchBar: {
     flex: 1,
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 0,
   },
   circleSearchBtn: {
     width: 38,
@@ -3244,7 +3235,8 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
   },
   divider: {
     height: 1,
@@ -3252,7 +3244,19 @@ const styles = StyleSheet.create({
   },
   vkzBox: {
     padding: 10,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
     marginTop: 4,
+  },
+  clientPickerTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    borderWidth: 0,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    paddingHorizontal: 14,
+    minHeight: 46,
   },
 });

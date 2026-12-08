@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Chip } from '../chip';
 import { HStack } from '../hstack';
-import { IconButton } from '../icon-button';
+import { SecondaryCircleButton } from '../button';
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -37,7 +37,8 @@ export function FilterSearchBar<T extends string>({
   onSearchChange,
   searchPlaceholder = 'Пошук...',
 }: FilterSearchBarProps<T>) {
-  const { colors } = useBaseTheme();
+  const { isDark, colors } = useBaseTheme();
+  const circleIconColor = isDark ? '#FFFFFF' : '#191919';
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
@@ -51,7 +52,6 @@ export function FilterSearchBar<T extends string>({
               styles.searchBox,
               {
                 backgroundColor: colors.inputBg,
-                borderColor: colors.accent,
               },
             ]}>
             <SearchIcon size={15} color={colors.textSecondary} />
@@ -82,8 +82,7 @@ export function FilterSearchBar<T extends string>({
           </TouchableOpacity>
         )}
 
-        <IconButton
-          variant={isSearchOpen ? 'subtle' : 'subtle'}
+        <SecondaryCircleButton
           size="md"
           onPress={() => {
             if (isSearchOpen) {
@@ -96,9 +95,9 @@ export function FilterSearchBar<T extends string>({
           }}
           icon={
             isSearchOpen ? (
-              <XIcon size={16} color={colors.text} />
+              <XIcon size={16} color={circleIconColor} />
             ) : (
-              <SearchIcon size={16} color={colors.textSecondary} />
+              <SearchIcon size={16} color={circleIconColor} />
             )
           }
         />
@@ -153,10 +152,11 @@ const styles = StyleSheet.create({
   searchBox: {
     flex: 1,
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    height: 36,
+    borderWidth: 0,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    height: 40,
   },
   searchInput: {
     flex: 1,
@@ -167,8 +167,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    padding: 10,
-    borderRadius: 8,
+    padding: 12,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
 });

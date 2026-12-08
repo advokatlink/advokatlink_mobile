@@ -34,7 +34,7 @@ export function Input({
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {Boolean(label) && (
-        <Text size="xs" weight="medium" subtle style={styles.label}>
+        <Text size="xs" weight="bold" style={[styles.label, { color: colors.text }]}>
           {label}
         </Text>
       )}
@@ -44,7 +44,6 @@ export function Input({
           multiline && styles.multilineContainer,
           {
             backgroundColor: colors.inputBg,
-            borderColor: error ? colors.tags.error.text : colors.borderStrong,
           },
         ]}>
         {leftIcon ? <View style={styles.leftSlot}>{leftIcon}</View> : null}
@@ -79,20 +78,21 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    marginBottom: 5,
+    marginBottom: 6,
   },
   fieldContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 11,
-    minHeight: 42,
+    borderWidth: 0,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    minHeight: 46,
   },
   multilineContainer: {
     alignItems: 'flex-start',
-    paddingVertical: 9,
-    minHeight: 84,
+    paddingVertical: 12,
+    minHeight: 92,
   },
   leftSlot: {
     marginRight: 8,
@@ -103,13 +103,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   multilineInput: {
     textAlignVertical: 'top',
     paddingVertical: 0,
   },
   helper: {
-    marginTop: 4,
+    marginTop: 5,
   },
 });

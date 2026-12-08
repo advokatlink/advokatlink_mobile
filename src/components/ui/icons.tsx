@@ -24,6 +24,7 @@ import {
   Search,
   Settings,
   SquareCheck,
+  Trash2,
   User,
   X,
 } from "lucide-react-native";
@@ -140,4 +141,8 @@ export function EyeIcon({ size = 18, color = "currentColor", strokeWidth = 1.75 
 
 export function EyeOffIcon({ size = 18, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
   return <EyeOff size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
+export function TrashIcon({ size = 16, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <Trash2 size={size} color={color} strokeWidth={strokeWidth} />;
 }

@@ -8,6 +8,7 @@ export interface ChipProps {
   selected?: boolean;
   onPress?: () => void;
   leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   count?: number;
   style?: ViewStyle;
 }
@@ -17,6 +18,7 @@ export function Chip({
   selected = false,
   onPress,
   leftIcon,
+  rightIcon,
   count,
   style,
 }: ChipProps) {
@@ -47,6 +49,7 @@ export function Chip({
         {label}
         {count !== undefined ? ` (${count})` : ''}
       </Text>
+      {rightIcon}
     </Pressable>
   );
 }
@@ -58,7 +61,8 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
   },
 });

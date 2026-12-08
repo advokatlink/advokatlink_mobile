@@ -3,7 +3,6 @@ import {
   Badge,
   BadgeText,
   Box,
-  Button,
   ButtonText,
   Card,
   DatePickerField,
@@ -12,6 +11,8 @@ import {
   HStack,
   Input,
   ModalSheet,
+  PrimaryButton,
+  SecondaryButton,
   SectionHeader,
   Text,
   useBaseTheme,
@@ -366,22 +367,19 @@ export function AccountSettingsScreen({
         title="Редагувати акаунт"
         footer={
           <>
-            <Button
+            <SecondaryButton
               size="sm"
-              variant="outline"
-              action="default"
               onPress={() => setIsEditOpen(false)}
             >
               <ButtonText>Скасувати</ButtonText>
-            </Button>
-            <Button
+            </SecondaryButton>
+            <PrimaryButton
               size="sm"
-              action="primary"
               isLoading={isSavingProfile}
               onPress={() => void handleSaveProfile()}
             >
               <ButtonText>Зберегти</ButtonText>
-            </Button>
+            </PrimaryButton>
           </>
         }
       >
@@ -437,7 +435,8 @@ const styles = StyleSheet.create({
   avatarLarge: {
     width: 64,
     height: 64,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

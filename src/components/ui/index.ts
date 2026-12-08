@@ -19,5 +19,6 @@ export * from './section-header';
 export * from './empty-state';
 export * from './filter-search-bar';
 export * from './select-dropdown';
+export * from './client-picker-sheet';
 export * from './date-picker-field';
 export * from './form-screen-layout';

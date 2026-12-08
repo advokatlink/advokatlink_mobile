@@ -19,6 +19,7 @@ export type ButtonAction =
   | "negative"
   | "default";
 export type ButtonSize = "xs" | "sm" | "md" | "lg" | "xl";
+export type CircleButtonSize = "sm" | "md" | "lg";
 
 interface ButtonContextType {
   variant: ButtonVariant;
@@ -40,52 +41,61 @@ export interface ButtonProps extends Omit<PressableProps, "style"> {
   size?: ButtonSize;
   isDisabled?: boolean;
   isLoading?: boolean;
+  label?: string;
   style?: ViewStyle | ((state: { pressed: boolean }) => ViewStyle);
   children?: React.ReactNode;
 }
 
+export type StandardButtonProps = Omit<ButtonProps, "variant" | "action">;
+
+export interface CircleButtonProps extends Omit<PressableProps, "style"> {
+  size?: CircleButtonSize;
+  isDisabled?: boolean;
+  isLoading?: boolean;
+  icon?: React.ReactNode;
+  style?: ViewStyle | ((state: { pressed: boolean }) => ViewStyle);
+  children?: React.ReactNode;
+}
+
+const IOS_BUTTON_RADIUS = 16;
+
 function getActionPalette(isDark: boolean, action: ButtonAction) {
   const c = getBaseColors(isDark);
 
-  // Strictly monochrome black & white Base button palette
-  const solidInk = {
-    base: isDark ? "#F5F5F4" : "#191919",
-    pressed: isDark ? "#D6D6D3" : "#37352F",
-    border: isDark ? "#F5F5F4" : "#191919",
+  // Dark theme: white fill + dark text; Light theme: dark fill + white text
+  const primaryPalette = {
+    base: isDark ? "#FFFFFF" : "#191919",
+    pressed: isDark ? "#E5E5E5" : "#333333",
+    border: isDark ? "#FFFFFF" : "#191919",
     text: isDark ? "#191919" : "#FFFFFF",
-    outlineText: isDark ? "#F5F5F4" : "#191919",
-    pressedTint: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(25, 25, 25, 0.06)",
+    outlineText: isDark ? "#FFFFFF" : "#191919",
+    pressedTint: isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(25, 25, 25, 0.08)",
   };
 
-  const subtleNeutral = {
-    base: c.bgSecondary,
-    pressed: c.bgTertiary,
-    border: c.borderStrong,
-    text: c.text,
-    outlineText: c.text,
-    pressedTint: c.bgHover,
+  const secondaryPalette = {
+    base: isDark ? "#2F2F2F" : "#191919",
+    pressed: isDark ? "#3D3D3D" : "#333333",
+    border: isDark ? "#FFFFFF" : "#191919",
+    text: "#FFFFFF",
+    outlineText: isDark ? "#FFFFFF" : "#191919",
+    pressedTint: isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(25, 25, 25, 0.08)",
+  };
+
+  const negativePalette = {
+    base: c.tags.error.text,
+    pressed: isDark ? "#E05A50" : "#B83B37",
+    border: c.tags.error.border,
+    text: "#FFFFFF",
+    outlineText: c.tags.error.text,
+    pressedTint: c.tags.error.bg,
   };
 
   return {
-    primary: solidInk,
-    secondary: {
-      base: isDark ? "#2F2F2F" : "#37352F",
-      pressed: isDark ? "#3D3D3D" : "#191919",
-      border: c.borderStrong,
-      text: "#FFFFFF",
-      outlineText: c.text,
-      pressedTint: c.bgHover,
-    },
-    positive: solidInk,
-    negative: {
-      base: isDark ? "#2F2F2F" : "#191919",
-      pressed: isDark ? "#3D3D3D" : "#37352F",
-      border: c.borderStrong,
-      text: "#FFFFFF",
-      outlineText: c.text,
-      pressedTint: c.bgHover,
-    },
-    default: subtleNeutral,
+    primary: primaryPalette,
+    secondary: secondaryPalette,
+    positive: primaryPalette,
+    negative: negativePalette,
+    default: secondaryPalette,
   }[action];
 }
 
@@ -96,6 +106,7 @@ export function Button({
   isDisabled = false,
   isLoading = false,
   disabled,
+  label,
   style,
   children,
   ...props
@@ -106,11 +117,11 @@ export function Button({
   const effectiveDisabled = Boolean(isDisabled || disabled || isLoading);
 
   const sizePaddings = {
-    xs: { height: 30, paddingHorizontal: 10, borderRadius: 6 },
-    sm: { height: 36, paddingHorizontal: 14, borderRadius: 6 },
-    md: { height: 42, paddingHorizontal: 16, borderRadius: 6 },
-    lg: { height: 48, paddingHorizontal: 20, borderRadius: 8 },
-    xl: { height: 52, paddingHorizontal: 24, borderRadius: 8 },
+    xs: { height: 32, paddingHorizontal: 12, borderRadius: IOS_BUTTON_RADIUS },
+    sm: { height: 38, paddingHorizontal: 14, borderRadius: IOS_BUTTON_RADIUS },
+    md: { height: 46, paddingHorizontal: 18, borderRadius: IOS_BUTTON_RADIUS },
+    lg: { height: 50, paddingHorizontal: 20, borderRadius: IOS_BUTTON_RADIUS },
+    xl: { height: 54, paddingHorizontal: 24, borderRadius: IOS_BUTTON_RADIUS },
   }[size];
 
   const spinnerColor =
@@ -135,14 +146,10 @@ export function Button({
 
           if (variant === "solid") {
             bg = pressed ? actionColors.pressed : actionColors.base;
-            if (action === "default") {
-              borderColor = actionColors.border;
-              borderWidth = 1;
-            }
           } else if (variant === "outline") {
             bg = pressed ? actionColors.pressedTint : "transparent";
             borderColor = actionColors.border;
-            borderWidth = 1;
+            borderWidth = 1.5;
           } else if (variant === "link") {
             bg = pressed ? actionColors.pressedTint : "transparent";
           }
@@ -152,6 +159,7 @@ export function Button({
             alignItems: "center",
             justifyContent: "center",
             gap: 6,
+            borderCurve: "continuous",
             opacity: isLoading ? 0.72 : effectiveDisabled ? 0.45 : 1,
             backgroundColor: bg,
             borderColor,
@@ -167,8 +175,152 @@ export function Button({
       >
         {isLoading ? (
           <ActivityIndicator size="small" color={spinnerColor} />
+        ) : label ? (
+          <ButtonText>{label}</ButtonText>
         ) : (
           children
+        )}
+      </Pressable>
+    </ButtonContext.Provider>
+  );
+}
+
+/**
+ * Standard Primary Button (iOS roundedRectangle radius: 16).
+ * Dark theme: white button, dark text. Light theme: dark button, white text.
+ */
+export function PrimaryButton(props: StandardButtonProps) {
+  return <Button variant="solid" action="primary" {...props} />;
+}
+
+/**
+ * Standard Secondary Button (iOS roundedRectangle radius: 16).
+ * Dark theme: white border, white text. Light theme: dark border, dark text.
+ */
+export function SecondaryButton(props: StandardButtonProps) {
+  return <Button variant="outline" action="secondary" {...props} />;
+}
+
+const CIRCLE_SIZES: Record<CircleButtonSize, number> = {
+  sm: 32,
+  md: 36,
+  lg: 44,
+};
+
+/**
+ * Standard Primary Circle Button.
+ * Dark theme: white circle, dark icon/content. Light theme: dark circle, white icon/content.
+ */
+export function PrimaryCircleButton({
+  size = "md",
+  isDisabled = false,
+  isLoading = false,
+  disabled,
+  icon,
+  style,
+  children,
+  ...props
+}: CircleButtonProps) {
+  const { colorMode } = useGluestack();
+  const isDark = colorMode === "dark";
+  const palette = getActionPalette(isDark, "primary");
+  const effectiveDisabled = Boolean(isDisabled || disabled || isLoading);
+  const dimension = CIRCLE_SIZES[size];
+
+  return (
+    <ButtonContext.Provider
+      value={{
+        variant: "solid",
+        action: "primary",
+        size: "md",
+        isDisabled: effectiveDisabled,
+        isLoading,
+      }}
+    >
+      <Pressable
+        disabled={effectiveDisabled}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={({ pressed }) => {
+          const baseStyle: ViewStyle = {
+            width: dimension,
+            height: dimension,
+            borderRadius: dimension / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: pressed ? palette.pressed : palette.base,
+            opacity: isLoading ? 0.72 : effectiveDisabled ? 0.45 : 1,
+          };
+          const userStyle =
+            typeof style === "function" ? style({ pressed }) : style;
+          return [baseStyle, userStyle];
+        }}
+        {...(props as any)}
+      >
+        {isLoading ? (
+          <ActivityIndicator size="small" color={palette.text} />
+        ) : (
+          icon ?? children
+        )}
+      </Pressable>
+    </ButtonContext.Provider>
+  );
+}
+
+/**
+ * Standard Secondary Circle Button.
+ * Dark theme: white border, white icon/content. Light theme: dark border, dark icon/content.
+ */
+export function SecondaryCircleButton({
+  size = "md",
+  isDisabled = false,
+  isLoading = false,
+  disabled,
+  icon,
+  style,
+  children,
+  ...props
+}: CircleButtonProps) {
+  const { colorMode } = useGluestack();
+  const isDark = colorMode === "dark";
+  const palette = getActionPalette(isDark, "secondary");
+  const effectiveDisabled = Boolean(isDisabled || disabled || isLoading);
+  const dimension = CIRCLE_SIZES[size];
+
+  return (
+    <ButtonContext.Provider
+      value={{
+        variant: "outline",
+        action: "secondary",
+        size: "md",
+        isDisabled: effectiveDisabled,
+        isLoading,
+      }}
+    >
+      <Pressable
+        disabled={effectiveDisabled}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={({ pressed }) => {
+          const baseStyle: ViewStyle = {
+            width: dimension,
+            height: dimension,
+            borderRadius: dimension / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: pressed ? palette.pressedTint : "transparent",
+            borderColor: palette.border,
+            borderWidth: 1.5,
+            opacity: isLoading ? 0.72 : effectiveDisabled ? 0.45 : 1,
+          };
+          const userStyle =
+            typeof style === "function" ? style({ pressed }) : style;
+          return [baseStyle, userStyle];
+        }}
+        {...(props as any)}
+      >
+        {isLoading ? (
+          <ActivityIndicator size="small" color={palette.outlineText} />
+        ) : (
+          icon ?? children
         )}
       </Pressable>
     </ButtonContext.Provider>
@@ -187,7 +339,7 @@ export function ButtonText({ style, children, ...props }: ButtonTextProps) {
   const fontSizes = {
     xs: 12,
     sm: 13,
-    md: 14,
+    md: 15,
     lg: 15,
     xl: 16,
   }[size];

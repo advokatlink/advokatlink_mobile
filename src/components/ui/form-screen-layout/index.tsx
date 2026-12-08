@@ -7,7 +7,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Button, ButtonText } from '../button';
+import { Button, ButtonText, PrimaryButton, SecondaryButton } from '../button';
 import { Divider } from '../divider';
 import { HStack } from '../hstack';
 import { Text } from '../text';
@@ -66,26 +66,23 @@ export function FormScreenLayout({
             (onCancel || onSubmit) && (
               <HStack space="sm" style={styles.actionsRow}>
                 {onCancel && (
-                  <Button
+                  <SecondaryButton
                     size="md"
-                    variant="outline"
-                    action="default"
                     style={styles.flex1}
                     isDisabled={isSubmitting}
                     onPress={onCancel}>
                     <ButtonText>{cancelLabel}</ButtonText>
-                  </Button>
+                  </SecondaryButton>
                 )}
                 {onSubmit && (
-                  <Button
+                  <PrimaryButton
                     size="md"
-                    action="primary"
                     style={styles.flex1}
                     isLoading={isSubmitting}
                     isDisabled={isSubmitDisabled}
                     onPress={onSubmit}>
                     <ButtonText>{submitLabel}</ButtonText>
-                  </Button>
+                  </PrimaryButton>
                 )}
               </HStack>
             )

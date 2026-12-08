@@ -3,7 +3,6 @@ import {
   Badge,
   BadgeText,
   Box,
-  Button,
   ButtonText,
   Card,
   Chip,
@@ -12,8 +11,11 @@ import {
   Heading,
   Input,
   HStack,
+  PrimaryButton,
+  SecondaryButton,
+  SecondaryCircleButton,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import {
@@ -239,8 +241,8 @@ export function TasksScreen({
 }: TasksScreenProps) {
   const { cases, proposeTask, approveTask, updateTaskInCase, deleteTaskInCase } = useAppData();
   const { role } = useRole();
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { isDark, colors } = useBaseTheme();
+  const secondaryCircleIconColor = isDark ? "#FFFFFF" : "#191919";
 
   // Top filter & search bar state
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
@@ -424,9 +426,9 @@ export function TasksScreen({
     toast.success("Оновлено", "Дані завдання успішно збережено!");
   };
 
-  const inputBg = isDark ? "#252525" : "#F7F6F3";
-  const inputColor = isDark ? "#E3E3E3" : "#37352F";
-  const inputBorder = isDark ? "#3C3C3C" : "#DFDFDC";
+  const inputBg = colors.inputBg;
+  const inputColor = colors.text;
+  const inputBorder = colors.borderStrong;
 
   // 1. FORM SCREEN: CREATE TASK
   if (isCreatingTask) {
@@ -637,21 +639,18 @@ export function TasksScreen({
           {/* Quick action buttons below card */}
           <HStack space="sm">
             {activeTask.status === "Очікує погодження" && (
-              <Button
+              <PrimaryButton
                 size="sm"
-                action="positive"
                 style={styles.flex1}
                 onPress={() => approveTask(activeTask.caseId, activeTask.id)}
               >
                 <ButtonText>Погодити завдання</ButtonText>
-              </Button>
+              </PrimaryButton>
             )}
 
             {activeTask.status !== "Виконано" && (
-              <Button
+              <SecondaryButton
                 size="sm"
-                variant="outline"
-                action="primary"
                 style={styles.flex1}
                 onPress={() => {
                   updateTaskInCase(activeTask.caseId, activeTask.id, {
@@ -661,7 +660,7 @@ export function TasksScreen({
                 }}
               >
                 <ButtonText>Позначити виконаним</ButtonText>
-              </Button>
+              </SecondaryButton>
             )}
           </HStack>
         </VStack>
@@ -680,8 +679,7 @@ export function TasksScreen({
             style={[
               styles.slidingSearchBar,
               {
-                backgroundColor: isDark ? "#252525" : "#F7F6F3",
-                borderColor: "#2383E2",
+                backgroundColor: colors.inputBg,
               },
             ]}
           >
@@ -721,8 +719,8 @@ export function TasksScreen({
         )}
 
         {/* Right Circular Button: SearchIcon when closed, XIcon when open (resets search & closes field) */}
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <SecondaryCircleButton
+          size="md"
           onPress={() => {
             if (isSearchOpen) {
               setSearchQuery("");
@@ -731,22 +729,14 @@ export function TasksScreen({
               setIsSearchOpen(true);
             }
           }}
-          style={[
-            styles.circleSearchBtn,
-            {
-              backgroundColor: isSearchOpen
-                ? isDark ? "#2F2F2F" : "#E9E9E7"
-                : isDark ? "#252525" : "#F7F6F3",
-              borderColor: inputBorder,
-            },
-          ]}
-        >
-          {isSearchOpen ? (
-            <XIcon size={18} color={isDark ? "#E3E3E3" : "#37352F"} />
-          ) : (
-            <SearchIcon size={18} color={isDark ? "#9B9B9B" : "#787774"} />
-          )}
-        </TouchableOpacity>
+          icon={
+            isSearchOpen ? (
+              <XIcon size={16} color={secondaryCircleIconColor} />
+            ) : (
+              <SearchIcon size={16} color={secondaryCircleIconColor} />
+            )
+          }
+        />
       </HStack>
 
       {/* Expandable Status Filter Panel (Only status chips, search is separate) */}
@@ -840,10 +830,11 @@ const styles = StyleSheet.create({
   slidingSearchBar: {
     flex: 1,
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 0,
   },
   circleSearchBtn: {
     width: 38,
@@ -859,7 +850,8 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
     borderWidth: 1,
   },
   searchInput: {
@@ -872,7 +864,6 @@ const styles = StyleSheet.create({
   },
   taskCard: {
     padding: 14,
-    borderRadius: 8,
   },
   taskTitle: {
     marginTop: 4,
@@ -906,7 +897,6 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     padding: 18,
-    borderRadius: 8,
   },
   divider: {
     height: 1,
@@ -914,7 +904,8 @@ const styles = StyleSheet.create({
   },
   caseBox: {
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 16,
+    borderCurve: "continuous",
     gap: 2,
   },
   alignCenter: {
