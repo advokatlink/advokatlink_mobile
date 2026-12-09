@@ -1,32 +1,44 @@
 import {
   Avatar,
-  Badge,
-  BadgeText,
   ButtonIcon,
   ButtonText,
   Card,
+  Divider,
   Heading,
   HStack,
+  Input,
+  ModalSheet,
+  PopoverMenu,
   PrimaryButton,
+  RelativeTime,
   SecondaryButton,
+  SectionHeader,
   splitFullName,
   Text,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import { ChatIcon, MailIcon, PhoneIcon } from "@/components/ui/icons";
+import { BasePalette } from "@/constants/theme";
+import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { CaseItem, ClientContact } from "@/data/mock-data";
-import React from "react";
+import { Pencil, Scroll, ShieldOff } from "lucide-react-native";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Linking,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  View,
 } from "react-native";
 
 interface ClientDetailScreenProps {
   client: ClientContact;
   cases: CaseItem[];
+  moreTriggerRef?: React.MutableRefObject<(() => void) | null>;
+  onClientBlocked?: () => void;
   onOpenChatWithClient?: (clientId: string) => void;
   onOpenCaseDetail?: (caseId: string) => void;
 }
@@ -34,17 +46,88 @@ interface ClientDetailScreenProps {
 export function ClientDetailScreen({
   client,
   cases,
+  moreTriggerRef,
+  onClientBlocked,
   onOpenChatWithClient,
   onOpenCaseDetail,
 }: ClientDetailScreenProps) {
+  const { updateClientPrivateLabel, manageClientAccess } = useAppData();
+  const { colors } = useBaseTheme();
   const { firstName, lastName } = splitFullName(client.name);
+  const trimmedEmail = client.email?.trim() ?? "";
+  const trimmedPhone = client.phone?.trim() ?? "";
+  const hasEmail = Boolean(trimmedEmail);
+  const hasPhone = Boolean(trimmedPhone);
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLabelModalOpen, setIsLabelModalOpen] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(client.privateLabel ?? "");
+  const [isSavingLabel, setIsSavingLabel] = useState(false);
+
+  const openLabelModal = useCallback(() => {
+    setDraftLabel(client.privateLabel ?? "");
+    setIsLabelModalOpen(true);
+  }, [client.privateLabel]);
+
+  const handleBlockClient = useCallback(() => {
+    Alert.alert(
+      "Обмежити доступ?",
+      `Клієнт ${client.name} втратить доступ до кабінету та справ у цьому просторі.`,
+      [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Обмежити доступ",
+          style: "destructive",
+          onPress: async () => {
+            const res = await manageClientAccess(client.id, "block");
+            if (res.error) {
+              toast.error("Помилка", res.error);
+              return;
+            }
+            toast.success(
+              "Доступ обмежено",
+              `Доступ для ${client.name} закрито`,
+            );
+            onClientBlocked?.();
+          },
+        },
+      ],
+    );
+  }, [client.id, client.name, manageClientAccess, onClientBlocked]);
+
+  useEffect(() => {
+    if (!moreTriggerRef) return;
+    moreTriggerRef.current = () => {
+      setIsMenuOpen(true);
+    };
+  }, [moreTriggerRef]);
+
+  const handleSavePrivateLabel = async () => {
+    if (isSavingLabel) return;
+    setIsSavingLabel(true);
+    try {
+      const trimmed = draftLabel.trim();
+      const result = await updateClientPrivateLabel(client.id, trimmed);
+      if (result.error) {
+        toast.error("Помилка", result.error);
+        return;
+      }
+      setIsLabelModalOpen(false);
+      toast.success(
+        "Збережено",
+        trimmed ? "Приватний підпис оновлено" : "Приватний підпис видалено",
+      );
+    } finally {
+      setIsSavingLabel(false);
+    }
+  };
 
   const clientCases = cases.filter(
     (c) =>
       c.clientId === client.id ||
       c.clientIds.includes(client.id) ||
       c.clientName.toLowerCase() === client.name.toLowerCase() ||
-      (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber)
+      (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber),
   );
 
   return (
@@ -52,145 +135,251 @@ export function ClientDetailScreen({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <VStack space="md">
-        <Card variant="elevated" style={styles.clientCard}>
-          <VStack space="sm">
-            <HStack space="sm" style={styles.clientHeader}>
-              <Avatar
-                firstName={firstName}
-                lastName={lastName}
-                size={46}
-                colorIndex={client.avatarColorIndex}
-              />
-              <VStack space="2xs" style={styles.flex1}>
-                <Heading size="md">{client.name}</Heading>
-                <Text size="xs" subtle>
-                  Клієнт
-                </Text>
-              </VStack>
-            </HStack>
+      <VStack space="lg">
+        {/* 1. CLIENT HEADER */}
+        <HStack space="md" style={styles.clientHeader}>
+          <Avatar
+            firstName={firstName}
+            lastName={lastName}
+            size={64}
+            colorIndex={client.avatarColorIndex}
+          />
+          <VStack space="2xs" style={styles.flex1}>
+            <Heading size="lg" weight="bold">
+              {client.name}
+            </Heading>
+            {client.privateLabel ? (
+              <Text size="sm" subtle>
+                {client.privateLabel}
+              </Text>
+            ) : null}
+          </VStack>
+        </HStack>
 
-            <VStack space="xs" style={styles.contactDetails}>
-              <HStack space="xs" style={styles.infoRow}>
-                <Text size="xs" subtle weight="semibold">
-                  Телефон:
+        <HStack space="md" style={styles.actionButtonsRow}>
+          <PrimaryButton
+            size="md"
+            style={styles.flex1}
+            onPress={() => {
+              if (onOpenChatWithClient) {
+                onOpenChatWithClient(client.id);
+              } else {
+                toast.info("Чат", `Відкриття чату з ${client.name}`);
+              }
+            }}
+          >
+            <ButtonIcon as={ChatIcon} size={14} />
+            <ButtonText>Чат</ButtonText>
+          </PrimaryButton>
+
+          <SecondaryButton
+            size="md"
+            style={styles.flex1}
+            isDisabled={!hasEmail}
+            onPress={() => {
+              if (!hasEmail) {
+                toast.error("Помилка", "Email не вказано");
+                return;
+              }
+              Linking.openURL(`mailto:${trimmedEmail}`).catch(() =>
+                toast.error("Помилка", "Не вдалося відкрити поштовий клієнт"),
+              );
+            }}
+          >
+            <ButtonIcon as={MailIcon} size={14} />
+            <ButtonText>Email</ButtonText>
+          </SecondaryButton>
+
+          <SecondaryButton
+            size="md"
+            style={styles.flex1}
+            isDisabled={!hasPhone}
+            onPress={() => {
+              if (!hasPhone) {
+                toast.error("Помилка", "Телефон не вказано");
+                return;
+              }
+              Linking.openURL(`tel:${trimmedPhone}`).catch(() =>
+                toast.error("Помилка", "Не вдалося здійснити дзвінок"),
+              );
+            }}
+          >
+            <ButtonIcon as={PhoneIcon} size={14} />
+            <ButtonText>Дзвінок</ButtonText>
+          </SecondaryButton>
+        </HStack>
+
+        {/* 2. CONTACT INFO */}
+        <VStack space="xs">
+          <SectionHeader title="Контактна інформація" />
+          <Card variant="elevated" style={styles.contactCard}>
+            <VStack space="sm">
+              <HStack style={styles.infoRow}>
+                <HStack space="sm" style={styles.alignCenter}>
+                  <PhoneIcon size={16} color={colors.textSecondary} />
+                  <Text size="sm" subtle>
+                    Телефон
+                  </Text>
+                </HStack>
+                <Text size="sm" weight="semibold">
+                  {client.phone || "Не вказано"}
                 </Text>
-                <Text size="xs">{client.phone || "Не вказано"}</Text>
               </HStack>
-              <HStack space="xs" style={styles.infoRow}>
-                <Text size="xs" subtle weight="semibold">
-                  Email:
+
+              <Divider />
+
+              <HStack style={styles.infoRow}>
+                <HStack space="sm" style={styles.alignCenter}>
+                  <MailIcon size={16} color={colors.textSecondary} />
+                  <Text size="sm" subtle>
+                    Email
+                  </Text>
+                </HStack>
+                <Text size="sm" weight="semibold">
+                  {client.email || "Не вказано"}
                 </Text>
-                <Text size="xs">{client.email || "Не вказано"}</Text>
               </HStack>
             </VStack>
+          </Card>
+        </VStack>
 
-            <HStack space="xs" style={styles.actionButtonsRow}>
-              <PrimaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (onOpenChatWithClient) {
-                    onOpenChatWithClient(client.id);
-                  } else {
-                    toast.info("Чат", `Відкриття чату з ${client.name}`);
-                  }
-                }}
-              >
-                <ButtonIcon as={ChatIcon} size={14} />
-                <ButtonText>Чат</ButtonText>
-              </PrimaryButton>
-
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (!client.email) {
-                    toast.error("Помилка", "Email не вказано");
-                    return;
-                  }
-                  Linking.openURL(`mailto:${client.email}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося відкрити поштовий клієнт")
-                  );
-                }}
-              >
-                <ButtonIcon as={MailIcon} size={14} />
-                <ButtonText>Email</ButtonText>
-              </SecondaryButton>
-
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (!client.phone) {
-                    toast.error("Помилка", "Телефон не вказано");
-                    return;
-                  }
-                  Linking.openURL(`tel:${client.phone}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося здійснити дзвінок")
-                  );
-                }}
-              >
-                <ButtonIcon as={PhoneIcon} size={14} />
-                <ButtonText>Дзвінок</ButtonText>
-              </SecondaryButton>
-            </HStack>
-          </VStack>
-        </Card>
-
+        {/* 3. CLIENT CASES */}
         <VStack space="xs">
-          <Heading size="xs" style={styles.sectionTitle}>
-            Справи клієнта ({clientCases.length})
-          </Heading>
+          <SectionHeader title={`Справи клієнта (${clientCases.length})`} />
 
           {clientCases.length === 0 ? (
             <Card variant="elevated">
-              <Text size="xs" subtle>
+              <Text size="sm" subtle style={styles.emptyText}>
                 У цього клієнта ще немає закріплених справ.
               </Text>
             </Card>
           ) : (
-            clientCases.map((c) => (
-              <TouchableOpacity
-                key={c.id}
-                activeOpacity={0.7}
-                onPress={() => {
-                  if (onOpenCaseDetail) {
-                    onOpenCaseDetail(c.id);
-                  }
-                }}
-              >
-                <Card variant="elevated" style={styles.caseCard}>
-                  <VStack space="xs">
-                    <HStack style={styles.justifyBetween}>
-                      <Text
-                        size="xs"
-                        weight="bold"
-                        style={{ color: "#2383E2" }}
-                      >
-                        Справа № {c.caseNumber}
-                      </Text>
-                      <Badge action={c.status === "Відкрита" ? "info" : "muted"}>
-                        <BadgeText
-                          action={c.status === "Відкрита" ? "info" : "muted"}
-                        >
-                          {c.status}
-                        </BadgeText>
-                      </Badge>
-                    </HStack>
-                    <Text size="sm" weight="semibold">
-                      {c.title}
-                    </Text>
-                    <Text size="2xs" subtle numberOfLines={2}>
-                      {c.currentPublicState}
-                    </Text>
-                  </VStack>
-                </Card>
-              </TouchableOpacity>
-            ))
+            <VStack space="md">
+              {clientCases.map((c) => {
+                const isArchived = c.status === "Закрита";
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    activeOpacity={0.7}
+                    onPress={() => onOpenCaseDetail?.(c.id)}
+                  >
+                    <Card
+                      variant="elevated"
+                      style={[
+                        styles.caseCard,
+                        isArchived && styles.archivedCard,
+                      ]}
+                    >
+                      <VStack space="xs">
+                        <View style={styles.caseNumberRow}>
+                          <Scroll size={14} color={BasePalette.dark.accent} />
+                          <Text
+                            size="xs"
+                            weight="semibold"
+                            style={{ color: BasePalette.dark.accent }}
+                          >
+                            № {c.caseNumber}
+                          </Text>
+                          <Text style={styles.time} size="xs">
+                            • Оновлено
+                          </Text>
+                          <RelativeTime
+                            date={c.stateUpdatedAtIso ?? c.stateUpdatedAt}
+                            prefix=""
+                            style={styles.time}
+                            size="xs"
+                          />
+                        </View>
+                        <View
+                          style={[
+                            styles.caseDivider,
+                            { backgroundColor: colors.borderStrong },
+                          ]}
+                        />
+
+                        <Heading size="md">{c.title}</Heading>
+
+                        {Boolean(c.currentPublicState) && (
+                          <Text
+                            size="xs"
+                            subtle
+                            numberOfLines={2}
+                            style={styles.stateText}
+                          >
+                            {c.currentPublicState}
+                          </Text>
+                        )}
+                      </VStack>
+                    </Card>
+                  </TouchableOpacity>
+                );
+              })}
+            </VStack>
           )}
         </VStack>
       </VStack>
+
+      <PopoverMenu
+        visible={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+        title="Клієнт"
+        items={[
+          {
+            id: "private-label",
+            label: client.privateLabel
+              ? "Змінити приватний підпис"
+              : "Додати приватний підпис",
+            iconComponent: Pencil,
+            onPress: openLabelModal,
+          },
+          {
+            id: "block-access",
+            label: "Обмежити доступ",
+            iconComponent: ShieldOff,
+            destructive: true,
+            onPress: handleBlockClient,
+          },
+        ]}
+      />
+
+      <ModalSheet
+        visible={isLabelModalOpen}
+        onClose={() => setIsLabelModalOpen(false)}
+        title={
+          client.privateLabel
+            ? "Редагувати приватний підпис"
+            : "Додати приватний підпис"
+        }
+        footer={
+          <>
+            <SecondaryButton
+              size="sm"
+              onPress={() => setIsLabelModalOpen(false)}
+            >
+              <ButtonText>Скасувати</ButtonText>
+            </SecondaryButton>
+            <PrimaryButton
+              size="sm"
+              isLoading={isSavingLabel}
+              onPress={() => void handleSavePrivateLabel()}
+            >
+              <ButtonText>Зберегти</ButtonText>
+            </PrimaryButton>
+          </>
+        }
+      >
+        <Text size="xs" subtle>
+          Цей підпис бачите тільки ви. Залиште поле порожнім, щоб видалити
+          підпис.
+        </Text>
+        <Input
+          label="Приватний підпис"
+          placeholder="Наприклад: Директор, рекомендація від..."
+          maxLength={200}
+          value={draftLabel}
+          onChangeText={setDraftLabel}
+        />
+      </ModalSheet>
     </ScrollView>
   );
 }
@@ -198,40 +387,58 @@ export function ClientDetailScreen({
 const styles = StyleSheet.create({
   container: {
     padding: 16,
-    paddingBottom: 32,
-  },
-  clientCard: {
-    padding: 16,
+    paddingBottom: 40,
   },
   clientHeader: {
     alignItems: "center",
+    paddingVertical: 4,
   },
-  contactDetails: {
-    marginTop: 6,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(150,150,150,0.15)",
+  contactCard: {
+    padding: 16,
   },
-  infoRow: {
+  alignCenter: {
     alignItems: "center",
   },
+  infoRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 3,
+  },
   actionButtonsRow: {
-    marginTop: 10,
+    marginTop: 6,
     width: "100%",
   },
   flex1: {
     flex: 1,
   },
-  sectionTitle: {
-    marginTop: 12,
-    marginBottom: 4,
+  emptyText: {
+    textAlign: "center",
+    paddingVertical: 12,
   },
   caseCard: {
-    padding: 14,
+    padding: 16,
+  },
+  archivedCard: {
+    opacity: 0.75,
+  },
+  caseNumberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  time: {
+    fontWeight: "bold",
+    opacity: 0.35,
+  },
+  caseDivider: {
+    height: 1,
+    width: "100%",
+    opacity: 0.5,
+    marginTop: 8,
     marginBottom: 8,
   },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
+  stateText: {
+    lineHeight: 18,
+    marginBottom: 4,
   },
 });

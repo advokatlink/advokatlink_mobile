@@ -212,6 +212,7 @@ export function mapNoteRow(row: DbTables["case_notes"]["Row"]): CaseNote {
     id: row.id,
     text: row.content,
     createdAt: formatIsoDateTime(row.created_at),
+    updatedAtIso: row.updated_at ?? row.created_at,
   };
 }
 
@@ -296,6 +297,9 @@ export function mapMessageRow(
     senderAvatarColorIndex: sender?.avatar_color_index,
     text: row.body,
     timestamp: formatIsoTime(row.created_at),
+    createdAtIso: row.created_at,
+    editedAt: row.edited_at ? formatIsoTime(row.edited_at) : undefined,
+    editedAtIso: row.edited_at ?? undefined,
     isRead: Boolean(row.read_at),
   };
 }

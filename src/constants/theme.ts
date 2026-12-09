@@ -48,23 +48,23 @@ export const BasePalette = {
   },
   dark: {
     // Surfaces
-    bg: '#191919',
-    bgSecondary: '#222222',
-    bgTertiary: '#2C2C2C',
-    bgHover: '#2E2E2E',
-    card: '#242424',
-    cardSubtle: '#222222',
-    inputBg: '#121212',
+    bg: '#0B0C0E',
+    bgSecondary: '#121417',
+    bgTertiary: '#1C1F24',
+    bgHover: '#22252C',
+    card: '#16181C',
+    cardSubtle: '#131519',
+    inputBg: '#16181C',
 
     // Borders
-    border: '#2F2F2F',
-    borderStrong: '#3C3C3C',
+    border: '#22252A',
+    borderStrong: '#2E3239',
 
     // Text
     text: '#E3E3E3',
     textSecondary: '#9B9B9B',
     textTertiary: '#6B6B6B',
-    textInverse: '#191919',
+    textInverse: '#0B0C0E',
 
     // Brand / Accent
     accent: '#529CCA',

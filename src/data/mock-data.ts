@@ -5,7 +5,7 @@ export interface TimelineEvent {
   createdAtIso?: string;
   title: string;
   description: string;
-  type: "case" | "hearing" | "invoice" | "task" | "message" | "system";
+  type: "case" | "hearing" | "invoice" | "task" | "note" | "message" | "system";
   lawyerOnly?: boolean;
   caseId?: string;
   clientId?: string;
@@ -72,6 +72,7 @@ export interface CaseNote {
   id: string;
   text: string;
   createdAt: string;
+  updatedAtIso?: string;
 }
 
 export interface CaseDocument {
@@ -90,6 +91,7 @@ export interface CaseClientSummary {
   phone: string;
   email: string;
   avatarColorIndex?: number;
+  privateLabel?: string;
 }
 
 export interface CaseItem {
@@ -124,6 +126,9 @@ export interface ChatMessage {
   senderAvatarColorIndex?: number;
   text: string;
   timestamp: string;
+  createdAtIso?: string;
+  editedAt?: string;
+  editedAtIso?: string;
   isRead: boolean;
 }
 
@@ -133,7 +138,9 @@ export interface ClientContact {
   phone: string;
   email: string;
   avatarColorIndex?: number;
+  privateLabel?: string;
   activeCaseNumber: string;
+  closedCasesCount?: number;
   unreadCount: number;
   lastMessage: string;
   lastMessageTime: string;

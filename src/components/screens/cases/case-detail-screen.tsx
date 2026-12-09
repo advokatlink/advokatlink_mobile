@@ -1,42 +1,37 @@
 import {
-  Avatar,
   Badge,
   BadgeText,
   Box,
   ButtonIcon,
   ButtonText,
   Card,
+  ClientCard,
   Heading,
   HStack,
-  PrimaryButton,
   RelativeTime,
-  SecondaryButton,
-  splitFullName,
   SubtleButton,
+  SubtleCircleButton,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
 import {
   CalendarIcon,
-  ChatIcon,
   CheckSquareIcon,
   EditIcon,
   FileTextIcon,
-  MailIcon,
-  PhoneIcon,
+  PlusIcon,
   ReceiptIcon,
 } from "@/components/ui/icons";
 import { BasePalette } from "@/constants/theme";
 import { useRole } from "@/context/role-context";
-import { toast } from "@/context/toast-context";
 import { CaseItem } from "@/data/mock-data";
 import { RefreshCcwDot, Scroll } from "lucide-react-native";
 import {
-  Linking,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -44,25 +39,59 @@ export type CaseSectionTab = "docs" | "hearings" | "invoices" | "tasks";
 
 interface CaseDetailScreenProps {
   caseItem: CaseItem;
-  invoicesCount: number;
+  invoicesCount?: number;
   onSelectSubScreen: (tab: CaseSectionTab) => void;
   onEditPublicState: () => void;
   onAddNote: () => void;
   onEditNote: (note: { id: string; text: string }) => void;
   onOpenChat?: (clientId: string, caseId: string) => void;
+  onOpenClientDetail?: (clientId: string, caseId: string) => void;
 }
+
+const CASE_TYPE_BADGE_ACTION: Record<
+  CaseItem["caseType"],
+  "purple" | "warning" | "error" | "yellow"
+> = {
+  Цивільна: "purple",
+  Господарська: "warning",
+  Кримінальна: "error",
+  Адміністративна: "yellow",
+};
 
 export function CaseDetailScreen({
   caseItem,
-  invoicesCount,
   onSelectSubScreen,
   onEditPublicState,
   onAddNote,
   onEditNote,
   onOpenChat,
+  onOpenClientDetail,
 }: CaseDetailScreenProps) {
   const { role, user, lawyerProfile } = useRole();
   const { isDark, colors } = useBaseTheme();
+  const { width: screenWidth } = useWindowDimensions();
+
+  const clientsList =
+    caseItem.clients.length > 0
+      ? caseItem.clients
+      : [
+          {
+            id: caseItem.clientId,
+            name: caseItem.clientName,
+            phone: caseItem.clientPhone,
+            email: caseItem.clientEmail,
+            avatarColorIndex: undefined,
+            privateLabel: undefined,
+          },
+        ];
+
+  const clientCardWidth =
+    clientsList.length > 1
+      ? Math.max(200, Math.min(screenWidth - 120, 232))
+      : Math.min(256, screenWidth - 32);
+
+  const categoryBadgeAction =
+    CASE_TYPE_BADGE_ACTION[caseItem.caseType] ?? "muted";
 
   return (
     <ScrollView
@@ -88,6 +117,19 @@ export function CaseDetailScreen({
         </HStack>
 
         <Heading size="xl">{caseItem.title}</Heading>
+
+        {caseItem.caseType ? (
+          <HStack space="xs" style={styles.categoryBadgesRow}>
+            <Badge action={categoryBadgeAction} style={styles.categoryBadge}>
+              <BadgeText
+                action={categoryBadgeAction}
+                style={styles.categoryBadgeText}
+              >
+                {caseItem.caseType}
+              </BadgeText>
+            </Badge>
+          </HStack>
+        ) : null}
       </VStack>
 
       {/* 3. PUBLIC CASE STATE */}
@@ -128,102 +170,87 @@ export function CaseDetailScreen({
         </VStack>
       </VStack>
 
-      {/* 2. SECTION CARDS ROW */}
-      <HStack space="xs" style={styles.sectionButtonsRow}>
-        <TouchableOpacity
-          onPress={() => onSelectSubScreen("docs")}
-          activeOpacity={0.7}
-          style={[styles.sectionButton, { backgroundColor: colors.card }]}
-        >
-          <HStack style={styles.caseButtons}>
-            <Box style={styles.caseButtonIcon}>
-              <FileTextIcon size={24} color={isDark ? "#9B9B9B" : "#787774"} />
+      {/* 2. SECTION CARDS 2x2 GRID */}
+      <VStack space="sm" style={styles.sectionButtonsGrid}>
+        <HStack space="sm" style={styles.sectionButtonsRow}>
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("docs")}
+            activeOpacity={0.7}
+            style={[styles.sectionButton, { backgroundColor: colors.card }]}
+          >
+            <Box
+              style={[
+                styles.caseButtonIcon,
+                { backgroundColor: colors.tags.info.bg },
+              ]}
+            >
+              <FileTextIcon size={26} color={colors.tags.info.text} />
             </Box>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {caseItem.documents.length}
-              </Text>
-            </View>
-          </HStack>
-          <HStack>
-            <Text size="xs" weight="medium">
+            <Text size="sm" weight="semibold">
               Документи
             </Text>
-          </HStack>
-        </TouchableOpacity>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => onSelectSubScreen("hearings")}
-          activeOpacity={0.7}
-          style={[styles.sectionButton, { backgroundColor: colors.card }]}
-        >
-          <HStack style={styles.caseButtons}>
-            <Box style={styles.caseButtonIcon}>
-              <CalendarIcon size={24} color={isDark ? "#9B9B9B" : "#787774"} />
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("hearings")}
+            activeOpacity={0.7}
+            style={[styles.sectionButton, { backgroundColor: colors.card }]}
+          >
+            <Box
+              style={[
+                styles.caseButtonIcon,
+                { backgroundColor: colors.tags.purple.bg },
+              ]}
+            >
+              <CalendarIcon size={26} color={colors.tags.purple.text} />
             </Box>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {caseItem.hearings.length}
-              </Text>
-            </View>
-          </HStack>
-          <HStack>
-            <Text size="xs" weight="medium">
+            <Text size="sm" weight="semibold">
               Засідання
             </Text>
-          </HStack>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </HStack>
 
-        <TouchableOpacity
-          onPress={() => onSelectSubScreen("invoices")}
-          activeOpacity={0.7}
-          style={[styles.sectionButton, { backgroundColor: colors.card }]}
-        >
-          <HStack style={styles.caseButtons}>
-            <Box style={styles.caseButtonIcon}>
-              <ReceiptIcon size={24} color={isDark ? "#9B9B9B" : "#787774"} />
+        <HStack space="sm" style={styles.sectionButtonsRow}>
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("invoices")}
+            activeOpacity={0.7}
+            style={[styles.sectionButton, { backgroundColor: colors.card }]}
+          >
+            <Box
+              style={[
+                styles.caseButtonIcon,
+                { backgroundColor: colors.tags.success.bg },
+              ]}
+            >
+              <ReceiptIcon size={26} color={colors.tags.success.text} />
             </Box>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {invoicesCount}
-              </Text>
-            </View>
-          </HStack>
-          <HStack>
-            <Text size="xs" weight="medium">
+            <Text size="sm" weight="semibold">
               Рахунки
             </Text>
-          </HStack>
-        </TouchableOpacity>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => onSelectSubScreen("tasks")}
-          activeOpacity={0.7}
-          style={[styles.sectionButton, { backgroundColor: colors.card }]}
-        >
-          <HStack style={styles.caseButtons}>
-            <Box style={styles.caseButtonIcon}>
-              <CheckSquareIcon
-                size={24}
-                color={isDark ? "#9B9B9B" : "#787774"}
-              />
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("tasks")}
+            activeOpacity={0.7}
+            style={[styles.sectionButton, { backgroundColor: colors.card }]}
+          >
+            <Box
+              style={[
+                styles.caseButtonIcon,
+                { backgroundColor: colors.tags.warning.bg },
+              ]}
+            >
+              <CheckSquareIcon size={26} color={colors.tags.warning.text} />
             </Box>
-            <View style={styles.itemCountBadge}>
-              <Text size="2xs" weight="bold" style={styles.itemCountText}>
-                {caseItem.tasks.length}
-              </Text>
-            </View>
-          </HStack>
-          <HStack>
-            <Text size="xs" weight="medium">
+            <Text size="sm" weight="semibold">
               Задачі
             </Text>
-          </HStack>
-        </TouchableOpacity>
-      </HStack>
+          </TouchableOpacity>
+        </HStack>
+      </VStack>
 
       {/* 4. CLIENT / LAWYER CARD */}
-      <HStack>
+      <HStack style={styles.sectionLabelRow}>
         <Text size="xs">
           {role === "client"
             ? "Адвокат"
@@ -234,229 +261,120 @@ export function CaseDetailScreen({
       </HStack>
 
       {role === "client" ? (
-        <Card variant="elevated" style={styles.clientSectionCard}>
-          <VStack space="sm">
-            <HStack space="sm" style={styles.alignCenter}>
-              <Avatar
-                {...splitFullName(lawyerProfile.name)}
-                size={40}
-                colorIndex={lawyerProfile.avatarColorIndex}
-              />
-              <Text size="md" weight="semibold">
-                {lawyerProfile.name}
-              </Text>
-            </HStack>
-            <Text size="xs" subtle>
-              Тел: {lawyerProfile.phone ?? "Не вказано"} •{" "}
-              {lawyerProfile.email ?? "Не вказано"}
-            </Text>
-
-            <HStack space="xs" style={styles.actionButtonsRow}>
-              <PrimaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (onOpenChat) {
-                    onOpenChat(
-                      user?.id || caseItem.clientId || "",
-                      caseItem.id,
-                    );
-                  } else {
-                    toast.info("Чат", "Перехід у розділ повідомлень");
-                  }
-                }}
-              >
-                <ButtonIcon as={ChatIcon} size={14} />
-                <ButtonText>Чат</ButtonText>
-              </PrimaryButton>
-
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (!lawyerProfile.email) return;
-                  Linking.openURL(`mailto:${lawyerProfile.email}`).catch(() =>
-                    toast.error(
-                      "Помилка",
-                      "Не вдалося відкрити поштовий клієнт",
-                    ),
-                  );
-                }}
-              >
-                <ButtonIcon as={MailIcon} size={14} />
-                <ButtonText>Email</ButtonText>
-              </SecondaryButton>
-
-              <SecondaryButton
-                size="xs"
-                style={styles.flex1}
-                onPress={() => {
-                  if (!lawyerProfile.phone) return;
-                  Linking.openURL(`tel:${lawyerProfile.phone}`).catch(() =>
-                    toast.error("Помилка", "Не вдалося здійснити дзвінок"),
-                  );
-                }}
-              >
-                <ButtonIcon as={PhoneIcon} size={14} />
-                <ButtonText>Дзвінок</ButtonText>
-              </SecondaryButton>
-            </HStack>
-          </VStack>
-        </Card>
+        <ClientCard
+          name={lawyerProfile.name}
+          phone={lawyerProfile.phone}
+          email={lawyerProfile.email}
+          avatarColorIndex={lawyerProfile.avatarColorIndex}
+          onChatPress={
+            onOpenChat
+              ? () =>
+                  onOpenChat(user?.id || caseItem.clientId || "", caseItem.id)
+              : undefined
+          }
+          style={styles.clientSectionCard}
+        />
       ) : (
-        <VStack space="sm" style={{ marginBottom: 14 }}>
-          {(caseItem.clients.length > 0
-            ? caseItem.clients
-            : [
-                {
-                  id: caseItem.clientId,
-                  name: caseItem.clientName,
-                  phone: caseItem.clientPhone,
-                  email: caseItem.clientEmail,
-                },
-              ]
-          ).map((client) => (
-            <Card
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.clientsScrollView}
+          contentContainerStyle={styles.clientsScrollContent}
+        >
+          {clientsList.map((client) => (
+            <ClientCard
               key={client.id}
-              variant="elevated"
-              style={styles.clientItemCard}
-            >
-              <VStack space="sm">
-                <HStack space="sm" style={styles.alignCenter}>
-                  <Avatar
-                    {...splitFullName(client.name)}
-                    size={40}
-                    colorIndex={client.avatarColorIndex}
-                  />
-                  <Text size="md" weight="semibold" style={styles.flex1}>
-                    {client.name}
-                  </Text>
-                </HStack>
-                <Text size="xs" subtle>
-                  Тел: {client.phone || "Не вказано"} •{" "}
-                  {client.email || "Не вказано"}
-                </Text>
-
-                <HStack space="xs" style={styles.actionButtonsRow}>
-                  <PrimaryButton
-                    size="xs"
-                    style={styles.flex1}
-                    onPress={() => {
-                      if (onOpenChat) {
-                        onOpenChat(client.id || user?.id || "", caseItem.id);
-                      } else {
-                        toast.info("Чат", "Перехід у розділ повідомлень");
-                      }
-                    }}
-                  >
-                    <ButtonIcon as={ChatIcon} size={14} />
-                    <ButtonText>Чат</ButtonText>
-                  </PrimaryButton>
-
-                  <SecondaryButton
-                    size="xs"
-                    style={styles.flex1}
-                    onPress={() => {
-                      if (!client.email) {
-                        toast.error("Помилка", "Email не вказано");
-                        return;
-                      }
-                      Linking.openURL(`mailto:${client.email}`).catch(() =>
-                        toast.error(
-                          "Помилка",
-                          "Не вдалося відкрити поштовий клієнт",
-                        ),
-                      );
-                    }}
-                  >
-                    <ButtonIcon as={MailIcon} size={14} />
-                    <ButtonText>Email</ButtonText>
-                  </SecondaryButton>
-
-                  <SecondaryButton
-                    size="xs"
-                    style={styles.flex1}
-                    onPress={() => {
-                      if (!client.phone) {
-                        toast.error("Помилка", "Телефон не вказано");
-                        return;
-                      }
-                      Linking.openURL(`tel:${client.phone}`).catch(() =>
-                        toast.error("Помилка", "Не вдалося здійснити дзвінок"),
-                      );
-                    }}
-                  >
-                    <ButtonIcon as={PhoneIcon} size={14} />
-                    <ButtonText>Дзвінок</ButtonText>
-                  </SecondaryButton>
-                </HStack>
-              </VStack>
-            </Card>
+              name={client.name}
+              phone={client.phone}
+              email={client.email}
+              avatarColorIndex={client.avatarColorIndex}
+              privateLabel={client.privateLabel}
+              onPress={
+                client.id && onOpenClientDetail
+                  ? () => onOpenClientDetail(client.id, caseItem.id)
+                  : undefined
+              }
+              onChatPress={
+                onOpenChat
+                  ? () => onOpenChat(client.id || user?.id || "", caseItem.id)
+                  : undefined
+              }
+              style={{ width: clientCardWidth }}
+            />
           ))}
-        </VStack>
+        </ScrollView>
       )}
 
       {/* 5. PERSONAL NOTES */}
       {role === "lawyer" && (
-        <Card
-          variant="elevated"
-          style={[
-            styles.paleYellowNotesCard,
-            {
-              backgroundColor: isDark ? "#372E20" : "#FBF3DB",
-              borderColor: isDark ? "#4B3F2B" : "#EEDCA3",
-            },
-          ]}
-        >
-          <VStack space="sm">
-            <HStack style={styles.justifyBetween}>
-              <Heading size="sm">Особисті нотатки</Heading>
-              <PrimaryButton size="xs" onPress={onAddNote}>
-                <ButtonText>+ Додати</ButtonText>
-              </PrimaryButton>
-            </HStack>
+        <VStack space="sm" style={styles.notesSection}>
+          <HStack style={styles.sectionLabelRow}>
+            <Text size="xs">
+              {caseItem.notes.length > 0
+                ? `Особисті нотатки (${caseItem.notes.length})`
+                : "Особисті нотатки"}
+            </Text>
+          </HStack>
 
-            <VStack space="xs" style={styles.notesStack}>
-              {caseItem.notes.length === 0 ? (
-                <Text size="xs" subtle>
-                  Особистих нотаток по цій справі ще немає.
-                </Text>
-              ) : (
-                caseItem.notes.map((note) => (
-                  <Box
-                    key={note.id}
-                    style={[
-                      styles.paleYellowNoteItem,
-                      {
-                        backgroundColor: isDark ? "#372E20" : "#FBF3DB",
-                        borderLeftColor: "#CB912F",
-                      },
-                    ]}
-                  >
-                    <HStack style={styles.justifyBetween}>
-                      <VStack space="2xs" style={styles.flex1}>
-                        <Text size="xs" style={styles.noteText}>
-                          {note.text}
-                        </Text>
-                        <Text size="2xs" subtle style={styles.noteDate}>
-                          {note.createdAt}
-                        </Text>
-                      </VStack>
+          {caseItem.notes.length === 0 ? (
+            <Text size="xs" subtle>
+              Особистих нотаток по цій справі ще немає.
+            </Text>
+          ) : (
+            <VStack space="sm">
+              {caseItem.notes.map((note) => (
+                <Card
+                  key={note.id}
+                  variant="elevated"
+                  style={[
+                    styles.paleYellowNoteCard,
+                    {
+                      backgroundColor: isDark ? "#372E20" : "#FBF3DB",
+                      borderColor: isDark ? "#4B3F2B" : "#EEDCA3",
+                    },
+                  ]}
+                >
+                  <HStack space="sm" style={styles.noteCardRow}>
+                    <VStack space="2xs" style={styles.flex1}>
+                      <Text size="xs" style={styles.noteText}>
+                        {note.text}
+                      </Text>
+                      <RelativeTime
+                        date={note.updatedAtIso ?? note.createdAt}
+                        prefix="Оновлено"
+                        size="2xs"
+                        subtle
+                        style={styles.noteDate}
+                      />
+                    </VStack>
 
-                      <TouchableOpacity
-                        onPress={() => onEditNote(note)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        style={styles.editNoteBtn}
-                      >
-                        <EditIcon size={14} color="#2383E2" />
-                      </TouchableOpacity>
-                    </HStack>
-                  </Box>
-                ))
-              )}
+                    <SubtleCircleButton
+                      size="sm"
+                      accessibilityLabel="Редагувати нотатку"
+                      style={({ pressed }) => ({
+                        backgroundColor: isDark
+                          ? pressed
+                            ? "#5A4B34"
+                            : "#483C29"
+                          : pressed
+                            ? "#EBD9A8"
+                            : "#F3E5BC",
+                      })}
+                      onPress={() => onEditNote(note)}
+                    >
+                      <ButtonIcon as={EditIcon} size={14} />
+                    </SubtleCircleButton>
+                  </HStack>
+                </Card>
+              ))}
             </VStack>
-          </VStack>
-        </Card>
+          )}
+
+          <SubtleButton size="sm" onPress={onAddNote}>
+            <ButtonIcon as={PlusIcon} size={14} />
+            <ButtonText>Додати нотатку</ButtonText>
+          </SubtleButton>
+        </VStack>
       )}
     </ScrollView>
   );
@@ -472,49 +390,64 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 12,
   },
+  categoryBadgesRow: {
+    flexWrap: "wrap",
+    marginTop: 4,
+  },
+  categoryBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  categoryBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
   caseNumberText: {
     color: BasePalette.dark.accent,
   },
+  sectionButtonsGrid: {
+    width: "100%",
+    marginBottom: 18,
+  },
   sectionButtonsRow: {
     width: "100%",
-    marginBottom: 12,
   },
   sectionButton: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 18,
     borderCurve: "continuous",
     borderWidth: 0,
     alignItems: "flex-start",
     justifyContent: "center",
-    gap: 8,
+    gap: 12,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 2,
   },
-  caseButtons: {
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-  },
   caseButtonIcon: {
-    padding: 8,
-    borderRadius: 100,
-    backgroundColor: "#ffffff1f",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  itemCountBadge: {
-    backgroundColor: "#E9E9E718",
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 10,
-    alignSelf: "flex-start",
-    alignItems: "flex-start",
+  sectionLabelRow: {
+    marginBottom: 8,
   },
-  itemCountText: {
-    color: "#9B9A97",
+  clientsScrollView: {
+    marginHorizontal: -16,
+    marginBottom: 14,
+  },
+  clientsScrollContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    gap: 12,
+    alignItems: "stretch",
   },
 
   stateCard: {
@@ -525,47 +458,28 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   clientSectionCard: {
-    padding: 14,
     marginBottom: 14,
+    width: 256,
+    maxWidth: "100%",
   },
-  clientItemCard: {
-    padding: 14,
+  notesSection: {
+    marginTop: 4,
   },
-  actionButtonsRow: {
-    marginTop: 8,
-    width: "100%",
-  },
-  paleYellowNotesCard: {
+  paleYellowNoteCard: {
     padding: 14,
     borderWidth: 1,
     borderRadius: 16,
     borderCurve: "continuous",
   },
-  notesStack: {
-    marginTop: 6,
-  },
-  paleYellowNoteItem: {
-    padding: 10,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    borderLeftWidth: 3,
-    marginVertical: 4,
+  noteCardRow: {
+    alignItems: "flex-start",
+    width: "100%",
   },
   noteText: {
     lineHeight: 18,
   },
   noteDate: {
     marginTop: 4,
-  },
-  editNoteBtn: {
-    padding: 6,
-    marginLeft: 8,
-    alignSelf: "center",
-  },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
   },
   alignCenter: {
     alignItems: "center",

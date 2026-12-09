@@ -1,7 +1,6 @@
 import { useAppData } from "@/context/app-data-context";
 import { ClientContact } from "@/data/mock-data";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert } from "react-native";
 import { ClientDetailScreen } from "./clients/client-detail-screen";
 import { ClientsListScreen } from "./clients/clients-list-screen";
 import { CreateClientScreen } from "./clients/create-client-screen";
@@ -30,29 +29,27 @@ export function ClientsScreen({
   moreTriggerRef,
   addTriggerRef,
 }: ClientsScreenProps) {
-  const { clients, cases } = useAppData();
+  const { clients, cases, archivedCases } = useAppData();
 
   const [isCreatingClient, setIsCreatingClient] = useState(false);
-  const [selectedClient, setSelectedClient] = useState<ClientContact | null>(
-    () => {
-      if (initialSelectedClientId) {
-        return clients.find((c) => c.id === initialSelectedClientId) ?? null;
-      }
-      return null;
-    }
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(
+    () => initialSelectedClientId ?? null
   );
+  const selectedClient = selectedClientId
+    ? clients.find((c) => c.id === selectedClientId) ?? null
+    : null;
 
   const handleBackToList = useCallback(() => {
     if (isCreatingClient) {
       setIsCreatingClient(false);
       return true;
     }
-    if (selectedClient) {
-      setSelectedClient(null);
+    if (selectedClientId) {
+      setSelectedClientId(null);
       return true;
     }
     return false;
-  }, [isCreatingClient, selectedClient]);
+  }, [isCreatingClient, selectedClientId]);
 
   useEffect(() => {
     onClientNavChange?.({
@@ -78,24 +75,10 @@ export function ClientsScreen({
   }, [addTriggerRef, selectedClient, isCreatingClient]);
 
   useEffect(() => {
-    if (moreTriggerRef) {
-      moreTriggerRef.current = selectedClient
-        ? () => {
-            Alert.alert(
-              selectedClient.name,
-              `Тел: ${selectedClient.phone}\nEmail: ${selectedClient.email}`,
-              [
-                {
-                  text: "Написати в чат",
-                  onPress: () => onOpenChatWithClient?.(selectedClient.id),
-                },
-                { text: "Закрити", style: "cancel" },
-              ]
-            );
-          }
-        : null;
+    if (moreTriggerRef && !selectedClient) {
+      moreTriggerRef.current = null;
     }
-  }, [moreTriggerRef, selectedClient, onOpenChatWithClient]);
+  }, [moreTriggerRef, selectedClient]);
 
   if (isCreatingClient) {
     return (
@@ -111,6 +94,8 @@ export function ClientsScreen({
       <ClientDetailScreen
         client={selectedClient}
         cases={cases}
+        moreTriggerRef={moreTriggerRef}
+        onClientBlocked={() => setSelectedClientId(null)}
         onOpenChatWithClient={onOpenChatWithClient}
         onOpenCaseDetail={onOpenCaseDetail}
       />
@@ -121,7 +106,8 @@ export function ClientsScreen({
     <ClientsListScreen
       clients={clients}
       cases={cases}
-      onSelectClient={setSelectedClient}
+      archivedCases={archivedCases}
+      onSelectClient={(client: ClientContact) => setSelectedClientId(client.id)}
     />
   );
 }

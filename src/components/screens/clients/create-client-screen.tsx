@@ -19,6 +19,7 @@ export function CreateClientScreen({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [privateLabel, setPrivateLabel] = useState("");
 
   const handleSubmit = async () => {
     if (isSubmitting) return;
@@ -32,6 +33,7 @@ export function CreateClientScreen({
         name: name.trim(),
         phone: phone.trim(),
         email: email.trim(),
+        privateLabel: privateLabel.trim() || undefined,
       });
       if (result.error) {
         toast.error("Помилка", result.error);
@@ -93,6 +95,13 @@ export function CreateClientScreen({
         autoCapitalize="none"
         value={email}
         onChangeText={setEmail}
+      />
+      <Input
+        label="Приватний підпис (бачите тільки ви)"
+        placeholder="Наприклад: Директор, рекомендація від..."
+        maxLength={200}
+        value={privateLabel}
+        onChangeText={setPrivateLabel}
       />
     </FormScreenLayout>
   );

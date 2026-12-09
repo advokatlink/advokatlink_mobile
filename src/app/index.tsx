@@ -23,6 +23,24 @@ import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
 import { ActivityIndicator, SafeAreaView, StyleSheet, View } from "react-native";
 
+function pluralizeUk(
+  count: number,
+  one: string,
+  few: string,
+  many: string
+): string {
+  const abs = Math.abs(count);
+  const mod10 = abs % 10;
+  const mod100 = abs % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return `${count} ${one}`;
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} ${few}`;
+  }
+  return `${count} ${many}`;
+}
+
 export default function AppMainScreen() {
   const {
     role,
@@ -34,7 +52,7 @@ export default function AppMainScreen() {
     isLocked,
     resetRole,
   } = useRole();
-  const { clients } = useAppData();
+  const { clients, cases, archivedCases, invoices, services } = useAppData();
   const { isDark, colors } = useBaseTheme();
 
   // Active bottom tab
@@ -61,6 +79,11 @@ export default function AppMainScreen() {
   // Selected client ID to restore when returning from chat to client details
   const [selectedClientIdForClientsTab, setSelectedClientIdForClientsTab] =
     useState<string | null>(null);
+  // Track if client detail was opened from a case so Back returns to that case
+  const [clientReturnContext, setClientReturnContext] = useState<{
+    from: "cases";
+    caseId: string;
+  } | null>(null);
 
   // Sub-navigation state for cases
   const [caseNav, setCaseNav] = useState<CaseNavState>({
@@ -110,6 +133,7 @@ export default function AppMainScreen() {
     setIsAccountSettingsOpen(false);
     setClientNav({ clientName: null });
     setSelectedClientIdForClientsTab(null);
+    setClientReturnContext(null);
     setChatReturnContext(null);
     if (newTab !== "cases") {
       setSelectedCaseIdFromTimeline(null);
@@ -149,8 +173,9 @@ export default function AppMainScreen() {
 
   // If authenticated (real Supabase or Demo), onboarded, and unlocked, show the 5-tab application view
   if (role && !needsInvite && !isLocked && onboardingStep === "none") {
-    // Determine Header properties: Title, showBack, onBack, rightAction, onRightPress
+    // Determine Header properties: Title, subtitle, showBack, onBack, rightAction, onRightPress
     let headerTitle = APP_NAME;
+    let headerSubtitle: string | undefined = undefined;
     let showBack = false;
     let onBackAction: (() => void) | undefined = undefined;
     let leftAction: HeaderLeftAction = "none";
@@ -170,12 +195,21 @@ export default function AppMainScreen() {
       onRightPress = () => setIsAccountSettingsOpen(true);
     } else if (activeTab === "messages") {
       if (activeChatClientId) {
+        const activeChatClient = clients.find(
+          (c) => c.id === activeChatClientId
+        );
         if (role === "client") {
           headerTitle = lawyerProfile.name || "Адвокат";
         } else {
-          const client = clients.find((c) => c.id === activeChatClientId);
-          headerTitle = client ? client.name : "Чат";
+          headerTitle = activeChatClient ? activeChatClient.name : "Чат";
         }
+        const messagesCount = activeChatClient?.messages.length ?? 0;
+        headerSubtitle = pluralizeUk(
+          messagesCount,
+          "повідомлення",
+          "повідомлення",
+          "повідомлень"
+        );
         showBack = true;
         onBackAction = () => {
           if (chatReturnContext?.from === "cases") {
@@ -196,6 +230,13 @@ export default function AppMainScreen() {
         };
       } else {
         headerTitle = "Повідомлення";
+        const dialogsCount = role === "client" ? 1 : clients.length;
+        headerSubtitle = pluralizeUk(
+          dialogsCount,
+          "діалог",
+          "діалоги",
+          "діалогів"
+        );
       }
       rightAction = "none";
     } else if (activeTab === "cases") {
@@ -221,6 +262,46 @@ export default function AppMainScreen() {
           tasks: caseNav.detailType === "task" ? "Деталі задачі" : "Задачі",
         };
         headerTitle = subTitles[caseNav.subScreen] ?? "Справа";
+        if (!caseNav.detailType) {
+          const activeCase = [...cases, ...archivedCases].find(
+            (c) => c.id === caseNav.caseId
+          );
+          if (caseNav.subScreen === "docs") {
+            headerSubtitle = pluralizeUk(
+              activeCase?.documents.length ?? 0,
+              "документ",
+              "документи",
+              "документів"
+            );
+          } else if (caseNav.subScreen === "hearings") {
+            headerSubtitle = pluralizeUk(
+              activeCase?.hearings.length ?? 0,
+              "засідання",
+              "засідання",
+              "засідань"
+            );
+          } else if (caseNav.subScreen === "invoices") {
+            const caseInvoicesCount = invoices.filter(
+              (inv) => inv.caseId === caseNav.caseId
+            ).length;
+            headerSubtitle = pluralizeUk(
+              caseInvoicesCount,
+              "рахунок",
+              "рахунки",
+              "рахунків"
+            );
+          } else if (caseNav.subScreen === "tasks") {
+            const caseTasksCount = (activeCase?.tasks ?? []).filter(
+              (t) => !(role === "client" && t.isInternal)
+            ).length;
+            headerSubtitle = pluralizeUk(
+              caseTasksCount,
+              "задача",
+              "задачі",
+              "задач"
+            );
+          }
+        }
         showBack = true;
         onBackAction = () => {
           if (caseNavBackRef.current) {
@@ -260,9 +341,7 @@ export default function AppMainScreen() {
           rightAction = "none";
         }
       } else if (caseNav.caseTitle) {
-        headerTitle = caseNav.caseNumber
-          ? `Справа № ${caseNav.caseNumber}`
-          : "Справа";
+        headerTitle = "Деталі справи";
         showBack = true;
         onBackAction = () => {
           setSelectedCaseIdFromTimeline(null);
@@ -275,6 +354,7 @@ export default function AppMainScreen() {
           role === "lawyer" ? () => caseHeaderActionRef.current?.() : undefined;
       } else {
         headerTitle = role === "lawyer" ? "Справи" : "Мої справи";
+        headerSubtitle = pluralizeUk(cases.length, "справа", "справи", "справ");
         rightAction = role === "lawyer" ? "add" : "none";
         onRightPress =
           role === "lawyer" ? () => caseHeaderActionRef.current?.() : undefined;
@@ -288,9 +368,18 @@ export default function AppMainScreen() {
         };
         rightAction = "none";
       } else if (clientNav.clientName) {
-        headerTitle = clientNav.clientName;
+        headerTitle = "Клієнт";
         showBack = true;
         onBackAction = () => {
+          if (clientReturnContext?.from === "cases") {
+            const targetCaseId = clientReturnContext.caseId;
+            setClientReturnContext(null);
+            setSelectedClientIdForClientsTab(null);
+            setClientNav({ clientName: null });
+            setSelectedCaseIdFromTimeline(targetCaseId);
+            setActiveTab("cases");
+            return;
+          }
           setSelectedClientIdForClientsTab(null);
           if (clientNavBackRef.current) {
             clientNavBackRef.current();
@@ -300,6 +389,12 @@ export default function AppMainScreen() {
         onRightPress = () => clientMoreActionRef.current?.();
       } else {
         headerTitle = "Клієнти";
+        headerSubtitle = pluralizeUk(
+          clients.length,
+          "клієнт",
+          "клієнти",
+          "клієнтів"
+        );
         rightAction = "add";
         onRightPress = () => clientAddActionRef.current?.();
       }
@@ -329,11 +424,29 @@ export default function AppMainScreen() {
         onRightPress = () => tasksHeaderActionRef.current?.();
       } else {
         headerTitle = "Завдання";
+        const totalTasksCount = cases.reduce(
+          (acc, c) =>
+            acc +
+            c.tasks.filter((t) => !(role === "client" && t.isInternal)).length,
+          0
+        );
+        headerSubtitle = pluralizeUk(
+          totalTasksCount,
+          "завдання",
+          "завдання",
+          "завдань"
+        );
         rightAction = "add";
         onRightPress = () => tasksHeaderActionRef.current?.();
       }
     } else if (activeTab === "invoices") {
       headerTitle = "Рахунки";
+      headerSubtitle = pluralizeUk(
+        invoices.length,
+        "рахунок",
+        "рахунки",
+        "рахунків"
+      );
       rightAction = "none";
     } else if (activeTab === "services") {
       if (servicesNav.mode === "create") {
@@ -360,6 +473,12 @@ export default function AppMainScreen() {
         onRightPress = () => servicesHeaderActionRef.current?.();
       } else {
         headerTitle = "Послуги";
+        headerSubtitle = pluralizeUk(
+          services.length,
+          "послуга",
+          "послуги",
+          "послуг"
+        );
         rightAction = "add";
         onRightPress = () => servicesHeaderActionRef.current?.();
       }
@@ -372,6 +491,7 @@ export default function AppMainScreen() {
         {/* Global Native-style Status/Header bar extending to top */}
         <AppHeader
           title={headerTitle}
+          subtitle={headerSubtitle}
           showBack={showBack}
           onBack={onBackAction}
           leftAction={leftAction}
@@ -417,6 +537,11 @@ export default function AppMainScreen() {
                     setSelectedCaseIdFromTimeline(caseId);
                     setActiveTab("messages");
                   }}
+                  onOpenClientDetail={(clientId, caseId) => {
+                    setSelectedClientIdForClientsTab(clientId);
+                    setClientReturnContext({ from: "cases", caseId });
+                    setActiveTab("clients");
+                  }}
                   initialSelectedCaseId={selectedCaseIdFromTimeline}
                   onCaseNavChange={setCaseNav}
                   activeCaseNavRef={caseNavBackRef}
@@ -433,6 +558,7 @@ export default function AppMainScreen() {
                     setActiveTab("messages");
                   }}
                   onOpenCaseDetail={(caseId) => {
+                    setClientReturnContext(null);
                     setSelectedCaseIdFromTimeline(caseId);
                     setActiveTab("cases");
                   }}

@@ -4,7 +4,7 @@ import { getBaseColors } from '@/constants/theme';
 import { useGluestack } from '../gluestack-ui-provider';
 
 export interface BadgeProps extends ViewProps {
-  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple';
+  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple' | 'yellow';
   variant?: 'solid' | 'outline';
 }
 
@@ -37,7 +37,7 @@ export function Badge({
 }
 
 export interface BadgeTextProps extends RNTextProps {
-  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple';
+  action?: 'info' | 'success' | 'warning' | 'error' | 'muted' | 'purple' | 'yellow';
 }
 
 export function BadgeText({

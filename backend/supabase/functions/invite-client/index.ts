@@ -8,6 +8,7 @@ interface InviteClientPayload {
   client_name: string;
   client_email: string;
   client_phone?: string;
+  client_private_label?: string;
   expires_in_days?: number;
 }
 
@@ -27,6 +28,7 @@ Deno.serve(async (req: Request) => {
     const clientName = body.client_name?.trim();
     const clientEmail = body.client_email?.trim().toLowerCase();
     const clientPhone = body.client_phone?.trim() ?? null;
+    const clientPrivateLabel = body.client_private_label?.trim() || null;
     const expiresDays = Math.min(Math.max(Number(body.expires_in_days ?? 7), 1), 30);
 
     if (!workspaceId || !clientName || !clientEmail || !clientEmail.includes("@")) {
@@ -71,6 +73,26 @@ Deno.serve(async (req: Request) => {
     );
     if (memberErr) {
       return errorResponse(`Failed to add client to workspace: ${memberErr.message}`, 500);
+    }
+
+    // 2b. Save optional lawyer-only private label for this client
+    if (clientPrivateLabel) {
+      const { error: labelErr } = await admin
+        .from("client_private_labels")
+        .upsert(
+          {
+            workspace_id: workspaceId,
+            client_id: userId,
+            private_label: clientPrivateLabel.slice(0, 200),
+          },
+          { onConflict: "workspace_id,client_id" }
+        );
+      if (labelErr) {
+        return errorResponse(
+          `Failed to save client private label: ${labelErr.message}`,
+          500
+        );
+      }
     }
 
     // 3. Revoke previous pending invites and record new invite

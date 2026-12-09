@@ -123,13 +123,23 @@ interface AppDataContextType {
     text: string,
     senderRole: "lawyer" | "client"
   ) => void;
+  editMessage: (
+    clientId: string,
+    messageId: string,
+    text: string
+  ) => Promise<{ error?: string }>;
   markDialogRead: (clientId: string) => void;
   addClient: (client: {
     name: string;
     phone: string;
     email: string;
+    privateLabel?: string;
     activeCaseNumber?: string;
   }) => Promise<InviteClientResult>;
+  updateClientPrivateLabel: (
+    clientId: string,
+    privateLabel: string
+  ) => Promise<{ error?: string }>;
   manageClientAccess: (
     clientId: string,
     action: "block" | "restore"
@@ -185,7 +195,8 @@ function sortCasesByStateUpdatedDesc(items: CaseItem[]): CaseItem[] {
 function buildCaseClients(
   primaryClientId: string,
   extraClientIds: string[],
-  profileMap: Map<string, DbTables["profiles"]["Row"]>
+  profileMap: Map<string, DbTables["profiles"]["Row"]>,
+  privateLabelByClient?: Map<string, string>
 ): {
   clientId: string;
   clientIds: string[];
@@ -205,6 +216,7 @@ function buildCaseClients(
       phone: p?.phone ?? "",
       email: p?.email ?? "",
       avatarColorIndex: p?.avatar_color_index ?? undefined,
+      privateLabel: privateLabelByClient?.get(id),
     };
   });
   const primary = clients[0];
@@ -226,7 +238,9 @@ async function fetchWorkspaceSnapshot(
   const [
     membersRes,
     profilesRes,
+    privateLabelsRes,
     casesRes,
+    closedCasesRes,
     caseClientsRes,
     notesRes,
     docsRes,
@@ -243,6 +257,15 @@ async function fetchWorkspaceSnapshot(
       .eq("workspace_id", workspaceId)
       .eq("is_active", true),
     supabase.from("profiles").select("*"),
+    role === "lawyer"
+      ? supabase
+          .from("client_private_labels")
+          .select("*")
+          .eq("workspace_id", workspaceId)
+      : Promise.resolve({
+          data: [] as DbTables["client_private_labels"]["Row"][],
+          error: null,
+        }),
     supabase
       .from("cases")
       .select("*")
@@ -251,6 +274,12 @@ async function fetchWorkspaceSnapshot(
       .eq("status", "open")
       .order("public_state_updated_at", { ascending: false })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("cases")
+      .select("id, client_id")
+      .eq("workspace_id", workspaceId)
+      .eq("is_active", true)
+      .eq("status", "closed"),
     supabase
       .from("case_clients")
       .select("*")
@@ -309,6 +338,7 @@ async function fetchWorkspaceSnapshot(
 
   const members = membersRes.data ?? [];
   const profiles = profilesRes.data ?? [];
+  const privateLabelRows = privateLabelsRes.data ?? [];
   const caseRows = casesRes.data ?? [];
   const caseClientRows = caseClientsRes.data ?? [];
   const noteRows = notesRes.data ?? [];
@@ -322,6 +352,11 @@ async function fetchWorkspaceSnapshot(
 
   const profileMap = new Map<string, DbTables["profiles"]["Row"]>(
     profiles.map((p) => [p.id, p])
+  );
+  const privateLabelByClient = new Map<string, string>(
+    privateLabelRows
+      .filter((row) => row.private_label.trim().length > 0)
+      .map((row) => [row.client_id, row.private_label.trim()])
   );
   const caseMap = new Map<string, DbTables["cases"]["Row"]>(
     caseRows.map((c) => [c.id, c])
@@ -376,12 +411,28 @@ async function fetchWorkspaceSnapshot(
     caseClientIdsByCase.set(cc.case_id, arr);
   }
 
+  const closedCasesCountByClient = new Map<string, number>();
+  for (const closedCase of closedCasesRes.data ?? []) {
+    const clientIds = new Set<string>([
+      closedCase.client_id,
+      ...(caseClientIdsByCase.get(closedCase.id) ?? []),
+    ]);
+    for (const cid of clientIds) {
+      if (!cid) continue;
+      closedCasesCountByClient.set(
+        cid,
+        (closedCasesCountByClient.get(cid) ?? 0) + 1
+      );
+    }
+  }
+
   const mappedCases: CaseItem[] = caseRows.map((c) => {
     const notes = notesByCase.get(c.id) ?? [];
     const clientInfo = buildCaseClients(
       c.client_id,
       caseClientIdsByCase.get(c.id) ?? [],
-      profileMap
+      profileMap,
+      privateLabelByClient
     );
     return {
       id: c.id,
@@ -443,7 +494,9 @@ async function fetchWorkspaceSnapshot(
       phone: profile?.phone ?? "",
       email: profile?.email ?? "",
       avatarColorIndex: profile?.avatar_color_index ?? undefined,
+      privateLabel: privateLabelByClient.get(m.user_id),
       activeCaseNumber: clientCase?.case_number ?? "",
+      closedCasesCount: closedCasesCountByClient.get(m.user_id) ?? 0,
       unreadCount: msgBucket?.unreadForMe ?? 0,
       lastMessage: lastMsg?.text ?? "",
       lastMessageTime: lastMsg?.timestamp ?? "",
@@ -488,6 +541,7 @@ async function fetchArchivedCases(
 
   const [
     profilesRes,
+    privateLabelsRes,
     caseClientsRes,
     notesRes,
     docsRes,
@@ -496,6 +550,15 @@ async function fetchArchivedCases(
     invoicesRes,
   ] = await Promise.all([
     supabase.from("profiles").select("*"),
+    role === "lawyer"
+      ? supabase
+          .from("client_private_labels")
+          .select("*")
+          .eq("workspace_id", workspaceId)
+      : Promise.resolve({
+          data: [] as DbTables["client_private_labels"]["Row"][],
+          error: null,
+        }),
     supabase
       .from("case_clients")
       .select("*")
@@ -544,6 +607,11 @@ async function fetchArchivedCases(
 
   const profileMap = new Map<string, DbTables["profiles"]["Row"]>(
     (profilesRes.data ?? []).map((p) => [p.id, p])
+  );
+  const privateLabelByClient = new Map<string, string>(
+    (privateLabelsRes.data ?? [])
+      .filter((row) => row.private_label.trim().length > 0)
+      .map((row) => [row.client_id, row.private_label.trim()])
   );
 
   const notesByCase = new Map<string, CaseNote[]>();
@@ -596,7 +664,8 @@ async function fetchArchivedCases(
     const clientInfo = buildCaseClients(
       c.client_id,
       caseClientIdsByCase.get(c.id) ?? [],
-      profileMap
+      profileMap,
+      privateLabelByClient
     );
     return {
       id: c.id,
@@ -853,11 +922,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const nowStr = `${new Date().toISOString().split("T")[0]} ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+    const nowIso = new Date().toISOString();
+    const nowStr = `${nowIso.split("T")[0]} ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
     const newNote: CaseNote = {
       id: `note-${Date.now()}`,
       text: noteText,
       createdAt: nowStr,
+      updatedAtIso: nowIso,
     };
     setDemoCases((prev) =>
       prev.map((c) =>
@@ -874,7 +945,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addDemoTimelineEvent({
       title: `Додано нову особисту нотатку по справі № ${targetCase?.caseNumber ?? ""}`,
       description: noteText,
-      type: "task",
+      type: "note",
       lawyerOnly: true,
       caseId,
       clientId: targetCase?.clientId,
@@ -894,7 +965,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     addDemoTimelineEvent({
       title: "Оновлено внутрішні нотатки адвоката",
       description: "Додано нові відомості або правову позицію.",
-      type: "task",
+      type: "note",
       lawyerOnly: true,
       caseId,
     });
@@ -918,13 +989,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const nowIso = new Date().toISOString();
     setDemoCases((prev) =>
       prev.map((c) =>
         c.id === caseId
           ? {
               ...c,
               notes: c.notes.map((n) =>
-                n.id === noteId ? { ...n, text: newText } : n
+                n.id === noteId
+                  ? { ...n, text: newText, updatedAtIso: nowIso }
+                  : n
               ),
             }
           : c
@@ -1641,6 +1715,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       senderName: senderRole === "lawyer" ? "Адвокат" : "Клієнт",
       text,
       timestamp: timeStr,
+      createdAtIso: now.toISOString(),
       isRead: false,
     };
     setDemoClients((prev) =>
@@ -1666,6 +1741,62 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       type: "message",
       clientId,
     });
+  };
+
+  const editMessage = async (
+    clientId: string,
+    messageId: string,
+    text: string
+  ): Promise<{ error?: string }> => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      return { error: "Повідомлення не може бути порожнім" };
+    }
+
+    if (isLiveMode && workspaceId && user) {
+      const { error } = await supabase.rpc("edit_message", {
+        p_message_id: messageId,
+        p_body: trimmed,
+      });
+      if (error) {
+        if (error.message.includes("Edit window expired")) {
+          return {
+            error: "Повідомлення можна редагувати лише протягом 10 хвилин",
+          };
+        }
+        handleDbError("editMessage", error);
+        return { error: "Не вдалося відредагувати повідомлення" };
+      }
+      invalidateWorkspace();
+      return {};
+    }
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const editedIso = now.toISOString();
+
+    setDemoClients((prev) =>
+      prev.map((cl) => {
+        if (cl.id !== clientId) return cl;
+        const updatedMessages = cl.messages.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                text: trimmed,
+                editedAt: timeStr,
+                editedAtIso: editedIso,
+              }
+            : m
+        );
+        const lastMsg = updatedMessages[updatedMessages.length - 1];
+        return {
+          ...cl,
+          lastMessage: lastMsg?.text ?? cl.lastMessage,
+          messages: updatedMessages,
+        };
+      })
+    );
+    return {};
   };
 
   const markDialogRead = (clientId: string) => {
@@ -1695,6 +1826,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           client_name: newClient.name,
           client_email: newClient.email,
           client_phone: newClient.phone || undefined,
+          client_private_label: newClient.privateLabel?.trim() || undefined,
         },
       });
       if (error) {
@@ -1717,6 +1849,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       name: newClient.name,
       phone: newClient.phone,
       email: newClient.email,
+      privateLabel: newClient.privateLabel?.trim() || undefined,
       activeCaseNumber: newClient.activeCaseNumber ?? "",
       unreadCount: 0,
       lastMessage: "",
@@ -1733,6 +1866,59 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
     return {};
   };
+
+  const updateClientPrivateLabel: AppDataContextType["updateClientPrivateLabel"] =
+    async (clientId, privateLabel) => {
+      const normalized = privateLabel.trim().slice(0, 200);
+
+      if (isLiveMode && workspaceId) {
+        if (normalized) {
+          const { error } = await supabase
+            .from("client_private_labels")
+            .upsert(
+              {
+                workspace_id: workspaceId,
+                client_id: clientId,
+                private_label: normalized,
+              },
+              { onConflict: "workspace_id,client_id" }
+            );
+          if (error) {
+            return { error: error.message };
+          }
+        } else {
+          const { error } = await supabase
+            .from("client_private_labels")
+            .delete()
+            .eq("workspace_id", workspaceId)
+            .eq("client_id", clientId);
+          if (error) {
+            return { error: error.message };
+          }
+        }
+        invalidateWorkspace();
+        return {};
+      }
+
+      setDemoClients((prev) =>
+        prev.map((c) =>
+          c.id === clientId
+            ? { ...c, privateLabel: normalized || undefined }
+            : c
+        )
+      );
+      setDemoCases((prev) =>
+        prev.map((c) => ({
+          ...c,
+          clients: c.clients.map((cl) =>
+            cl.id === clientId
+              ? { ...cl, privateLabel: normalized || undefined }
+              : cl
+          ),
+        }))
+      );
+      return {};
+    };
 
   const manageClientAccess = async (
     clientId: string,
@@ -1963,8 +2149,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         markInvoicePaid,
         cancelInvoice,
         sendMessage,
+        editMessage,
         markDialogRead,
         addClient,
+        updateClientPrivateLabel,
         manageClientAccess,
         addService,
         updateService,

@@ -1,16 +1,20 @@
 import { getBaseColors, BaseThemeColors } from '@/constants/theme';
-import { useGluestack } from './gluestack-ui-provider';
+import { GluestackThemeMode, useGluestack } from './gluestack-ui-provider';
 
 export function useBaseTheme(): {
   isDark: boolean;
   colorMode: 'light' | 'dark';
+  themePreference: GluestackThemeMode;
+  setThemePreference: (mode: GluestackThemeMode) => void;
   colors: BaseThemeColors;
 } {
-  const { colorMode } = useGluestack();
+  const { colorMode, themePreference, setThemePreference } = useGluestack();
   const isDark = colorMode === 'dark';
   return {
     isDark,
     colorMode,
+    themePreference,
+    setThemePreference,
     colors: getBaseColors(isDark),
   };
 }

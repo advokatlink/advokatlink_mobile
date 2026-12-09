@@ -104,6 +104,26 @@ isOneToOne: false
       referencedColumns: ["workspace_id","user_id"]
     }
                   ]
+                },"client_private_labels": {
+                  Row: {
+                    "client_id": string,"created_at": string,"private_label": string,"updated_at": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"created_at"?: string,"private_label": string,"updated_at"?: string,"workspace_id": string
+                  }
+                  Update: {
+                    "client_id"?: string,"created_at"?: string,"private_label"?: string,"updated_at"?: string,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_client_private_labels_member"
+      columns: ["workspace_id","client_id"]
+isOneToOne: true
+      referencedRelation: "workspace_members"
+      referencedColumns: ["workspace_id","user_id"]
+    }
+                  ]
                 },"device_push_tokens": {
                   Row: {
                     "created_at": string,"expo_push_token": string,"id": string,"is_active": boolean,"platform": string,"updated_at": string,"user_id": string
@@ -172,14 +192,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"case_id": string | null,"client_id": string,"created_at": string,"deleted_at": string | null,"id": string,"is_active": boolean,"read_at": string | null,"sender_id": string,"workspace_id": string
+                    "body": string,"case_id": string | null,"client_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"is_active": boolean,"read_at": string | null,"sender_id": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"case_id"?: string | null,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"read_at"?: string | null,"sender_id": string,"workspace_id": string
+                    "body": string,"case_id"?: string | null,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"is_active"?: boolean,"read_at"?: string | null,"sender_id": string,"workspace_id": string
                   }
                   Update: {
-                    "body"?: string,"case_id"?: string | null,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"is_active"?: boolean,"read_at"?: string | null,"sender_id"?: string,"workspace_id"?: string
+                    "body"?: string,"case_id"?: string | null,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"is_active"?: boolean,"read_at"?: string | null,"sender_id"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -440,6 +460,9 @@ isOneToOne: false
 "is_workspace_member":
 { Args: { "p_workspace_id": string }; Returns: boolean
                            },
+"edit_message":
+{ Args: { "p_body": string,"p_message_id": string }; Returns: string
+                           },
 "mark_dialog_read":
 { Args: { "p_client_id": string,"p_workspace_id": string }; Returns: number
                            },
@@ -467,7 +490,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "case_status": "open"|"closed","case_type": "civil"|"commercial"|"criminal"|"administrative","hearing_format": "in_person"|"video_conference","hearing_status": "scheduled"|"completed"|"postponed"|"cancelled","invite_status": "pending"|"accepted"|"revoked"|"expired","invoice_status": "draft"|"issued"|"paid"|"partially_paid"|"overdue"|"cancelled","proposal_status": "draft"|"sent"|"accepted"|"declined","service_category": "litigation"|"consultations"|"documents"|"investigative","task_priority": "low"|"normal"|"high","task_status": "pending_approval"|"todo"|"in_progress"|"done"|"rejected","task_visibility": "internal"|"client","timeline_event_type": "case"|"hearing"|"invoice"|"task"|"message"|"system","workspace_role": "lawyer"|"client"
+            "case_status": "open"|"closed","case_type": "civil"|"commercial"|"criminal"|"administrative","hearing_format": "in_person"|"video_conference","hearing_status": "scheduled"|"completed"|"postponed"|"cancelled","invite_status": "pending"|"accepted"|"revoked"|"expired","invoice_status": "draft"|"issued"|"paid"|"partially_paid"|"overdue"|"cancelled","proposal_status": "draft"|"sent"|"accepted"|"declined","service_category": "litigation"|"consultations"|"documents"|"investigative","task_priority": "low"|"normal"|"high","task_status": "pending_approval"|"todo"|"in_progress"|"done"|"rejected","task_visibility": "internal"|"client","timeline_event_type": "case"|"hearing"|"invoice"|"task"|"note"|"message"|"system","workspace_role": "lawyer"|"client"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -583,7 +606,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "case_status": ["open", "closed"],"case_type": ["civil", "commercial", "criminal", "administrative"],"hearing_format": ["in_person", "video_conference"],"hearing_status": ["scheduled", "completed", "postponed", "cancelled"],"invite_status": ["pending", "accepted", "revoked", "expired"],"invoice_status": ["draft", "issued", "paid", "partially_paid", "overdue", "cancelled"],"proposal_status": ["draft", "sent", "accepted", "declined"],"service_category": ["litigation", "consultations", "documents", "investigative"],"task_priority": ["low", "normal", "high"],"task_status": ["pending_approval", "todo", "in_progress", "done", "rejected"],"task_visibility": ["internal", "client"],"timeline_event_type": ["case", "hearing", "invoice", "task", "message", "system"],"workspace_role": ["lawyer", "client"]
+            "case_status": ["open", "closed"],"case_type": ["civil", "commercial", "criminal", "administrative"],"hearing_format": ["in_person", "video_conference"],"hearing_status": ["scheduled", "completed", "postponed", "cancelled"],"invite_status": ["pending", "accepted", "revoked", "expired"],"invoice_status": ["draft", "issued", "paid", "partially_paid", "overdue", "cancelled"],"proposal_status": ["draft", "sent", "accepted", "declined"],"service_category": ["litigation", "consultations", "documents", "investigative"],"task_priority": ["low", "normal", "high"],"task_status": ["pending_approval", "todo", "in_progress", "done", "rejected"],"task_visibility": ["internal", "client"],"timeline_event_type": ["case", "hearing", "invoice", "task", "note", "message", "system"],"workspace_role": ["lawyer", "client"]
           }
         }
 } as const

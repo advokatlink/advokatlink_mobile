@@ -23,6 +23,8 @@ export * from './pull-to-search';
 export * from './relative-time';
 export * from './search-input';
 export * from './select-dropdown';
+export * from './client-card';
 export * from './client-picker-sheet';
 export * from './date-picker-field';
 export * from './form-screen-layout';
+export * from './popover-menu';

@@ -12,6 +12,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   SectionHeader,
+  SegmentedControl,
   splitFullName,
   Text,
   useBaseTheme,
@@ -56,7 +57,7 @@ export function AccountSettingsScreen({
     deleteOwnAccount,
     signOut,
   } = useRole();
-  const { colors } = useBaseTheme();
+  const { colors, themePreference, setThemePreference } = useBaseTheme();
 
   const profileData = {
     name: user?.name ?? "",
@@ -256,6 +257,22 @@ export function AccountSettingsScreen({
         <SectionHeader title="Керування" />
         <Card variant="filled">
           <VStack space="sm">
+            <VStack space="xs">
+              <Text size="sm" weight="semibold">
+                Тема оформлення
+              </Text>
+              <SegmentedControl
+                options={[
+                  { value: "system", label: "Системна" },
+                  { value: "light", label: "Світла" },
+                  { value: "dark", label: "Темна" },
+                ]}
+                value={themePreference}
+                onChange={setThemePreference}
+              />
+            </VStack>
+            <Divider />
+
             {biometricsAvailable && (
               <>
                 <HStack style={styles.actionRow}>

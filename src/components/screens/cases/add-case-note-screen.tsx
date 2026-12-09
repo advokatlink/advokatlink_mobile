@@ -5,13 +5,12 @@ import React, { useState } from "react";
 
 interface AddCaseNoteScreenProps {
   caseId: string;
-  onCancel: () => void;
+  onCancel?: () => void;
   onSuccess: () => void;
 }
 
 export function AddCaseNoteScreen({
   caseId,
-  onCancel,
   onSuccess,
 }: AddCaseNoteScreenProps) {
   const { addNoteToCase } = useAppData();
@@ -28,7 +27,6 @@ export function AddCaseNoteScreen({
     <FormScreenLayout
       subtitle="Видно тільки вам (приховано від клієнта)."
       submitLabel="Додати"
-      onCancel={onCancel}
       onSubmit={handleSubmit}
     >
       <Input

@@ -3,27 +3,31 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import { supabase } from "@/lib/supabase";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+if (Platform.OS !== "web") {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 export function usePushNotifications() {
-  const { user } = useRole();
+  const { user, isDemoMode } = useRole();
   const { refreshAll } = useAppData();
 
   useEffect(() => {
-    if (!user?.id || Platform.OS === "web") return;
+    if (!user?.id || isDemoMode || !isSupabaseConfigured || Platform.OS === "web") {
+      return;
+    }
 
     let cancelled = false;
 
@@ -34,7 +38,7 @@ export function usePushNotifications() {
         if (Platform.OS === "android") {
           await Notifications.setNotificationChannelAsync("default", {
             name: "Сповіщення",
-            importance: 5 as Notifications.AndroidImportance,
+            importance: AndroidImportance.MAX,
           });
         }
 
@@ -86,5 +90,5 @@ export function usePushNotifications() {
       receivedSub.remove();
       responseSub.remove();
     };
-  }, [user?.id, refreshAll]);
+  }, [user?.id, isDemoMode, refreshAll]);
 }

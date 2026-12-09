@@ -6,8 +6,8 @@ import {
   Heading,
   IconButton,
   PrimaryCircleButton,
-  SecondaryCircleButton,
   SubtleCircleButton,
+  Text,
   useBaseTheme,
 } from '@/components/ui';
 import {
@@ -24,6 +24,7 @@ export type HeaderLeftAction = 'add' | 'none';
 
 export interface AppHeaderProps {
   title: string;
+  subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
   leftAction?: HeaderLeftAction;
@@ -34,6 +35,7 @@ export interface AppHeaderProps {
 
 export function AppHeader({
   title,
+  subtitle,
   showBack = false,
   onBack,
   leftAction = 'none',
@@ -73,7 +75,7 @@ export function AppHeader({
 
     if (rightAction === 'more') {
       return (
-        <SecondaryCircleButton
+        <SubtleCircleButton
           size="md"
           onPress={onRightPress}
           icon={<MoreHorizontalIcon size={16} color={secondaryCircleIconColor} />}
@@ -111,7 +113,6 @@ export function AppHeader({
         styles.container,
         {
           backgroundColor: colors.bg,
-          borderBottomColor: colors.border,
           paddingTop: Math.max(insets.top, 8) + 4,
         },
       ]}>
@@ -136,6 +137,11 @@ export function AppHeader({
           <Heading size="md" weight="semibold" numberOfLines={1} style={styles.titleText}>
             {title}
           </Heading>
+          {subtitle ? (
+            <Text size="xs" subtle numberOfLines={1} style={styles.subtitleText}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
 
         <View style={styles.sideItemRight}>{renderRightButton()}</View>
@@ -147,7 +153,6 @@ export function AppHeader({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    borderBottomWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 9,
     minHeight: 50,
@@ -176,5 +181,10 @@ const styles = StyleSheet.create({
   },
   titleText: {
     textAlign: 'center',
+  },
+  subtitleText: {
+    textAlign: 'center',
+    lineHeight: 15,
+    marginTop: 1,
   },
 });

@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { getBaseColors } from "@/constants/theme";
 import { useGluestack } from "./ui/gluestack-ui-provider";
 import {
@@ -61,39 +62,92 @@ export function CommonTabBar({
   onTabChange: (tab: AppTabKey) => void;
 }) {
   const { colorMode } = useGluestack();
-  const c = getBaseColors(colorMode === "dark");
+  const isDark = colorMode === "dark";
+  const c = getBaseColors(isDark);
   const insets = useSafeAreaInsets();
 
-  const activeColor = c.text;
-  const activeAccentColor = c.accent;
+  const activeAccentColor = isDark ? "#4DA3FF" : c.accent;
   const inactiveColor = c.textTertiary;
+  const bottomInset = Math.max(insets.bottom, 6);
 
   return (
     <View
       style={[
         styles.container,
         {
-          backgroundColor: c.bg,
+          backgroundColor: isDark ? c.bgSecondary : c.bg,
           borderTopColor: c.border,
-          paddingBottom: Math.max(insets.bottom, 6),
-          height: 60 + Math.max(insets.bottom, 6),
+          paddingBottom: bottomInset,
+          height: 60 + bottomInset,
         },
       ]}
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         const Icon = tab.iconComponent;
+        const gradientId = `tab-glow-${tab.key}`;
 
         return (
           <TouchableOpacity
             key={tab.key}
             onPress={() => onTabChange(tab.key)}
             activeOpacity={0.7}
-            style={[
-              styles.tabButton,
-              { borderTopColor: isActive ? activeAccentColor : "transparent" },
-            ]}
+            style={styles.tabButton}
           >
+            {isActive && (
+              <>
+                <View pointerEvents="none" style={styles.activeGlowContainer}>
+                  <Svg
+                    width="100%"
+                    height="100%"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 100 100"
+                  >
+                    <Defs>
+                      <RadialGradient
+                        id={gradientId}
+                        cx="50%"
+                        cy="0%"
+                        rx="46%"
+                        ry="75%"
+                        fx="50%"
+                        fy="0%"
+                      >
+                        <Stop
+                          offset="0%"
+                          stopColor={activeAccentColor}
+                          stopOpacity={isDark ? 0.22 : 0.11}
+                        />
+                        <Stop
+                          offset="50%"
+                          stopColor={activeAccentColor}
+                          stopOpacity={isDark ? 0.07 : 0.03}
+                        />
+                        <Stop
+                          offset="100%"
+                          stopColor={activeAccentColor}
+                          stopOpacity={0}
+                        />
+                      </RadialGradient>
+                    </Defs>
+                    <Rect
+                      x="0"
+                      y="0"
+                      width="100"
+                      height="100"
+                      fill={`url(#${gradientId})`}
+                    />
+                  </Svg>
+                </View>
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.activeIndicator,
+                    { backgroundColor: activeAccentColor },
+                  ]}
+                />
+              </>
+            )}
             <View style={styles.iconContainer}>
               <Icon
                 size={22}
@@ -109,7 +163,7 @@ export function CommonTabBar({
               size="xs"
               weight={isActive ? "semibold" : "normal"}
               style={{
-                color: isActive ? activeColor : inactiveColor,
+                color: isActive ? activeAccentColor : inactiveColor,
                 fontSize: 11,
                 marginTop: 3,
               }}
@@ -188,13 +242,27 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
+    position: "relative",
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 7,
+    paddingTop: 8,
     paddingBottom: 3,
-    borderTopWidth: 2,
-    borderTopColor: "transparent",
-    marginTop: -1,
+    overflow: "hidden",
+  },
+  activeGlowContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  activeIndicator: {
+    position: "absolute",
+    top: 0,
+    width: 38,
+    height: 2.5,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
   },
   iconContainer: {
     position: "relative",

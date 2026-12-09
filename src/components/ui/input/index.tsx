@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
+  Pressable,
   StyleSheet,
   TextInput,
   TextInputProps,
@@ -16,6 +17,7 @@ export interface InputProps extends TextInputProps {
   leftIcon?: React.ReactNode;
   rightElement?: React.ReactNode;
   containerStyle?: ViewStyle;
+  inputRef?: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
 }
 
 export function Input({
@@ -25,11 +27,20 @@ export function Input({
   leftIcon,
   rightElement,
   containerStyle,
+  inputRef: externalInputRef,
   style,
   multiline,
+  editable,
   ...props
 }: InputProps) {
   const { colors } = useBaseTheme();
+  const internalInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const inputRef = externalInputRef ?? internalInputRef;
+
+  const handleContainerPress = () => {
+    if (editable === false) return;
+    inputRef.current?.focus();
+  };
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
@@ -38,7 +49,9 @@ export function Input({
           {label}
         </Text>
       )}
-      <View
+      <Pressable
+        onPress={handleContainerPress}
+        disabled={editable === false}
         style={[
           styles.fieldContainer,
           multiline && styles.multilineContainer,
@@ -48,6 +61,8 @@ export function Input({
         ]}>
         {leftIcon ? <View style={styles.leftSlot}>{leftIcon}</View> : null}
         <TextInput
+          ref={inputRef}
+          editable={editable}
           placeholderTextColor={colors.textTertiary}
           multiline={multiline}
           style={[
@@ -59,7 +74,7 @@ export function Input({
           {...props}
         />
         {rightElement ? <View style={styles.rightSlot}>{rightElement}</View> : null}
-      </View>
+      </Pressable>
       {error ? (
         <Text size="xs" style={[styles.helper, { color: colors.tags.error.text }]}>
           {error}
@@ -102,12 +117,14 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    alignSelf: 'stretch',
     fontSize: 15,
     paddingVertical: 10,
   },
   multilineInput: {
     textAlignVertical: 'top',
     paddingVertical: 0,
+    minHeight: 68,
   },
   helper: {
     marginTop: 5,

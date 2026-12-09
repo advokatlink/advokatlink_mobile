@@ -14,7 +14,7 @@ export function MessagesScreen({
   activeClientId,
   onSelectClient,
 }: MessagesScreenProps = {}) {
-  const { clients, sendMessage, markDialogRead } = useAppData();
+  const { clients, sendMessage, editMessage, markDialogRead } = useAppData();
   const { role, user, lawyerProfile } = useRole();
 
   const [internalClientId, setInternalClientId] = useState<string | null>(null);
@@ -75,6 +75,10 @@ export function MessagesScreen({
           text,
           role === "lawyer" ? "lawyer" : "client"
         );
+      }}
+      onEditMessage={async (messageId, text) => {
+        if (!activeClient) return {};
+        return editMessage(activeClient.id, messageId, text);
       }}
     />
   );

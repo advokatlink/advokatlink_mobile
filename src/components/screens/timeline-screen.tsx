@@ -17,6 +17,7 @@ import {
   ChatIcon,
   CheckSquareIcon,
   ClockIcon,
+  FileTextIcon,
   LockIcon,
   ReceiptIcon,
   ScrollIcon,
@@ -84,6 +85,8 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
         return { label: "Рахунок", action: "success" as const, Icon: ReceiptIcon };
       case "task":
         return { label: "Завдання", action: "warning" as const, Icon: CheckSquareIcon };
+      case "note":
+        return { label: "Нотатка", action: "yellow" as const, Icon: FileTextIcon };
       case "message":
         return { label: "Чат", action: "info" as const, Icon: ChatIcon };
       default:
@@ -97,6 +100,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
       case "case":
       case "hearing":
       case "task":
+      case "note":
         onNavigate("cases", { caseId: event.caseId });
         break;
       case "invoice":
@@ -203,10 +207,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                               </BadgeText>
                             </Badge>
                             {event.lawyerOnly && (
-                              <Badge action="error">
-                                <LockIcon size={12} color={colors.tags.error.text} />
-                                <BadgeText action="error">Внутрішнє</BadgeText>
-                              </Badge>
+                              <LockIcon size={14} color={colors.textTertiary} />
                             )}
                             <Text size="2xs" subtle weight="medium">
                               •

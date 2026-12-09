@@ -6,14 +6,13 @@ import React, { useState } from "react";
 interface EditCaseStateScreenProps {
   caseId: string;
   initialStateText: string;
-  onCancel: () => void;
+  onCancel?: () => void;
   onSaved: (nextState: string) => void;
 }
 
 export function EditCaseStateScreen({
   caseId,
   initialStateText,
-  onCancel,
   onSaved,
 }: EditCaseStateScreenProps) {
   const { updateCasePublicState } = useAppData();
@@ -28,11 +27,7 @@ export function EditCaseStateScreen({
   };
 
   return (
-    <FormScreenLayout
-      submitLabel="Зберегти"
-      onCancel={onCancel}
-      onSubmit={handleSave}
-    >
+    <FormScreenLayout submitLabel="Зберегти" onSubmit={handleSave}>
       <Input
         label="Стан справи"
         placeholder="Опишіть поточний стан справи..."

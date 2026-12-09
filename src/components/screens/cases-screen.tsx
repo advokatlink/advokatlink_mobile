@@ -39,6 +39,7 @@ export interface CaseNavState {
 
 interface CasesScreenProps {
   onOpenChat?: (clientId: string, caseId: string) => void;
+  onOpenClientDetail?: (clientId: string, caseId: string) => void;
   initialSelectedCaseId?: string | null;
   onCaseNavChange?: (nav: CaseNavState) => void;
   activeCaseNavRef?: React.MutableRefObject<(() => boolean) | null>;
@@ -47,6 +48,7 @@ interface CasesScreenProps {
 
 export function CasesScreen({
   onOpenChat,
+  onOpenClientDetail,
   initialSelectedCaseId,
   onCaseNavChange,
   activeCaseNavRef,
@@ -59,6 +61,7 @@ export function CasesScreen({
     loadArchivedCases,
     invoices,
     deleteCase,
+    deleteNoteInCase,
   } = useAppData();
   const { role, user } = useRole();
 
@@ -139,6 +142,28 @@ export function CasesScreen({
     [deleteCase]
   );
 
+  const handleDeleteNote = useCallback(
+    (caseId: string, noteId: string) => {
+      Alert.alert(
+        "Видалити нотатку?",
+        "Нотатку буде приховано (Soft Delete).",
+        [
+          { text: "Скасувати", style: "cancel" },
+          {
+            text: "Видалити",
+            style: "destructive",
+            onPress: () => {
+              deleteNoteInCase(caseId, noteId);
+              setEditingNote(null);
+              toast.success("Видалено", "Нотатку видалено.");
+            },
+          },
+        ]
+      );
+    },
+    [deleteNoteInCase]
+  );
+
   // Compute active form title
   let activeFormTitle: string | null = null;
   if (isCreateCaseOpen) {
@@ -183,7 +208,9 @@ export function CasesScreen({
       detailType,
       formTitle: activeFormTitle,
       formRightAction:
-        isEditCaseOpen && role === "lawyer" ? "delete" : "none",
+        (isEditCaseOpen || Boolean(editingNote)) && role === "lawyer"
+          ? "delete"
+          : "none",
     });
   }, [
     selectedCase,
@@ -193,6 +220,7 @@ export function CasesScreen({
     selectedTaskId,
     activeFormTitle,
     isEditCaseOpen,
+    editingNote,
     role,
     onCaseNavChange,
   ]);
@@ -289,6 +317,9 @@ export function CasesScreen({
     if (activeFormTitle) {
       if (isEditCaseOpen && selectedCase && role === "lawyer") {
         headerActionRef.current = () => handleDeleteCase(selectedCase.id);
+      } else if (editingNote && selectedCase && role === "lawyer") {
+        headerActionRef.current = () =>
+          handleDeleteNote(selectedCase.id, editingNote.id);
       } else {
         headerActionRef.current = null;
       }
@@ -336,8 +367,10 @@ export function CasesScreen({
     selectedInvoice,
     selectedTaskId,
     isEditCaseOpen,
+    editingNote,
     role,
     handleDeleteCase,
+    handleDeleteNote,
   ]);
 
   // 1. CREATE CASE
@@ -396,8 +429,6 @@ export function CasesScreen({
         <EditCaseNoteScreen
           caseId={currentCase.id}
           note={editingNote}
-          role={role}
-          onCancel={() => setEditingNote(null)}
           onDone={() => setEditingNote(null)}
         />
       );
@@ -556,6 +587,7 @@ export function CasesScreen({
         onAddNote={() => setIsAddNoteOpen(true)}
         onEditNote={setEditingNote}
         onOpenChat={onOpenChat}
+        onOpenClientDetail={onOpenClientDetail}
       />
     );
   }

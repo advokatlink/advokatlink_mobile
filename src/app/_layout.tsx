@@ -2,19 +2,41 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
-import { useColorScheme } from "react-native";
 
-import { GluestackUIProvider } from "@/components/ui";
+import { GluestackUIProvider, useBaseTheme } from "@/components/ui";
+import { BasePalette } from "@/constants/theme";
 import { AppDataProvider } from "@/context/app-data-context";
 import { RoleProvider } from "@/context/role-context";
 import { ToastProvider } from "@/context/toast-context";
+import { usePushNotifications } from "@/hooks/use-push-notifications";
 
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
+function PushNotificationsRegistrar() {
+  usePushNotifications();
+  return null;
+}
 
+function RootNavigator() {
+  const { isDark } = useBaseTheme();
+
+  return (
+    <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: {
+            backgroundColor: isDark
+              ? BasePalette.dark.bg
+              : BasePalette.light.bg,
+          },
+        }}
+      />
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -33,20 +55,12 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <GluestackUIProvider mode={isDark ? "dark" : "light"}>
+      <GluestackUIProvider mode="system">
         <ToastProvider>
           <RoleProvider>
             <AppDataProvider>
-              <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: {
-                      backgroundColor: isDark ? "#191919" : "#FFFFFF",
-                    },
-                  }}
-                />
-              </ThemeProvider>
+              <PushNotificationsRegistrar />
+              <RootNavigator />
             </AppDataProvider>
           </RoleProvider>
         </ToastProvider>

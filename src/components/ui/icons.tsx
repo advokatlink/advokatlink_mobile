@@ -24,6 +24,7 @@ import {
   Receipt,
   Scroll,
   Search,
+  Send,
   Settings,
   SquareCheck,
   Trash2,
@@ -155,4 +156,8 @@ export function EyeOffIcon({ size = 18, color = "currentColor", strokeWidth = 1.
 
 export function TrashIcon({ size = 16, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
   return <Trash2 size={size} color={color} strokeWidth={strokeWidth} />;
+}
+
+export function SendIcon({ size = 18, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
+  return <Send size={size} color={color} strokeWidth={strokeWidth} />;
 }

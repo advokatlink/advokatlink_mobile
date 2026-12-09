@@ -1,58 +1,67 @@
 import {
   Avatar,
+  Badge,
+  BadgeText,
   Card,
   EmptyState,
-  FilterSearchBar,
   HStack,
+  SearchInputBar,
   splitFullName,
   Text,
-  useGluestack,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
 import { UserIcon } from "@/components/ui/icons";
 import { CaseItem, ClientContact } from "@/data/mock-data";
-import React, { useState } from "react";
+import { Check, Scroll } from "lucide-react-native";
+import { useState } from "react";
 import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 interface ClientsListScreenProps {
   clients: ClientContact[];
   cases: CaseItem[];
+  archivedCases?: CaseItem[];
   onSelectClient: (client: ClientContact) => void;
 }
 
 export function ClientsListScreen({
   clients,
   cases,
+  archivedCases = [],
   onSelectClient,
 }: ClientsListScreenProps) {
-  const { colorMode } = useGluestack();
-  const isDark = colorMode === "dark";
+  const { isDark, colors } = useBaseTheme();
 
-  const [clientFilter, setClientFilter] = useState<
-    "Всі" | "Зі справами" | "Без справ"
-  >("Всі");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const getClientCasesCount = (client: ClientContact) =>
-    cases.filter(
+  const getMatchingCasesCount = (list: CaseItem[], client: ClientContact) =>
+    list.filter(
       (c) =>
         c.clientId === client.id ||
+        c.clientIds.includes(client.id) ||
         c.clientName.toLowerCase() === client.name.toLowerCase() ||
-        (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber)
+        (client.activeCaseNumber && c.caseNumber === client.activeCaseNumber),
     ).length;
 
   const filteredClients = clients.filter((client) => {
-    const casesCount = getClientCasesCount(client);
-    if (clientFilter === "Зі справами" && casesCount === 0) return false;
-    if (clientFilter === "Без справ" && casesCount > 0) return false;
-
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = client.name.toLowerCase().includes(q);
       const matchPhone = client.phone.toLowerCase().includes(q);
       const matchEmail = client.email.toLowerCase().includes(q);
       const matchCase = client.activeCaseNumber.toLowerCase().includes(q);
-      if (!matchName && !matchPhone && !matchEmail && !matchCase) return false;
+      const matchPrivateLabel = (client.privateLabel ?? "")
+        .toLowerCase()
+        .includes(q);
+      if (
+        !matchName &&
+        !matchPhone &&
+        !matchEmail &&
+        !matchCase &&
+        !matchPrivateLabel
+      ) {
+        return false;
+      }
     }
     return true;
   });
@@ -62,22 +71,11 @@ export function ClientsListScreen({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <FilterSearchBar
-        summaryLabel={
-          clientFilter === "Всі"
-            ? `Всі клієнти (${clients.length})`
-            : `${clientFilter} (${filteredClients.length})`
-        }
-        options={[
-          { value: "Всі", label: "Всі" },
-          { value: "Зі справами", label: "Зі справами" },
-          { value: "Без справ", label: "Без справ" },
-        ]}
-        selectedFilter={clientFilter}
-        onSelectFilter={setClientFilter}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Пошук клієнта, телефону, email..."
+      <SearchInputBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Пошук клієнта, телефону, email..."
+        style={styles.searchBar}
       />
 
       <VStack space="sm">
@@ -92,7 +90,10 @@ export function ClientsListScreen({
           />
         ) : (
           filteredClients.map((client) => {
-            const clientCasesCount = getClientCasesCount(client);
+            const openCasesCount = getMatchingCasesCount(cases, client);
+            const closedCasesCount =
+              client.closedCasesCount ??
+              getMatchingCasesCount(archivedCases, client);
             const { firstName, lastName } = splitFullName(client.name);
 
             return (
@@ -106,20 +107,51 @@ export function ClientsListScreen({
                     <Avatar
                       firstName={firstName}
                       lastName={lastName}
-                      size={46}
+                      size={48}
                       colorIndex={client.avatarColorIndex}
                     />
                     <VStack space="2xs" style={styles.flex1}>
-                      <Text size="md" weight="bold">
+                      <Text size="md" weight="bold" numberOfLines={1}>
                         {client.name}
                       </Text>
-                      <Text size="xs" subtle>
-                        {client.phone} • {client.email}
-                      </Text>
-                      {clientCasesCount > 0 && (
-                        <Text size="2xs" subtle style={{ marginTop: 2 }}>
-                          Справ у роботі: {clientCasesCount}
+                      {client.privateLabel ? (
+                        <Text
+                          size="xs"
+                          subtle
+                          numberOfLines={1}
+                          style={styles.privateLabel}
+                        >
+                          {client.privateLabel}
                         </Text>
+                      ) : null}
+                      {(openCasesCount > 0 || closedCasesCount > 0) && (
+                        <HStack space="xs" style={styles.badgesRow}>
+                          {openCasesCount > 0 && (
+                            <Badge action="info" style={styles.caseBadge}>
+                              <Scroll size={12} color={colors.tags.info.text} />
+                              <BadgeText
+                                action="info"
+                                style={styles.caseBadgeText}
+                              >
+                                {openCasesCount} в роботі
+                              </BadgeText>
+                            </Badge>
+                          )}
+                          {closedCasesCount > 0 && (
+                            <Badge action="success" style={styles.caseBadge}>
+                              <Check
+                                size={12}
+                                color={colors.tags.success.text}
+                              />
+                              <BadgeText
+                                action="success"
+                                style={styles.caseBadgeText}
+                              >
+                                {closedCasesCount} завершено
+                              </BadgeText>
+                            </Badge>
+                          )}
+                        </HStack>
                       )}
                     </VStack>
                   </HStack>
@@ -138,6 +170,9 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32,
   },
+  searchBar: {
+    marginBottom: 14,
+  },
   listItemCard: {
     padding: 14,
   },
@@ -146,5 +181,22 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  badgesRow: {
+    flexWrap: "wrap",
+    marginTop: 5,
+  },
+  caseBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 4,
+  },
+  caseBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  privateLabel: {
+    marginTop: -4,
   },
 });
