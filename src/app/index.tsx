@@ -52,7 +52,8 @@ export default function AppMainScreen() {
     isLocked,
     resetRole,
   } = useRole();
-  const { clients, cases, archivedCases, invoices, services } = useAppData();
+  const { clients, cases, archivedCases, standaloneTasks, invoices, services } =
+    useAppData();
   const { isDark, colors } = useBaseTheme();
 
   // Active bottom tab
@@ -246,12 +247,8 @@ export default function AppMainScreen() {
         onBackAction = () => {
           caseNavBackRef.current?.();
         };
-        if (caseNav.formRightAction === "delete") {
-          rightAction = "delete";
-          onRightPress = () => caseHeaderActionRef.current?.();
-        } else {
-          rightAction = "none";
-        }
+        rightAction = "confirm";
+        onRightPress = () => caseHeaderActionRef.current?.();
       } else if (caseNav.subScreen) {
         const subTitles: Record<string, string> = {
           docs: "Документи",
@@ -259,7 +256,7 @@ export default function AppMainScreen() {
             caseNav.detailType === "hearing" ? "Деталі засідання" : "Засідання",
           invoices:
             caseNav.detailType === "invoice" ? "Деталі рахунку" : "Рахунки",
-          tasks: caseNav.detailType === "task" ? "Деталі задачі" : "Задачі",
+          tasks: caseNav.detailType === "task" ? "Деталі задачі" : "Завдання",
         };
         headerTitle = subTitles[caseNav.subScreen] ?? "Справа";
         if (!caseNav.detailType) {
@@ -296,9 +293,9 @@ export default function AppMainScreen() {
             ).length;
             headerSubtitle = pluralizeUk(
               caseTasksCount,
-              "задача",
-              "задачі",
-              "задач"
+              "завдання",
+              "завдання",
+              "завдань"
             );
           }
         }
@@ -309,7 +306,14 @@ export default function AppMainScreen() {
           }
         };
 
-        if (caseNav.subScreen === "hearings") {
+        if (caseNav.subScreen === "docs") {
+          if (role !== "lawyer") {
+            rightAction = "none";
+          } else {
+            rightAction = "add";
+            onRightPress = () => caseHeaderActionRef.current?.();
+          }
+        } else if (caseNav.subScreen === "hearings") {
           if (caseNav.detailType === "hearing" || role !== "lawyer") {
             rightAction = "none";
           } else {
@@ -366,7 +370,8 @@ export default function AppMainScreen() {
         onBackAction = () => {
           clientNavBackRef.current?.();
         };
-        rightAction = "none";
+        rightAction = "confirm";
+        onRightPress = () => clientAddActionRef.current?.();
       } else if (clientNav.clientName) {
         headerTitle = "Клієнт";
         showBack = true;
@@ -406,14 +411,16 @@ export default function AppMainScreen() {
         onBackAction = () => {
           tasksNavBackRef.current?.();
         };
-        rightAction = "none";
+        rightAction = "confirm";
+        onRightPress = () => tasksHeaderActionRef.current?.();
       } else if (tasksNav.mode === "edit") {
         headerTitle = "Редагувати задачу";
         showBack = true;
         onBackAction = () => {
           tasksNavBackRef.current?.();
         };
-        rightAction = "none";
+        rightAction = "confirm";
+        onRightPress = () => tasksHeaderActionRef.current?.();
       } else if (tasksNav.mode === "detail") {
         headerTitle = "Деталі задачі";
         showBack = true;
@@ -424,12 +431,16 @@ export default function AppMainScreen() {
         onRightPress = () => tasksHeaderActionRef.current?.();
       } else {
         headerTitle = "Завдання";
-        const totalTasksCount = cases.reduce(
-          (acc, c) =>
-            acc +
-            c.tasks.filter((t) => !(role === "client" && t.isInternal)).length,
-          0
-        );
+        const totalTasksCount =
+          cases.reduce(
+            (acc, c) =>
+              acc +
+              c.tasks.filter((t) => !(role === "client" && t.isInternal))
+                .length,
+            0
+          ) +
+          standaloneTasks.filter((t) => !(role === "client" && t.isInternal))
+            .length;
         headerSubtitle = pluralizeUk(
           totalTasksCount,
           "завдання",
@@ -455,14 +466,16 @@ export default function AppMainScreen() {
         onBackAction = () => {
           servicesNavBackRef.current?.();
         };
-        rightAction = "none";
+        rightAction = "confirm";
+        onRightPress = () => servicesHeaderActionRef.current?.();
       } else if (servicesNav.mode === "edit") {
         headerTitle = "Редагувати послугу";
         showBack = true;
         onBackAction = () => {
           servicesNavBackRef.current?.();
         };
-        rightAction = "none";
+        rightAction = "confirm";
+        onRightPress = () => servicesHeaderActionRef.current?.();
       } else if (servicesNav.mode === "detail") {
         headerTitle = "Деталі послуги";
         showBack = true;

@@ -1,21 +1,29 @@
 import {
   Avatar,
-  ButtonText,
   Card,
+  EmptyState,
   Heading,
+  HStack,
   RelativeTime,
   SearchInputBar,
-  SecondaryButton,
   splitFullName,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { BasePalette } from "@/constants/theme";
 import { CaseItem } from "@/data/mock-data";
 import { Scroll } from "lucide-react-native";
 import { useState } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 interface CasesListScreenProps {
   cases: CaseItem[];
@@ -165,41 +173,75 @@ export function CasesListScreen({
     );
   };
 
+  const isFullyEmpty =
+    openCases.length === 0 && !searchQuery.trim() && !isArchiveOpen;
+
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        isFullyEmpty && styles.emptyContainer,
+      ]}
     >
-      <SearchInputBar
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="Пошук за номером, назвою чи клієнтом..."
-        style={styles.searchBar}
-      />
+      {cases.length > 0 && (
+        <SearchInputBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Пошук за номером, назвою чи клієнтом..."
+          style={styles.searchBar}
+        />
+      )}
 
       <VStack space="md">
         {openCases.length === 0 ? (
-          <Card variant="elevated">
-            <Text
-              size="sm"
-              subtle
-              style={{ textAlign: "center", paddingVertical: 12 }}
-            >
-              {searchQuery.trim()
-                ? "Відкритих справ за цими критеріями не знайдено."
-                : "Відкритих справ поки немає."}
-            </Text>
-          </Card>
+          searchQuery.trim() ? (
+            <Card variant="elevated">
+              <Text
+                size="sm"
+                subtle
+                style={{ textAlign: "center", paddingVertical: 12 }}
+              >
+                Відкритих справ за цими критеріями не знайдено.
+              </Text>
+            </Card>
+          ) : (
+            <EmptyState
+              image={EMPTY_STATE_IMAGES.cases}
+              title="Судових справ поки немає"
+              description={
+                role === "lawyer"
+                  ? "Створіть першу справу, щоб відстежувати засідання, документи та завдання."
+                  : "Активних судових справ наразі немає."
+              }
+            />
+          )
         ) : (
           openCases.map(renderCaseCard)
         )}
 
-        {isArchiveOpen && (
-          <VStack space="md" style={styles.archiveSection}>
-            <Text size="xs" subtle weight="semibold">
-              Архів ({closedCases.length})
+        <TouchableOpacity
+          activeOpacity={0.7}
+          disabled={isLoadingArchive}
+          onPress={handleToggleArchive}
+          style={styles.archiveToggleRow}
+        >
+          <HStack space="xs" style={styles.archiveToggleInner}>
+            <Text size="sm" subtle weight="medium">
+              {isArchiveOpen ? "Сховати неактивні" : "Показати неактивні"}
             </Text>
+            {isLoadingArchive ? (
+              <ActivityIndicator size="small" color={colors.textSecondary} />
+            ) : isArchiveOpen ? (
+              <ChevronUpIcon size={16} color={colors.textSecondary} />
+            ) : (
+              <ChevronDownIcon size={16} color={colors.textSecondary} />
+            )}
+          </HStack>
+        </TouchableOpacity>
 
+        {isArchiveOpen && (
+          <VStack space="md">
             {!isLoadingArchive && closedCases.length === 0 ? (
               <Card variant="elevated">
                 <Text
@@ -209,7 +251,7 @@ export function CasesListScreen({
                 >
                   {searchQuery.trim()
                     ? "Закритих справ за цими критеріями не знайдено."
-                    : "Архів порожній."}
+                    : "Неактивних справ поки немає."}
                 </Text>
               </Card>
             ) : (
@@ -217,17 +259,6 @@ export function CasesListScreen({
             )}
           </VStack>
         )}
-
-        <SecondaryButton
-          size="md"
-          isLoading={isLoadingArchive}
-          onPress={handleToggleArchive}
-          style={styles.archiveToggleBtn}
-        >
-          <ButtonText>
-            {isArchiveOpen ? "Закрити архів" : "Відкрити архів"}
-          </ButtonText>
-        </SecondaryButton>
       </VStack>
     </ScrollView>
   );
@@ -242,6 +273,10 @@ export const styles = StyleSheet.create({
   container: {
     padding: 16,
     paddingBottom: 40,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   searchBar: {
     marginBottom: 14,
@@ -281,12 +316,15 @@ export const styles = StyleSheet.create({
     flex: 1,
     lineHeight: 17,
   },
-  archiveSection: {
-    marginTop: 4,
+  archiveToggleRow: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
   },
-  archiveToggleBtn: {
-    width: "100%",
-    marginTop: 4,
+  archiveToggleInner: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
   divider: {
     height: 1,

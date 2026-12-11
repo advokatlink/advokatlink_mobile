@@ -24,6 +24,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -165,32 +166,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Inverted high-contrast surface: White on Dark theme, Black on Light theme
-  const surfaceBg = isDark ? "#202020" : "#202020";
-  const borderBottomColor = isDark ? "#2c2c2c" : "#2F2F2F";
-  const titleColor = isDark ? "#191919" : "#FFFFFF";
-  const messageColor = isDark ? "#575652" : "#D4D4D4";
-  const dismissColor = isDark ? "#787774" : "#9B9B9B";
-  const iconBoxBg = isDark ? "#F1F1EF" : "#2B2B2B";
+  const gradientStart = isDark ? "#2383E2" : "#2B8CEB";
+  const gradientEnd = isDark ? "#0b3e72" : "#084685";
+  const surfaceBg = gradientStart;
+  const borderBottomColor = "#05294d";
+  const titleColor = "#FFFFFF";
+  const messageColor = "rgba(255, 255, 255, 0.9)";
+  const dismissColor = "#FFFFFF";
+  const iconBoxBg = "rgba(255, 255, 255, 0.18)";
 
   const toastType: ToastType = currentToast?.type ?? "info";
 
-  const iconColorMap: Record<ToastType, string> = isDark
-    ? {
-        success: "#2F7D57",
-        error: "#C93B36",
-        warning: "#C2650A",
-        info: "#191919",
-      }
-    : {
-        success: "#4DAB9A",
-        error: "#FF7369",
-        warning: "#FFA344",
-        info: "#FFFFFF",
-      };
-
   const renderIcon = () => {
-    const color = iconColorMap[toastType];
+    const color = "#FFFFFF";
     switch (toastType) {
       case "success":
         return <Check size={15} color={color} strokeWidth={2.2} />;
@@ -203,7 +191,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const renderBannerInner = () => (
+  const renderBannerInner = (gradId: string) => (
     <TouchableOpacity
       activeOpacity={0.9}
       onPress={hideToast}
@@ -212,11 +200,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {
           paddingTop: Math.max(insets.top, 8) + 8,
           paddingBottom: 12,
-          backgroundColor: surfaceBg,
           borderBottomColor,
         },
       ]}
     >
+      <Svg
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        width="100%"
+        height="100%"
+      >
+        <Defs>
+          <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={gradientStart} stopOpacity="1" />
+            <Stop offset="1" stopColor={gradientEnd} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${gradId})`} />
+      </Svg>
       <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
         {renderIcon()}
       </View>
@@ -253,7 +254,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             },
           ]}
         >
-          {currentToast ? renderBannerInner() : null}
+          {currentToast ? renderBannerInner("toastAccentGradVisible") : null}
         </Animated.View>
 
         {/* Offscreen measurer to get exact natural height before/during animation */}
@@ -263,7 +264,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             style={styles.measurer}
             onLayout={handleMeasureLayout}
           >
-            {renderBannerInner()}
+            {renderBannerInner("toastAccentGradMeasure")}
           </View>
         )}
 

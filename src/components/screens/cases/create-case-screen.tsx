@@ -11,7 +11,7 @@ import {
 import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
 
 type CaseCategory =
@@ -29,9 +29,13 @@ const CASE_CATEGORIES: readonly CaseCategory[] = [
 
 interface CreateCaseScreenProps {
   onSuccess: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
-export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
+export function CreateCaseScreen({
+  onSuccess,
+  submitRef,
+}: CreateCaseScreenProps) {
   const { clients, addCase } = useAppData();
   const { colors } = useBaseTheme();
 
@@ -44,7 +48,7 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
 
   const selectedClients = clients.filter((c) => clientIds.includes(c.id));
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
     if (!caseNumber.trim() || !title.trim() || selectedClients.length === 0) {
       toast.error(
@@ -80,17 +84,21 @@ export function CreateCaseScreen({ onSuccess }: CreateCaseScreenProps) {
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [isSubmitting, caseNumber, title, selectedClients, caseType, addCase, onSuccess]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = () => {
+      void handleSubmit();
+    };
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSubmit]);
 
   return (
     <>
-      <FormScreenLayout
-        submitLabel="Створити"
-        isSubmitting={isSubmitting}
-        onSubmit={() => {
-          void handleSubmit();
-        }}
-      >
+      <FormScreenLayout isSubmitting={isSubmitting}>
         <Input
           label="Номер справи"
           placeholder="Введіть номер"

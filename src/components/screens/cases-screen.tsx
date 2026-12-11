@@ -1,8 +1,8 @@
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
-import { CaseItem, HearingItem, InvoiceItem } from "@/data/mock-data";
-import React, { useCallback, useEffect, useState } from "react";
+import { CaseDocument, CaseItem, HearingItem, InvoiceItem } from "@/data/mock-data";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { AddCaseNoteScreen } from "./cases/add-case-note-screen";
 import { AddCaseTaskScreen } from "./cases/add-case-task-screen";
@@ -11,6 +11,7 @@ import {
   CaseDetailScreen,
   CaseSectionTab,
 } from "./cases/case-detail-screen";
+import { CaseDocFormScreen } from "./cases/case-doc-form-screen";
 import { CaseDocsScreen } from "./cases/case-docs-screen";
 import { CaseHearingsScreen } from "./cases/case-hearings-screen";
 import { CaseInvoicesScreen } from "./cases/case-invoices-screen";
@@ -34,7 +35,7 @@ export interface CaseNavState {
   subScreen: CaseSectionTab | null;
   detailType?: "hearing" | "invoice" | "task" | null;
   formTitle?: string | null;
-  formRightAction?: "delete" | "none";
+  formRightAction?: "confirm" | "none";
 }
 
 interface CasesScreenProps {
@@ -118,6 +119,9 @@ export function CasesScreen({
   const [isAddHearingOpen, setIsAddHearingOpen] = useState(false);
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
   const [isEditInvoiceOpen, setIsEditInvoiceOpen] = useState(false);
+  const [isAddDocOpen, setIsAddDocOpen] = useState(false);
+  const [editingDoc, setEditingDoc] = useState<CaseDocument | null>(null);
+  const formSubmitRef = useRef<(() => void) | null>(null);
 
   const handleDeleteCase = useCallback(
     (caseId: string) => {
@@ -176,6 +180,10 @@ export function CasesScreen({
     activeFormTitle = "Нова нотатка";
   } else if (editingNote) {
     activeFormTitle = "Редагувати нотатку";
+  } else if (isAddDocOpen) {
+    activeFormTitle = "Нове посилання";
+  } else if (editingDoc) {
+    activeFormTitle = "Редагувати посилання";
   } else if (isAddHearingOpen) {
     activeFormTitle = "Нове засідання";
   } else if (isCreateInvoiceOpen) {
@@ -207,10 +215,7 @@ export function CasesScreen({
       subScreen: activeCaseSubScreen,
       detailType,
       formTitle: activeFormTitle,
-      formRightAction:
-        (isEditCaseOpen || Boolean(editingNote)) && role === "lawyer"
-          ? "delete"
-          : "none",
+      formRightAction: activeFormTitle ? "confirm" : "none",
     });
   }, [
     selectedCase,
@@ -219,9 +224,6 @@ export function CasesScreen({
     selectedInvoice,
     selectedTaskId,
     activeFormTitle,
-    isEditCaseOpen,
-    editingNote,
-    role,
     onCaseNavChange,
   ]);
 
@@ -247,6 +249,14 @@ export function CasesScreen({
       }
       if (editingNote) {
         setEditingNote(null);
+        return true;
+      }
+      if (isAddDocOpen) {
+        setIsAddDocOpen(false);
+        return true;
+      }
+      if (editingDoc) {
+        setEditingDoc(null);
         return true;
       }
       if (isAddHearingOpen) {
@@ -297,6 +307,8 @@ export function CasesScreen({
     isEditStateOpen,
     isAddNoteOpen,
     editingNote,
+    isAddDocOpen,
+    editingDoc,
     isAddHearingOpen,
     isCreateInvoiceOpen,
     isEditInvoiceOpen,
@@ -315,14 +327,7 @@ export function CasesScreen({
     if (!headerActionRef) return;
 
     if (activeFormTitle) {
-      if (isEditCaseOpen && selectedCase && role === "lawyer") {
-        headerActionRef.current = () => handleDeleteCase(selectedCase.id);
-      } else if (editingNote && selectedCase && role === "lawyer") {
-        headerActionRef.current = () =>
-          handleDeleteNote(selectedCase.id, editingNote.id);
-      } else {
-        headerActionRef.current = null;
-      }
+      headerActionRef.current = () => formSubmitRef.current?.();
       return;
     }
 
@@ -333,6 +338,11 @@ export function CasesScreen({
 
     if (!activeCaseSubScreen) {
       headerActionRef.current = () => setIsEditCaseOpen(true);
+      return;
+    }
+
+    if (activeCaseSubScreen === "docs") {
+      headerActionRef.current = () => setIsAddDocOpen(true);
       return;
     }
 
@@ -366,16 +376,16 @@ export function CasesScreen({
     selectedHearing,
     selectedInvoice,
     selectedTaskId,
-    isEditCaseOpen,
-    editingNote,
-    role,
-    handleDeleteCase,
-    handleDeleteNote,
   ]);
 
   // 1. CREATE CASE
   if (isCreateCaseOpen) {
-    return <CreateCaseScreen onSuccess={() => setIsCreateCaseOpen(false)} />;
+    return (
+      <CreateCaseScreen
+        submitRef={formSubmitRef}
+        onSuccess={() => setIsCreateCaseOpen(false)}
+      />
+    );
   }
 
   // 2. CASE DETAIL & SUB-SCREENS
@@ -390,6 +400,12 @@ export function CasesScreen({
       return (
         <EditCaseScreen
           caseItem={currentCase}
+          submitRef={formSubmitRef}
+          onDelete={
+            role === "lawyer"
+              ? () => handleDeleteCase(currentCase.id)
+              : undefined
+          }
           onSaved={(updated) => {
             setSelectedCase((prev) => (prev ? { ...prev, ...updated } : null));
             setIsEditCaseOpen(false);
@@ -403,7 +419,7 @@ export function CasesScreen({
         <EditCaseStateScreen
           caseId={currentCase.id}
           initialStateText={currentCase.currentPublicState}
-          onCancel={() => setIsEditStateOpen(false)}
+          submitRef={formSubmitRef}
           onSaved={(nextState) => {
             setSelectedCase((prev) =>
               prev ? { ...prev, currentPublicState: nextState } : null
@@ -418,7 +434,7 @@ export function CasesScreen({
       return (
         <AddCaseNoteScreen
           caseId={currentCase.id}
-          onCancel={() => setIsAddNoteOpen(false)}
+          submitRef={formSubmitRef}
           onSuccess={() => setIsAddNoteOpen(false)}
         />
       );
@@ -429,6 +445,12 @@ export function CasesScreen({
         <EditCaseNoteScreen
           caseId={currentCase.id}
           note={editingNote}
+          submitRef={formSubmitRef}
+          onDelete={
+            role === "lawyer"
+              ? () => handleDeleteNote(currentCase.id, editingNote.id)
+              : undefined
+          }
           onDone={() => setEditingNote(null)}
         />
       );
@@ -438,7 +460,7 @@ export function CasesScreen({
       return (
         <AddHearingScreen
           caseId={currentCase.id}
-          onCancel={() => setIsAddHearingOpen(false)}
+          submitRef={formSubmitRef}
           onSuccess={() => setIsAddHearingOpen(false)}
         />
       );
@@ -450,7 +472,7 @@ export function CasesScreen({
           caseId={currentCase.id}
           clientName={currentCase.clientName}
           caseClients={currentCase.clients}
-          onCancel={() => setIsCreateInvoiceOpen(false)}
+          submitRef={formSubmitRef}
           onSuccess={() => setIsCreateInvoiceOpen(false)}
         />
       );
@@ -463,7 +485,7 @@ export function CasesScreen({
         <EditInvoiceScreen
           invoice={currentInvoice}
           role={role}
-          onCancel={() => setIsEditInvoiceOpen(false)}
+          submitRef={formSubmitRef}
           onSaved={(updated) => {
             setSelectedInvoice((prev) =>
               prev ? { ...prev, ...updated } : null
@@ -483,7 +505,7 @@ export function CasesScreen({
         <AddCaseTaskScreen
           caseId={currentCase.id}
           role={role}
-          onCancel={() => setIsProposeTaskOpen(false)}
+          submitRef={formSubmitRef}
           onSuccess={() => setIsProposeTaskOpen(false)}
         />
       );
@@ -499,7 +521,7 @@ export function CasesScreen({
             caseId={currentCase.id}
             task={currentTask}
             role={role}
-            onCancel={() => setIsEditTaskOpen(false)}
+            submitRef={formSubmitRef}
             onSaved={() => setIsEditTaskOpen(false)}
             onDeleted={() => {
               setIsEditTaskOpen(false);
@@ -510,16 +532,35 @@ export function CasesScreen({
       }
     }
 
+    if (isAddDocOpen) {
+      return (
+        <CaseDocFormScreen
+          caseId={currentCase.id}
+          submitRef={formSubmitRef}
+          onSaved={() => setIsAddDocOpen(false)}
+        />
+      );
+    }
+
+    if (editingDoc) {
+      return (
+        <CaseDocFormScreen
+          caseId={currentCase.id}
+          doc={editingDoc}
+          submitRef={formSubmitRef}
+          onSaved={() => setEditingDoc(null)}
+          onDeleted={() => setEditingDoc(null)}
+        />
+      );
+    }
+
     if (activeCaseSubScreen === "docs") {
       return (
         <CaseDocsScreen
           caseItem={currentCase}
           role={role}
-          onDriveUrlChanged={(url) =>
-            setSelectedCase((prev) =>
-              prev ? { ...prev, googleDriveFolderUrl: url } : null
-            )
-          }
+          onAddDoc={() => setIsAddDocOpen(true)}
+          onEditDoc={setEditingDoc}
         />
       );
     }
@@ -571,6 +612,7 @@ export function CasesScreen({
     if (activeCaseSubScreen === "tasks") {
       return (
         <CaseTasksScreen
+          caseId={currentCase.id}
           tasks={currentCase.tasks}
           role={role}
           onSelectTask={setSelectedTaskId}

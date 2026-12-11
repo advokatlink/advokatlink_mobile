@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import {
   ArrowLeftIcon,
+  CheckIcon,
   EditIcon,
   MoreHorizontalIcon,
   PlusIcon,
@@ -19,7 +20,7 @@ import {
   UserIcon,
 } from '@/components/ui/icons';
 
-export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'delete' | 'none';
+export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'delete' | 'confirm' | 'none';
 export type HeaderLeftAction = 'add' | 'none';
 
 export interface AppHeaderProps {
@@ -59,6 +60,16 @@ export function AppHeader({
           size="md"
           onPress={onRightPress}
           icon={<PlusIcon size={18} color={primaryCircleIconColor} />}
+        />
+      );
+    }
+
+    if (rightAction === 'confirm') {
+      return (
+        <PrimaryCircleButton
+          size="md"
+          onPress={onRightPress}
+          icon={<CheckIcon size={18} color={primaryCircleIconColor} />}
         />
       );
     }

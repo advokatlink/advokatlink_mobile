@@ -1,6 +1,6 @@
 import { useAppData } from "@/context/app-data-context";
 import { ClientContact } from "@/data/mock-data";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ClientDetailScreen } from "./clients/client-detail-screen";
 import { ClientsListScreen } from "./clients/clients-list-screen";
 import { CreateClientScreen } from "./clients/create-client-screen";
@@ -32,6 +32,7 @@ export function ClientsScreen({
   const { clients, cases, archivedCases } = useAppData();
 
   const [isCreatingClient, setIsCreatingClient] = useState(false);
+  const createSubmitRef = useRef<(() => void) | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(
     () => initialSelectedClientId ?? null
   );
@@ -66,12 +67,14 @@ export function ClientsScreen({
   }, [activeClientNavRef, selectedClient, isCreatingClient, handleBackToList]);
 
   useEffect(() => {
-    if (addTriggerRef) {
-      addTriggerRef.current =
-        !selectedClient && !isCreatingClient
-          ? () => setIsCreatingClient(true)
-          : null;
+    if (!addTriggerRef) return;
+    if (isCreatingClient) {
+      addTriggerRef.current = () => createSubmitRef.current?.();
+      return;
     }
+    addTriggerRef.current = !selectedClient
+      ? () => setIsCreatingClient(true)
+      : null;
   }, [addTriggerRef, selectedClient, isCreatingClient]);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export function ClientsScreen({
   if (isCreatingClient) {
     return (
       <CreateClientScreen
-        onCancel={() => setIsCreatingClient(false)}
+        submitRef={createSubmitRef}
         onSuccess={() => setIsCreatingClient(false)}
       />
     );

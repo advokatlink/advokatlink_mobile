@@ -24,6 +24,7 @@ export * from './relative-time';
 export * from './search-input';
 export * from './select-dropdown';
 export * from './client-card';
+export * from './picker-sheet';
 export * from './client-picker-sheet';
 export * from './date-picker-field';
 export * from './form-screen-layout';

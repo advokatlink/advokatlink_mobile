@@ -1,6 +1,6 @@
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CreateTaskScreen } from "./tasks/create-task-screen";
 import { EditTaskScreen } from "./tasks/edit-task-screen";
 import { EnrichedTask } from "./tasks/task-card-item";
@@ -10,10 +10,9 @@ import { TasksListScreen } from "./tasks/tasks-list-screen";
 export {
   getDueDateInfo,
   getLocalTodayStr,
-  TASK_FILTERS,
   TaskCardItem,
 } from "./tasks/task-card-item";
-export type { EnrichedTask, TaskFilter } from "./tasks/task-card-item";
+export type { EnrichedTask } from "./tasks/task-card-item";
 
 export interface TasksNavState {
   mode: "list" | "detail" | "create" | "edit";
@@ -33,7 +32,7 @@ export function TasksScreen({
   activeTasksNavRef,
   headerActionRef,
 }: TasksScreenProps) {
-  const { cases } = useAppData();
+  const { cases, standaloneTasks } = useAppData();
   const { role } = useRole();
 
   const [selectedTaskRef, setSelectedTaskRef] = useState<{
@@ -42,6 +41,8 @@ export function TasksScreen({
   } | null>(null);
   const [isCreatingTask, setIsCreatingTask] = useState(false);
   const [isEditingTask, setIsEditingTask] = useState(false);
+  const createSubmitRef = useRef<(() => void) | null>(null);
+  const editSubmitRef = useRef<(() => void) | null>(null);
 
   const allTasks: EnrichedTask[] = [];
   cases.forEach((c) => {
@@ -54,16 +55,24 @@ export function TasksScreen({
         caseId: c.id,
         caseNumber: c.caseNumber,
         caseTitle: c.title,
+        caseStatus: c.status,
       });
+    });
+  });
+  standaloneTasks.forEach((t) => {
+    if (role === "client" && t.isInternal) {
+      return;
+    }
+    allTasks.push({
+      ...t,
+      caseId: "",
+      caseNumber: "",
+      caseTitle: "",
     });
   });
 
   const activeTask: EnrichedTask | null = selectedTaskRef
-    ? allTasks.find(
-        (t) =>
-          t.caseId === selectedTaskRef.caseId &&
-          t.id === selectedTaskRef.taskId
-      ) ?? null
+    ? allTasks.find((t) => t.id === selectedTaskRef.taskId) ?? null
     : null;
 
   useEffect(() => {
@@ -103,8 +112,12 @@ export function TasksScreen({
 
   useEffect(() => {
     if (!headerActionRef) return;
-    if (isCreatingTask || isEditingTask) {
-      headerActionRef.current = null;
+    if (isCreatingTask) {
+      headerActionRef.current = () => createSubmitRef.current?.();
+      return;
+    }
+    if (isEditingTask) {
+      headerActionRef.current = () => editSubmitRef.current?.();
       return;
     }
     if (activeTask) {
@@ -118,7 +131,7 @@ export function TasksScreen({
     return (
       <CreateTaskScreen
         role={role}
-        onCancel={() => setIsCreatingTask(false)}
+        submitRef={createSubmitRef}
         onSuccess={() => setIsCreatingTask(false)}
       />
     );
@@ -129,7 +142,7 @@ export function TasksScreen({
       <EditTaskScreen
         task={activeTask}
         role={role}
-        onCancel={() => setIsEditingTask(false)}
+        submitRef={editSubmitRef}
         onSaved={() => setIsEditingTask(false)}
         onDeleted={() => {
           setIsEditingTask(false);

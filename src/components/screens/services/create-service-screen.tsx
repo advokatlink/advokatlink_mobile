@@ -1,111 +1,212 @@
 import {
-  Chip,
+  ButtonText,
   FormScreenLayout,
   HStack,
   Input,
+  ModalSheet,
+  PrimaryButton,
+  SecondaryButton,
+  SelectDropdown,
   Text,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
+import { PlusIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import { ServiceItem } from "@/data/mock-data";
-import React, { useState } from "react";
-import { ScrollView } from "react-native";
-import { SERVICE_CATEGORIES } from "./services-list-screen";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, TouchableOpacity } from "react-native";
 
 interface CreateServiceScreenProps {
-  onCancel: () => void;
   onSuccess: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function CreateServiceScreen({
-  onCancel,
   onSuccess,
+  submitRef,
 }: CreateServiceScreenProps) {
-  const { addService } = useAppData();
+  const { addService, serviceCategories, addServiceCategory } = useAppData();
+  const { colors } = useBaseTheme();
 
   const [title, setTitle] = useState("");
-  const [category, setCategory] =
-    useState<ServiceItem["category"]>("Консультації");
+  const [category, setCategory] = useState<string>(
+    serviceCategories[1] ?? serviceCategories[0] ?? "Консультації"
+  );
   const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("3000");
+  const [price, setPrice] = useState("");
   const [priceNote, setPriceNote] = useState("");
+  const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
 
-  const handleSubmit = () => {
+  const categoryOptions = useMemo(
+    () => serviceCategories.map((cat) => ({ value: cat, label: cat })),
+    [serviceCategories]
+  );
+
+  const handleAddCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      toast.error("Помилка", "Вкажіть назву категорії.");
+      return;
+    }
+    const existing = serviceCategories.find(
+      (c) => c.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existing) {
+      setCategory(existing);
+      setNewCategoryName("");
+      setIsAddCategoryOpen(false);
+      toast.info("Категорія вже існує", `Обрано категорію «${existing}».`);
+      return;
+    }
+    addServiceCategory(trimmed);
+    setCategory(trimmed);
+    setNewCategoryName("");
+    setIsAddCategoryOpen(false);
+    toast.success("Додано", `Категорію «${trimmed}» додано до списку.`);
+  };
+
+  const handleSubmit = useCallback(() => {
     if (!title.trim()) {
       toast.error("Помилка", "Вкажіть назву послуги.");
+      return;
+    }
+    if (!category.trim()) {
+      toast.error("Помилка", "Оберіть або додайте категорію послуги.");
       return;
     }
     const numPrice = parseFloat(price) || 0;
     addService({
       title: title.trim(),
-      category,
+      category: category.trim(),
       description: description.trim() || "Юридична послуга",
       price: numPrice,
       priceNote: priceNote.trim() || undefined,
     });
     onSuccess();
     toast.success("Додано", "Нову послугу успішно додано до каталогу!");
-  };
+  }, [title, category, price, description, priceNote, addService, onSuccess]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = handleSubmit;
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSubmit]);
 
   return (
-    <FormScreenLayout
-      submitLabel="Створити"
-      onCancel={onCancel}
-      onSubmit={handleSubmit}
-    >
-      <Input
-        label="Назва послуги"
-        placeholder="Введіть назву послуги"
-        value={title}
-        onChangeText={setTitle}
-      />
+    <>
+      <FormScreenLayout>
+        <Input
+          label="Назва послуги"
+          placeholder="Введіть назву послуги"
+          value={title}
+          onChangeText={setTitle}
+        />
 
-      <VStack space="xs">
-        <Text size="xs" subtle weight="medium">
-          Категорія
-        </Text>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          horizontal
-          showsHorizontalScrollIndicator={false}
-        >
-          <HStack space="xs">
-            {SERVICE_CATEGORIES.map((cat) => (
-              <Chip
-                key={cat}
-                label={cat}
-                selected={category === cat}
-                onPress={() => setCategory(cat)}
-              />
-            ))}
+        <VStack space="xs">
+          <HStack style={styles.categoryHeaderRow}>
+            <Text size="xs" weight="bold" style={{ color: colors.text }}>
+              Категорія
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => setIsAddCategoryOpen(true)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <HStack space="2xs" style={styles.addCategoryTrigger}>
+                <PlusIcon size={14} color={colors.accent} />
+                <Text
+                  size="xs"
+                  weight="semibold"
+                  style={{ color: colors.accent }}
+                >
+                  Нова категорія
+                </Text>
+              </HStack>
+            </TouchableOpacity>
           </HStack>
-        </ScrollView>
-      </VStack>
 
-      <Input
-        label="Опис послуги"
-        placeholder="Детальний опис послуги..."
-        multiline
-        numberOfLines={4}
-        value={description}
-        onChangeText={setDescription}
-      />
+          <SelectDropdown
+            placeholder="Оберіть категорію"
+            options={categoryOptions}
+            value={category}
+            onChange={setCategory}
+          />
+        </VStack>
 
-      <Input
-        label="Вартість (грн)"
-        keyboardType="numeric"
-        placeholder="0"
-        value={price}
-        onChangeText={setPrice}
-      />
+        <Input
+          label="Опис послуги"
+          placeholder="Детальний опис послуги..."
+          multiline
+          numberOfLines={4}
+          value={description}
+          onChangeText={setDescription}
+        />
 
-      <Input
-        label="Примітка до вартості (опціонально)"
-        placeholder="Примітка"
-        value={priceNote}
-        onChangeText={setPriceNote}
-      />
-    </FormScreenLayout>
+        <Input
+          label="Вартість (грн)"
+          keyboardType="numeric"
+          placeholder="0"
+          value={price}
+          onChangeText={setPrice}
+        />
+
+        <Input
+          label="Примітка до вартості (опціонально)"
+          placeholder="Примітка"
+          value={priceNote}
+          onChangeText={setPriceNote}
+        />
+      </FormScreenLayout>
+
+      <ModalSheet
+        visible={isAddCategoryOpen}
+        onClose={() => {
+          setIsAddCategoryOpen(false);
+          setNewCategoryName("");
+        }}
+        title="Нова категорія"
+        footer={
+          <>
+            <SecondaryButton
+              size="sm"
+              onPress={() => {
+                setIsAddCategoryOpen(false);
+                setNewCategoryName("");
+              }}
+            >
+              <ButtonText>Скасувати</ButtonText>
+            </SecondaryButton>
+            <PrimaryButton size="sm" onPress={handleAddCategory}>
+              <ButtonText>Додати</ButtonText>
+            </PrimaryButton>
+          </>
+        }
+      >
+        <Input
+          label="Назва категорії"
+          placeholder="Наприклад: Корпоративне право"
+          value={newCategoryName}
+          onChangeText={setNewCategoryName}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={handleAddCategory}
+        />
+      </ModalSheet>
+    </>
   );
 }
+
+const styles = StyleSheet.create({
+  categoryHeaderRow: {
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+  },
+  addCategoryTrigger: {
+    alignItems: "center",
+  },
+});

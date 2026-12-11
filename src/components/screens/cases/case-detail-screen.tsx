@@ -243,7 +243,7 @@ export function CaseDetailScreen({
               <CheckSquareIcon size={26} color={colors.tags.warning.text} />
             </Box>
             <Text size="sm" weight="semibold">
-              Задачі
+              Завдання
             </Text>
           </TouchableOpacity>
         </HStack>

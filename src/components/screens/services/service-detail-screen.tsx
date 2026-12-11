@@ -2,7 +2,6 @@ import {
   Badge,
   BadgeText,
   ButtonText,
-  Card,
   Heading,
   HStack,
   PrimaryButton,
@@ -13,7 +12,7 @@ import {
 import { toast } from "@/context/toast-context";
 import { ServiceItem } from "@/data/mock-data";
 import React from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 
 interface ServiceDetailScreenProps {
   service: ServiceItem;
@@ -21,17 +20,31 @@ interface ServiceDetailScreenProps {
   onOpenChatWithService?: (serviceTitle: string) => void;
 }
 
+const SERVICE_CATEGORY_BADGE_ACTION: Record<
+  string,
+  "info" | "purple" | "warning" | "error"
+> = {
+  "Судовий процес": "purple",
+  Консультації: "info",
+  Документи: "warning",
+  "Слідчі дії": "error",
+};
+
 export function ServiceDetailScreen({
   service,
   role,
   onOpenChatWithService,
 }: ServiceDetailScreenProps) {
   const { colors } = useBaseTheme();
+  const categoryBadgeAction =
+    SERVICE_CATEGORY_BADGE_ACTION[service.category] ?? "info";
 
   const handleOrderService = () => {
+    const priceSuffix =
+      service.price > 0 ? ` (${service.price.toLocaleString()} грн)` : "";
     Alert.alert(
       "Замовлення послуги",
-      `Бажаєте надіслати запит адвокату на послугу: «${service.title}» (${service.price.toLocaleString()} грн)?`,
+      `Бажаєте надіслати запит адвокату на послугу: «${service.title}»${priceSuffix}?`,
       [
         { text: "Скасувати", style: "cancel" },
         {
@@ -56,82 +69,93 @@ export function ServiceDetailScreen({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <VStack space="md">
-        <Card variant="elevated" style={styles.detailCard}>
-          <VStack space="md">
-            <HStack style={styles.justifyBetween}>
-              <Badge action="info">
-                <BadgeText action="info">{service.category}</BadgeText>
-              </Badge>
-            </HStack>
+      {/* 1. Категорія та Заголовок */}
+      <VStack space="xs" style={styles.headerSection}>
+        <HStack space="xs" style={styles.categoryRow}>
+          <Badge action={categoryBadgeAction} style={styles.categoryBadge}>
+            <BadgeText
+              action={categoryBadgeAction}
+              style={styles.categoryBadgeText}
+            >
+              {service.category}
+            </BadgeText>
+          </Badge>
+        </HStack>
 
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                НАЗВА ПОСЛУГИ
-              </Text>
-              <Heading size="lg">{service.title}</Heading>
-            </VStack>
+        <Heading size="xl">{service.title}</Heading>
+      </VStack>
 
-            <View
-              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
-            />
+      {/* 2. Опис */}
+      <VStack space="xs" style={styles.section}>
+        <Text size="xs" style={{ color: colors.textTertiary }}>
+          Опис
+        </Text>
+        <Text size="sm" style={styles.descText}>
+          {service.description}
+        </Text>
+      </VStack>
 
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                ВАРТІСТЬ ПОСЛУГИ
-              </Text>
-              <Heading size="xl" style={styles.priceText}>
-                {service.priceNote ?? `${service.price.toLocaleString()} грн`}
-              </Heading>
-            </VStack>
-
-            <View
-              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
-            />
-
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                ДЕТАЛЬНИЙ ОПИС
-              </Text>
-              <Text size="sm" style={styles.descText}>
-                {service.description}
-              </Text>
-            </VStack>
-          </VStack>
-        </Card>
-
-        {role === "client" && (
-          <PrimaryButton size="md" onPress={handleOrderService}>
-            <ButtonText>Замовити послугу</ButtonText>
-          </PrimaryButton>
+      {/* 3. Ціна */}
+      <VStack space="xs" style={styles.priceSection}>
+        <Text size="xs" style={{ color: colors.textTertiary }}>
+          Вартість
+        </Text>
+        <Heading size="xl" style={{ color: colors.accent }}>
+          {service.price > 0 ? `${service.price.toLocaleString()} грн` : "—"}
+        </Heading>
+        {Boolean(service.priceNote?.trim()) && (
+          <Text size="xs" subtle>
+            {service.priceNote}
+          </Text>
         )}
       </VStack>
+
+      {role === "client" && (
+        <PrimaryButton
+          size="md"
+          onPress={handleOrderService}
+          style={styles.orderButton}
+        >
+          <ButtonText>Замовити послугу</ButtonText>
+        </PrimaryButton>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    padding: 16,
     paddingBottom: 40,
   },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
+  headerSection: {
+    marginTop: 10,
+    marginBottom: 20,
   },
-  detailCard: {
-    padding: 18,
+  categoryRow: {
+    flexWrap: "wrap",
+    marginBottom: 4,
   },
-  divider: {
-    height: 1,
-    width: "100%",
+  categoryBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
-  priceText: {
-    color: "#2383E2",
+  categoryBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  section: {
+    marginBottom: 24,
   },
   descText: {
-    lineHeight: 20,
+    lineHeight: 22,
+    fontWeight: "500",
+  },
+  priceSection: {
+    marginBottom: 24,
+  },
+  orderButton: {
+    marginTop: 4,
   },
 });

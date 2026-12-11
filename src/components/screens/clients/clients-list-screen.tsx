@@ -12,6 +12,7 @@ import {
   VStack,
 } from "@/components/ui";
 import { UserIcon } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { CaseItem, ClientContact } from "@/data/mock-data";
 import { Check, Scroll } from "lucide-react-native";
 import { useState } from "react";
@@ -66,27 +67,36 @@ export function ClientsListScreen({
     return true;
   });
 
+  const isEmpty = clients.length === 0;
+
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        isEmpty && styles.emptyContainer,
+      ]}
     >
-      <SearchInputBar
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="Пошук клієнта, телефону, email..."
-        style={styles.searchBar}
-      />
+      {!isEmpty && (
+        <SearchInputBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Пошук клієнта, телефону, email..."
+          style={styles.searchBar}
+        />
+      )}
 
       <VStack space="sm">
-        {filteredClients.length === 0 ? (
+        {isEmpty ? (
+          <EmptyState
+            image={EMPTY_STATE_IMAGES.clients}
+            title="Клієнтів поки немає"
+            description="Додайте першого клієнта, щоб вести справи, обмінюватися повідомленнями та виставляти рахунки."
+          />
+        ) : filteredClients.length === 0 ? (
           <EmptyState
             icon={<UserIcon size={26} color={isDark ? "#6B6B6B" : "#9B9A97"} />}
-            title={
-              clients.length === 0
-                ? "Список клієнтів порожній"
-                : "Клієнтів за цими критеріями не знайдено"
-            }
+            title="Клієнтів за цими критеріями не знайдено"
           />
         ) : (
           filteredClients.map((client) => {
@@ -169,6 +179,10 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     paddingBottom: 32,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   searchBar: {
     marginBottom: 14,

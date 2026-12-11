@@ -19,6 +19,7 @@ import {
   VStack,
 } from "@/components/ui";
 import { PlusIcon, ReceiptIcon } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { useState } from "react";
@@ -74,50 +75,79 @@ export function InvoicesScreen() {
     toast.success("Створено", "Рахунок виставлено клієнту та залоговано в таймлайні!");
   };
 
+  const isEmpty = roleInvoices.length === 0;
+
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
-      {role === "lawyer" && (
-        <SectionHeader
-          title="Керування рахунками"
-          rightElement={
-            <PrimaryButton
-              size="xs"
-              onPress={() => setIsCreateOpen(true)}
-            >
-              <ButtonIcon as={PlusIcon} size={14} />
-              <ButtonText>Виставити</ButtonText>
-            </PrimaryButton>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[
+        styles.container,
+        isEmpty && styles.emptyContainer,
+      ]}
+    >
+      {isEmpty ? (
+        <EmptyState
+          image={EMPTY_STATE_IMAGES.invoices}
+          icon={<ReceiptIcon size={28} color={colors.textTertiary} />}
+          title="Рахунків поки немає"
+          description={
+            role === "lawyer"
+              ? "Створіть перший рахунок для клієнта, щоб відстежувати оплати."
+              : "Виставлені рахунки від адвоката з'являтимуться тут."
+          }
+          action={
+            role === "lawyer" ? (
+              <PrimaryButton size="md" onPress={() => setIsCreateOpen(true)}>
+                <ButtonIcon as={PlusIcon} size={16} />
+                <ButtonText>Виставити рахунок</ButtonText>
+              </PrimaryButton>
+            ) : undefined
           }
         />
-      )}
+      ) : (
+        <>
+          {role === "lawyer" && (
+            <SectionHeader
+              title="Керування рахунками"
+              rightElement={
+                <PrimaryButton
+                  size="xs"
+                  onPress={() => setIsCreateOpen(true)}
+                >
+                  <ButtonIcon as={PlusIcon} size={14} />
+                  <ButtonText>Виставити</ButtonText>
+                </PrimaryButton>
+              }
+            />
+          )}
 
-      <HStack space="xs" style={styles.filterBar}>
-        <Chip
-          label="Всі"
-          count={roleInvoices.length}
-          selected={filter === "all"}
-          onPress={() => setFilter("all")}
-        />
-        <Chip
-          label="Очікують"
-          selected={filter === "unpaid"}
-          onPress={() => setFilter("unpaid")}
-        />
-        <Chip
-          label="Оплачені"
-          selected={filter === "paid"}
-          onPress={() => setFilter("paid")}
-        />
-      </HStack>
+          <HStack space="xs" style={styles.filterBar}>
+            <Chip
+              label="Всі"
+              count={roleInvoices.length}
+              selected={filter === "all"}
+              onPress={() => setFilter("all")}
+            />
+            <Chip
+              label="Очікують"
+              selected={filter === "unpaid"}
+              onPress={() => setFilter("unpaid")}
+            />
+            <Chip
+              label="Оплачені"
+              selected={filter === "paid"}
+              onPress={() => setFilter("paid")}
+            />
+          </HStack>
 
-      <VStack space="sm" style={styles.mt4}>
-        {filteredInvoices.length === 0 ? (
-          <EmptyState
-            icon={<ReceiptIcon size={26} color={colors.textTertiary} />}
-            title="Рахунків не знайдено"
-            description="Змініть фільтр або створіть новий рахунок."
-          />
-        ) : (
+          <VStack space="sm" style={styles.mt4}>
+            {filteredInvoices.length === 0 ? (
+              <EmptyState
+                icon={<ReceiptIcon size={26} color={colors.textTertiary} />}
+                title="Рахунків не знайдено"
+                description="Змініть фільтр або створіть новий рахунок."
+              />
+            ) : (
           filteredInvoices.map((inv) => {
             const isPaid = inv.status === "Сплачено";
 
@@ -196,7 +226,9 @@ export function InvoicesScreen() {
             );
           })
         )}
-      </VStack>
+        </VStack>
+        </>
+      )}
 
       <ModalSheet
         visible={isCreateOpen}
@@ -244,6 +276,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 40,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   justifyBetween: {
     justifyContent: "space-between",

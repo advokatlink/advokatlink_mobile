@@ -12,7 +12,7 @@ import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { CaseItem, CaseStatus } from "@/data/mock-data";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
 
 const CASE_CATEGORIES: readonly CaseItem["caseType"][] = [
@@ -25,9 +25,16 @@ const CASE_CATEGORIES: readonly CaseItem["caseType"][] = [
 interface EditCaseScreenProps {
   caseItem: CaseItem;
   onSaved: (updated: Partial<CaseItem>) => void;
+  onDelete?: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
-export function EditCaseScreen({ caseItem, onSaved }: EditCaseScreenProps) {
+export function EditCaseScreen({
+  caseItem,
+  onSaved,
+  onDelete,
+  submitRef,
+}: EditCaseScreenProps) {
   const { clients, updateCase } = useAppData();
   const { colors } = useBaseTheme();
 
@@ -45,7 +52,7 @@ export function EditCaseScreen({ caseItem, onSaved }: EditCaseScreenProps) {
 
   const selectedClients = clients.filter((c) => clientIds.includes(c.id));
 
-  const handleSave = async () => {
+  const handleSave = useCallback(async () => {
     if (isSubmitting) return;
     if (!title.trim() || !caseNumber.trim()) {
       toast.error("Помилка", "Заповніть назву та номер справи.");
@@ -92,16 +99,40 @@ export function EditCaseScreen({ caseItem, onSaved }: EditCaseScreenProps) {
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [
+    isSubmitting,
+    title,
+    caseNumber,
+    clientIds.length,
+    selectedClients,
+    caseItem.clients,
+    caseItem.clientId,
+    caseItem.clientName,
+    caseItem.clientPhone,
+    caseItem.clientEmail,
+    caseItem.id,
+    caseType,
+    status,
+    updateCase,
+    onSaved,
+  ]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = () => {
+      void handleSave();
+    };
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSave]);
 
   return (
     <>
       <FormScreenLayout
-        submitLabel="Зберегти"
         isSubmitting={isSubmitting}
-        onSubmit={() => {
-          void handleSave();
-        }}
+        onDelete={onDelete}
+        deleteLabel="Видалити справу"
       >
         <Input
           label="Номер справи"

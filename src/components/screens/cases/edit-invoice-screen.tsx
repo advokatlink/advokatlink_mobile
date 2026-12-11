@@ -10,7 +10,7 @@ import {
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { InvoiceItem, InvoiceStatus } from "@/data/mock-data";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, ScrollView } from "react-native";
 
 const INVOICE_STATUSES: InvoiceStatus[] = [
@@ -25,7 +25,6 @@ const INVOICE_STATUSES: InvoiceStatus[] = [
 interface EditInvoiceScreenProps {
   invoice: InvoiceItem;
   role: "lawyer" | "client" | null;
-  onCancel: () => void;
   onSaved: (updated: {
     number: string;
     amount: number;
@@ -34,14 +33,15 @@ interface EditInvoiceScreenProps {
     status: InvoiceStatus;
   }) => void;
   onDeleted: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function EditInvoiceScreen({
   invoice,
   role,
-  onCancel,
   onSaved,
   onDeleted,
+  submitRef,
 }: EditInvoiceScreenProps) {
   const { updateInvoice, deleteInvoice } = useAppData();
 
@@ -51,7 +51,7 @@ export function EditInvoiceScreen({
   const [dueDate, setDueDate] = useState(invoice.dueDate);
   const [status, setStatus] = useState<InvoiceStatus>(invoice.status);
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     const num = parseFloat(amount);
     if (!num || num <= 0) {
       toast.error("Помилка", "Вкажіть коректну суму.");
@@ -67,7 +67,24 @@ export function EditInvoiceScreen({
     updateInvoice(invoice.id, payload);
     onSaved(payload);
     toast.success("Оновлено", "Рахунок успішно відредаговано!");
-  };
+  }, [
+    amount,
+    number,
+    serviceTitle,
+    dueDate,
+    status,
+    invoice.id,
+    updateInvoice,
+    onSaved,
+  ]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = handleSave;
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSave]);
 
   const handleDelete = () => {
     Alert.alert(
@@ -90,9 +107,6 @@ export function EditInvoiceScreen({
 
   return (
     <FormScreenLayout
-      submitLabel="Зберегти"
-      onCancel={onCancel}
-      onSubmit={handleSave}
       onDelete={role === "lawyer" ? handleDelete : undefined}
       deleteLabel="Видалити рахунок"
     >

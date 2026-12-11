@@ -1,7 +1,9 @@
 import {
   Card,
+  EmptyState,
   Heading,
   HStack,
+  SearchInputBar,
   Text,
   useBaseTheme,
   VStack,
@@ -9,25 +11,19 @@ import {
 import {
   ChevronDownIcon,
   ChevronUpIcon,
-  SearchIcon,
-  XIcon,
 } from "@/components/ui/icons";
-import { ServiceItem } from "@/data/mock-data";
-import React, { useState } from "react";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
+import { DEFAULT_SERVICE_CATEGORIES, ServiceItem } from "@/data/mock-data";
+import React, { useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 
-export const SERVICE_CATEGORIES: ServiceItem["category"][] = [
-  "Судовий процес",
-  "Консультації",
-  "Документи",
-  "Слідчі дії",
-];
+export const SERVICE_CATEGORIES: ServiceItem["category"][] =
+  DEFAULT_SERVICE_CATEGORIES;
 
 interface ServicesListScreenProps {
   services: ServiceItem[];
@@ -38,12 +34,9 @@ export function ServicesListScreen({
   services,
   onSelectService,
 }: ServicesListScreenProps) {
-  const { isDark, colors } = useBaseTheme();
+  const { colors } = useBaseTheme();
 
   const [collapsedCategories, setCollapsedCategories] = useState<
-    Record<string, boolean>
-  >({});
-  const [collapsedSubcategories, setCollapsedSubcategories] = useState<
     Record<string, boolean>
   >({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -52,87 +45,83 @@ export function ServicesListScreen({
     setCollapsedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
-  const toggleSubcategory = (cat: string, subcat: string) => {
-    const key = `${cat}::${subcat}`;
-    setCollapsedSubcategories((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const groupedServices = SERVICE_CATEGORIES.map((category) => {
+  const allCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const addUnique = (cat: string) => {
+      const trimmed = cat.trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(trimmed);
+    };
+    DEFAULT_SERVICE_CATEGORIES.forEach(addUnique);
+    services.forEach((s) => addUnique(s.category));
+    return list;
+  }, [services]);
+
+  const groupedServices = allCategories.map((category) => {
     let catServices = services.filter((s) => s.category === category);
     if (normalizedQuery) {
       catServices = catServices.filter(
         (s) =>
           s.title.toLowerCase().includes(normalizedQuery) ||
           s.description.toLowerCase().includes(normalizedQuery) ||
+          s.category.toLowerCase().includes(normalizedQuery) ||
           (s.subcategory &&
-            s.subcategory.toLowerCase().includes(normalizedQuery))
+            s.subcategory.toLowerCase().includes(normalizedQuery)) ||
+          (s.priceNote &&
+            s.priceNote.toLowerCase().includes(normalizedQuery))
       );
     }
     if (catServices.length === 0) return null;
 
-    const subcatMap = new Map<string, ServiceItem[]>();
-    catServices.forEach((srv) => {
-      const subcat = srv.subcategory?.trim() || "Загальні";
-      const list = subcatMap.get(subcat) ?? [];
-      list.push(srv);
-      subcatMap.set(subcat, list);
-    });
-
     return {
       category,
-      totalCount: catServices.length,
-      subcategories: Array.from(subcatMap.entries()).map(([name, items]) => ({
-        name,
-        items,
-      })),
+      items: catServices,
     };
   }).filter(
     (
       group
     ): group is {
       category: ServiceItem["category"];
-      totalCount: number;
-      subcategories: { name: string; items: ServiceItem[] }[];
+      items: ServiceItem[];
     } => group !== null
   );
 
   const chevronColor = colors.textTertiary;
   const iosGroupBg = colors.card;
   const iosSeparatorColor = colors.border;
-  const searchBarBg = colors.inputBg;
-  const inputColor = colors.text;
+
+  const isEmpty = services.length === 0;
 
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        isEmpty && styles.emptyContainer,
+      ]}
     >
-      <HStack
-        space="xs"
-        style={[styles.searchBarContainer, { backgroundColor: searchBarBg }]}
-      >
-        <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
-        <TextInput
-          placeholder="Пошук послуги..."
-          placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
+      {!isEmpty && (
+        <SearchInputBar
           value={searchQuery}
           onChangeText={setSearchQuery}
-          style={[styles.searchInput, { color: inputColor }]}
+          placeholder="Пошук послуги, категорії чи опису..."
+          style={styles.searchBar}
         />
-        {searchQuery ? (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setSearchQuery("")}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <XIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
-          </TouchableOpacity>
-        ) : null}
-      </HStack>
+      )}
 
-      {groupedServices.length === 0 ? (
+      {isEmpty ? (
+        <EmptyState
+          image={EMPTY_STATE_IMAGES.services}
+          title="Каталог послуг порожній"
+          description="Додайте юридичні послуги з описом та вартістю, щоб зручно формувати рахунки."
+        />
+      ) : groupedServices.length === 0 ? (
         <Card variant="elevated">
           <Text size="sm" subtle style={styles.emptyText}>
             Послуг за запитом «{searchQuery}» не знайдено.
@@ -158,7 +147,7 @@ export function ServicesListScreen({
                         {group.category}
                       </Heading>
                       <Text size="xs" subtle>
-                        {group.totalCount}
+                        {group.items.length}
                       </Text>
                     </HStack>
                     {isCatCollapsed ? (
@@ -170,105 +159,67 @@ export function ServicesListScreen({
                 </TouchableOpacity>
 
                 {!isCatCollapsed && (
-                  <VStack space="sm" style={styles.categoryBody}>
-                    {group.subcategories.map((sub) => {
-                      const subKey = `${group.category}::${sub.name}`;
-                      const isSubCollapsed = normalizedQuery
-                        ? false
-                        : !!collapsedSubcategories[subKey];
-
-                      return (
-                        <View key={subKey} style={styles.subcategoryBlock}>
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() =>
-                              toggleSubcategory(group.category, sub.name)
-                            }
-                            style={styles.subcategoryHeader}
-                          >
-                            <HStack style={styles.justifyBetween}>
-                              <HStack space="xs" style={styles.alignCenterY}>
-                                <Text
-                                  size="xs"
-                                  weight="semibold"
-                                  style={{
-                                    color: isDark ? "#9B9A97" : "#787774",
-                                    textTransform: "uppercase",
-                                    letterSpacing: 0.4,
-                                  }}
-                                >
-                                  {sub.name}
-                                </Text>
-                                <Text size="2xs" subtle>
-                                  ({sub.items.length})
-                                </Text>
-                              </HStack>
-                              {isSubCollapsed ? (
-                                <ChevronDownIcon
-                                  size={15}
-                                  color={chevronColor}
-                                />
-                              ) : (
-                                <ChevronUpIcon
-                                  size={15}
-                                  color={chevronColor}
-                                />
-                              )}
-                            </HStack>
-                          </TouchableOpacity>
-
-                          {!isSubCollapsed && (
+                  <View style={styles.categoryBody}>
+                    <View
+                      style={[
+                        styles.iosGroupedList,
+                        { backgroundColor: iosGroupBg },
+                      ]}
+                    >
+                      {group.items.map((srv, idx) => (
+                        <View key={srv.id}>
+                          {idx > 0 && (
                             <View
                               style={[
-                                styles.iosGroupedList,
-                                { backgroundColor: iosGroupBg },
+                                styles.iosSeparator,
+                                { backgroundColor: iosSeparatorColor },
                               ]}
-                            >
-                              {sub.items.map((srv, idx) => (
-                                <View key={srv.id}>
-                                  {idx > 0 && (
-                                    <View
-                                      style={[
-                                        styles.iosSeparator,
-                                        { backgroundColor: iosSeparatorColor },
-                                      ]}
-                                    />
-                                  )}
-                                  <TouchableOpacity
-                                    activeOpacity={0.6}
-                                    onPress={() => onSelectService(srv.id)}
-                                    style={styles.iosRow}
-                                  >
-                                    <HStack
-                                      space="sm"
-                                      style={styles.justifyBetween}
-                                    >
-                                      <Text
-                                        size="sm"
-                                        weight="medium"
-                                        numberOfLines={2}
-                                        style={styles.flex1}
-                                      >
-                                        {srv.title}
-                                      </Text>
-                                      <Text
-                                        size="sm"
-                                        weight="semibold"
-                                        style={styles.priceText}
-                                      >
-                                        {srv.priceNote ??
-                                          `${srv.price.toLocaleString()} грн`}
-                                      </Text>
-                                    </HStack>
-                                  </TouchableOpacity>
-                                </View>
-                              ))}
-                            </View>
+                            />
                           )}
+                          <TouchableOpacity
+                            activeOpacity={0.6}
+                            onPress={() => onSelectService(srv.id)}
+                            style={styles.iosRow}
+                          >
+                            <HStack
+                              space="sm"
+                              style={styles.justifyBetween}
+                            >
+                              <Text
+                                size="sm"
+                                weight="medium"
+                                numberOfLines={2}
+                                style={styles.flex1}
+                              >
+                                {srv.title}
+                              </Text>
+                              <VStack style={styles.priceCol}>
+                                <Text
+                                  size="sm"
+                                  weight="semibold"
+                                  style={styles.priceText}
+                                >
+                                  {srv.price > 0
+                                    ? `${srv.price.toLocaleString()} грн`
+                                    : "—"}
+                                </Text>
+                                {Boolean(srv.priceNote?.trim()) && (
+                                  <Text
+                                    size="2xs"
+                                    subtle
+                                    numberOfLines={1}
+                                    style={styles.priceNoteText}
+                                  >
+                                    {srv.priceNote}
+                                  </Text>
+                                )}
+                              </VStack>
+                            </HStack>
+                          </TouchableOpacity>
                         </View>
-                      );
-                    })}
-                  </VStack>
+                      ))}
+                    </View>
+                  </View>
                 )}
               </View>
             );
@@ -290,19 +241,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     width: "100%",
   },
-  searchBarContainer: {
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 0,
+  searchBar: {
     marginBottom: 14,
   },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    paddingVertical: 0,
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   emptyText: {
     textAlign: "center",
@@ -317,13 +261,6 @@ const styles = StyleSheet.create({
   },
   categoryBody: {
     paddingTop: 4,
-  },
-  subcategoryBlock: {
-    gap: 6,
-  },
-  subcategoryHeader: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
   },
   iosGroupedList: {
     borderRadius: 16,
@@ -345,8 +282,20 @@ const styles = StyleSheet.create({
   alignCenterY: {
     alignItems: "center",
   },
+  priceCol: {
+    alignItems: "flex-end",
+    flexShrink: 0,
+    maxWidth: "45%",
+    gap: 0,
+  },
   priceText: {
     color: "#2383E2",
+    lineHeight: 18,
+  },
+  priceNoteText: {
+    textAlign: "right",
+    lineHeight: 13,
+    marginTop: -2,
   },
   flex1: {
     flex: 1,

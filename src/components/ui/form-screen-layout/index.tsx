@@ -4,11 +4,9 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  View,
   ViewStyle,
 } from 'react-native';
-import { Button, ButtonText, PrimaryButton, SecondaryButton } from '../button';
-import { Divider } from '../divider';
+import { ButtonText, PrimaryButton, SecondaryButton } from '../button';
 import { HStack } from '../hstack';
 import { Text } from '../text';
 import { VStack } from '../vstack';
@@ -89,17 +87,13 @@ export function FormScreenLayout({
           )}
 
           {onDelete && (
-            <View style={styles.deleteSection}>
-              <Divider style={styles.deleteDivider} />
-              <Button
-                size="md"
-                variant="outline"
-                action="negative"
-                isDisabled={isSubmitting}
-                onPress={onDelete}>
-                <ButtonText>{deleteLabel}</ButtonText>
-              </Button>
-            </View>
+            <SecondaryButton
+              size="md"
+              style={styles.deleteBtn}
+              isDisabled={isSubmitting}
+              onPress={onDelete}>
+              <ButtonText style={styles.deleteBtnTxt}>{deleteLabel}</ButtonText>
+            </SecondaryButton>
           )}
         </VStack>
       </ScrollView>
@@ -120,11 +114,12 @@ const styles = StyleSheet.create({
     marginTop: 12,
     width: '100%',
   },
-  deleteSection: {
-    marginTop: 8,
-    gap: 12,
+  deleteBtn: {
+    marginTop: 16,
+    borderWidth: 0,
+    backgroundColor: '#D44C471c',
   },
-  deleteDivider: {
-    marginVertical: 2,
+  deleteBtnTxt: {
+    color: '#D44C47',
   },
 });

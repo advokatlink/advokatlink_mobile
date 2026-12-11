@@ -25,11 +25,14 @@ export interface HearingItem {
   status: "Заплановано" | "Відбулося" | "Перенесено" | "Скасовано";
 }
 
+export type TaskStatus = "Активна" | "Виконано";
+
 export interface TaskItem {
   id: string;
   title: string;
   dueDate: string;
-  status: "Очікує погодження" | "В процесі" | "Виконано";
+  createdAtIso?: string;
+  status: TaskStatus;
   isInternal: boolean; // true = внутрішня адвоката, false = видима клієнту
   proposedByClient?: boolean;
 }
@@ -58,11 +61,18 @@ export interface InvoiceItem {
   iban?: string;
 }
 
+export const DEFAULT_SERVICE_CATEGORIES: string[] = [
+  "Судовий процес",
+  "Консультації",
+  "Документи",
+  "Слідчі дії",
+];
+
 export interface ServiceItem {
   id: string;
   title: string;
   description: string;
-  category: "Судовий процес" | "Консультації" | "Документи" | "Слідчі дії";
+  category: string;
   subcategory?: string;
   price: number;
   priceNote?: string;
@@ -256,7 +266,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Судовий процес",
     subcategory: "Перша інстанція",
     price: 15000,
-    priceNote: "від 15 000 грн",
+    priceNote: "орієнтовна вартість",
   },
   {
     id: "srv-2",
@@ -265,7 +275,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Судовий процес",
     subcategory: "Перша інстанція",
     price: 3500,
-    priceNote: "3 500 грн / засідання",
+    priceNote: "за засідання",
   },
   {
     id: "srv-3",
@@ -275,7 +285,6 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Документи",
     subcategory: "Запити та звернення",
     price: 2000,
-    priceNote: "2 000 грн",
   },
   {
     id: "srv-4",
@@ -285,7 +294,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Судовий процес",
     subcategory: "Апеляція та касація",
     price: 12000,
-    priceNote: "від 12 000 грн",
+    priceNote: "залежить від обсягу",
   },
   {
     id: "srv-5",
@@ -295,7 +304,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Консультації",
     subcategory: "Правовий аналіз",
     price: 1500,
-    priceNote: "1 500 грн / год",
+    priceNote: "за годину",
   },
   {
     id: "srv-6",
@@ -305,7 +314,7 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Документи",
     subcategory: "Процесуальні документи",
     price: 5000,
-    priceNote: "від 5 000 грн",
+    priceNote: "орієнтовна вартість",
   },
   {
     id: "srv-7",
@@ -315,7 +324,6 @@ export const INITIAL_SERVICES: ServiceItem[] = [
     category: "Слідчі дії",
     subcategory: "Невідкладні дії",
     price: 6000,
-    priceNote: "6 000 грн",
   },
 ];
 
@@ -436,14 +444,14 @@ export const INITIAL_CASES: CaseItem[] = [
         id: "t-1",
         title: "Подати клопотання про залучення свідка",
         dueDate: "2026-11-10",
-        status: "В процесі",
+        status: "Активна",
         isInternal: false,
       },
       {
         id: "t-2",
         title: "Узгодити з клієнтом фінальний розрахунок пені",
         dueDate: "2026-11-08",
-        status: "Очікує погодження",
+        status: "Активна",
         isInternal: false,
         proposedByClient: true,
       },
@@ -451,7 +459,7 @@ export const INITIAL_CASES: CaseItem[] = [
         id: "t-3",
         title: "Підготувати тези виступу до судових дебатів",
         dueDate: "2026-11-14",
-        status: "В процесі",
+        status: "Активна",
         isInternal: true, // internal to lawyer
       },
     ],
@@ -545,14 +553,14 @@ export const INITIAL_CASES: CaseItem[] = [
         id: "t-5",
         title: "Подати клопотання про витребування оригіналів актів",
         dueDate: "2026-11-12",
-        status: "В процесі",
+        status: "Активна",
         isInternal: false,
       },
       {
         id: "t-6",
         title: "Надіслати клієнту проєкт мирової угоди",
         dueDate: "2026-11-15",
-        status: "В процесі",
+        status: "Активна",
         isInternal: false,
       },
     ],

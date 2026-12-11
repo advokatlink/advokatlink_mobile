@@ -16,15 +16,22 @@ import {
   CalendarIcon,
   ChatIcon,
   CheckSquareIcon,
+  ChevronDownIcon,
   ClockIcon,
   FileTextIcon,
   LockIcon,
   ReceiptIcon,
   ScrollIcon,
 } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+} from "react-native";
 
 function formatDateHeader(dateStr: string) {
   const parts = dateStr.split("-");
@@ -54,7 +61,13 @@ interface TimelineScreenProps {
 }
 
 export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
-  const { timeline, cases } = useAppData();
+  const {
+    timeline,
+    hasMoreTimeline,
+    isLoadingMoreTimeline,
+    loadMoreTimeline,
+    cases,
+  } = useAppData();
   const { role } = useRole();
   const { colors } = useBaseTheme();
 
@@ -114,11 +127,16 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
     }
   };
 
+  const isEmpty = groupedEvents.length === 0;
+
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
-      {groupedEvents.length === 0 ? (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.container, isEmpty && styles.emptyContainer]}
+    >
+      {isEmpty ? (
         <EmptyState
-          icon={<ClockIcon size={28} color={colors.textTertiary} />}
+          image={EMPTY_STATE_IMAGES.timeline}
           title="Подій поки немає"
           description="Оновлення по справах, засіданнях, завданнях і рахунках з'являтимуться тут автоматично."
         />
@@ -240,6 +258,26 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
               </VStack>
             </VStack>
           ))}
+
+          {hasMoreTimeline && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={isLoadingMoreTimeline}
+              onPress={() => void loadMoreTimeline()}
+              style={styles.loadMoreRow}
+            >
+              <HStack space="xs" style={styles.loadMoreInner}>
+                <Text size="sm" subtle weight="medium">
+                  Завантажити ще
+                </Text>
+                {isLoadingMoreTimeline ? (
+                  <ActivityIndicator size="small" color={colors.textSecondary} />
+                ) : (
+                  <ChevronDownIcon size={16} color={colors.textSecondary} />
+                )}
+              </HStack>
+            </TouchableOpacity>
+          )}
         </VStack>
       )}
     </ScrollView>
@@ -251,6 +289,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 40,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   groupsContainer: {
     width: "100%",
@@ -279,5 +321,15 @@ const styles = StyleSheet.create({
   },
   mt1: {
     marginTop: 3,
+  },
+  loadMoreRow: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+  },
+  loadMoreInner: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
 });

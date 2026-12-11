@@ -1,18 +1,8 @@
-import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Avatar, splitFullName } from '../avatar';
-import { PrimaryCircleButton } from '../button';
-import { Heading } from '../heading';
-import { CheckIcon } from '../icons';
+import { PickerSheet } from '../picker-sheet';
 import { Text } from '../text';
-import { useBaseTheme } from '../use-base-theme';
 
 export interface ClientPickerItem {
   id: string;
@@ -39,219 +29,48 @@ export function ClientPickerSheet({
   title = 'Вибір клієнта',
   emptyText = 'Немає клієнтів. Спочатку додайте клієнта у розділі «Клієнти».',
 }: ClientPickerSheetProps) {
-  const { isDark, colors } = useBaseTheme();
-  const insets = useSafeAreaInsets();
-  const [draftIds, setDraftIds] = useState<string[]>(selectedIds);
-  const [prevVisible, setPrevVisible] = useState(visible);
-
-  if (visible !== prevVisible) {
-    setPrevVisible(visible);
-    if (visible) {
-      setDraftIds(selectedIds);
-    }
-  }
-
-  const toggleClient = (id: string) => {
-    setDraftIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleConfirm = () => {
-    onConfirm(draftIds);
-    onClose();
-  };
-
-  const confirmIconColor = isDark ? '#191919' : '#FFFFFF';
-
   return (
-    <Modal
+    <PickerSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.card,
-              paddingBottom: Math.max(insets.bottom, 16),
-            },
-          ]}>
-          <View style={styles.handleWrapper}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: colors.borderStrong },
-              ]}
+      items={clients}
+      keyExtractor={(client) => client.id}
+      selectedIds={selectedIds}
+      multiple
+      onClose={onClose}
+      onConfirm={onConfirm}
+      title={title}
+      emptyText={emptyText}
+      renderItem={(client, isSelected) => {
+        const { firstName, lastName } = splitFullName(client.name);
+        return (
+          <View style={styles.clientRow}>
+            <Avatar
+              firstName={firstName}
+              lastName={lastName}
+              size={40}
+              colorIndex={client.avatarColorIndex}
             />
-          </View>
-
-          <View
-            style={[
-              styles.header,
-              { borderBottomColor: colors.border },
-            ]}>
-            <View style={styles.headerSideSpacer} />
-            <Heading
+            <Text
               size="md"
-              weight="semibold"
+              weight={isSelected ? 'semibold' : 'medium'}
               numberOfLines={1}
-              style={styles.headerTitle}>
-              {title}
-            </Heading>
-            <View style={styles.headerSideRight}>
-              <PrimaryCircleButton
-                size="md"
-                onPress={handleConfirm}
-                icon={<CheckIcon size={18} color={confirmIconColor} />}
-              />
-            </View>
+              style={styles.clientName}>
+              {client.name}
+            </Text>
           </View>
-
-          {clients.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text size="sm" subtle style={styles.emptyText}>
-                {emptyText}
-              </Text>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              keyboardShouldPersistTaps="handled">
-              {clients.map((client, idx) => {
-                const isSelected = draftIds.includes(client.id);
-                const { firstName, lastName } = splitFullName(client.name);
-                return (
-                  <Pressable
-                    key={client.id}
-                    onPress={() => toggleClient(client.id)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      idx > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: colors.border,
-                      },
-                      {
-                        backgroundColor: pressed
-                          ? colors.bgHover
-                          : 'transparent',
-                      },
-                    ]}>
-                    <Avatar
-                      firstName={firstName}
-                      lastName={lastName}
-                      size={40}
-                      colorIndex={client.avatarColorIndex}
-                    />
-
-                    <Text
-                      size="md"
-                      weight={isSelected ? 'semibold' : 'medium'}
-                      numberOfLines={1}
-                      style={styles.clientName}>
-                      {client.name}
-                    </Text>
-
-                    <View style={styles.checkSlot}>
-                      {isSelected && (
-                        <CheckIcon size={20} color={colors.text} />
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-      </View>
-    </Modal>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-  },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
-  sheet: {
-    height: '80%',
-    width: '100%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  handleWrapper: {
-    alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-  },
-  header: {
+  clientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerSideSpacer: {
-    width: 36,
-  },
-  headerSideRight: {
-    width: 36,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-  },
-  list: {
-    flex: 1,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
     gap: 12,
   },
   clientName: {
     flex: 1,
-  },
-  checkSlot: {
-    width: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  emptyText: {
-    textAlign: 'center',
   },
 });

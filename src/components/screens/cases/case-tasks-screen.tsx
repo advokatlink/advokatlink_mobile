@@ -1,208 +1,168 @@
-import {
-  getLocalTodayStr,
-  TASK_FILTERS,
-  TaskCardItem,
-  TaskFilter,
-} from "@/components/screens/tasks/task-card-item";
+import { TaskCardItem } from "@/components/screens/tasks/task-card-item";
 import {
   Card,
+  EmptyState,
   HStack,
-  SecondaryCircleButton,
+  SearchInputBar,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  SearchIcon,
-  XIcon,
-} from "@/components/ui/icons";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
+import { useAppData } from "@/context/app-data-context";
+import { toast } from "@/context/toast-context";
 import { TaskItem } from "@/data/mock-data";
 import React, { useState } from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 interface CaseTasksScreenProps {
+  caseId: string;
   tasks: TaskItem[];
   role: "lawyer" | "client" | null;
   onSelectTask: (taskId: string) => void;
 }
 
 export function CaseTasksScreen({
+  caseId,
   tasks,
   role,
   onSelectTask,
 }: CaseTasksScreenProps) {
   const { isDark, colors } = useBaseTheme();
-  const secondaryCircleIconColor = isDark ? "#FFFFFF" : "#191919";
+  const { updateTaskInCase, deleteTaskInCase } = useAppData();
 
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [taskFilter, setTaskFilter] = useState<TaskFilter>("Актуальні");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isCompletedOpen, setIsCompletedOpen] = useState(false);
 
-  const todayStr = getLocalTodayStr();
-  const visibleTasks = tasks
-    .filter((t) => (role === "client" ? !t.isInternal : true))
-    .filter((t) => {
-      if (taskFilter === "Актуальні") {
-        if (t.status === "Виконано" || t.dueDate < todayStr) return false;
-      } else if (taskFilter === "На сьогодні") {
-        if (t.dueDate !== todayStr) return false;
-      } else if (taskFilter === "Виконані") {
-        if (t.status !== "Виконано") return false;
-      } else if (taskFilter === "Не виконані") {
-        if (t.status === "Виконано") return false;
-      }
+  const visibleTasks = tasks.filter((t) => {
+    if (role === "client" && t.isInternal) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return t.title.toLowerCase().includes(q);
+  });
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        if (!t.title.toLowerCase().includes(q)) return false;
-      }
-      return true;
-    });
+  const activeTasks = visibleTasks
+    .filter((t) => t.status !== "Виконано")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const completedTasks = visibleTasks
+    .filter((t) => t.status === "Виконано")
+    .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+
+  const handleToggleComplete = (task: TaskItem) => {
+    const nextStatus = task.status === "Виконано" ? "Активна" : "Виконано";
+    updateTaskInCase(caseId, task.id, { status: nextStatus });
+    if (nextStatus === "Виконано") {
+      toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
+    } else {
+      toast.info("Активна", "Задачу повернуто в активні!");
+    }
+  };
+
+  const handleDeleteTask = (task: TaskItem) => {
+    Alert.alert(
+      "Видалити задачу?",
+      "Задачу буде переміщено в архів (Soft Delete).",
+      [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Видалити",
+          style: "destructive",
+          onPress: () => {
+            deleteTaskInCase(caseId, task.id);
+            toast.success("Видалено", "Задачу видалено.");
+          },
+        },
+      ]
+    );
+  };
+
+  const renderTaskItem = (task: TaskItem) => (
+    <TaskCardItem
+      key={task.id}
+      task={task}
+      isDark={isDark}
+      onPress={() => onSelectTask(task.id)}
+      onToggleComplete={() => handleToggleComplete(task)}
+      onDelete={role === "lawyer" ? () => handleDeleteTask(task) : undefined}
+    />
+  );
+
+  const isFullyEmpty =
+    activeTasks.length === 0 && !searchQuery.trim() && !isCompletedOpen;
 
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        isFullyEmpty && styles.emptyContainer,
+      ]}
     >
-      <HStack space="xs" style={[styles.justifyBetween, { marginBottom: 12 }]}>
-        {isSearchOpen ? (
-          <HStack
-            space="xs"
-            style={[
-              styles.slidingSearchBar,
-              { backgroundColor: colors.inputBg },
-            ]}
-          >
-            <SearchIcon size={16} color={isDark ? "#9B9B9B" : "#787774"} />
-            <TextInput
-              autoFocus
-              placeholder="Пошук завдання..."
-              placeholderTextColor={isDark ? "#6B6B6B" : "#9B9A97"}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              style={[styles.searchInput, { color: colors.text }]}
+      {visibleTasks.length > 0 && (
+        <SearchInputBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Пошук завдання..."
+          style={styles.searchBar}
+        />
+      )}
+
+      <VStack space="md">
+        {activeTasks.length === 0 ? (
+          searchQuery.trim() ? (
+            <Card variant="elevated">
+              <Text size="sm" subtle style={styles.emptyText}>
+                Активних завдань за цими критеріями не знайдено.
+              </Text>
+            </Card>
+          ) : (
+            <EmptyState
+              image={EMPTY_STATE_IMAGES.tasks}
+              title="Активних завдань поки немає"
+              description="Створіть нове завдання по цій справі, щоб нічого не пропустити."
             />
-          </HStack>
+          )
         ) : (
+          activeTasks.map(renderTaskItem)
+        )}
+
+        {completedTasks.length > 0 && (
           <TouchableOpacity
             activeOpacity={0.7}
-            onPress={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-            style={styles.filterExpandBtn}
+            onPress={() => setIsCompletedOpen((prev) => !prev)}
+            style={styles.completedToggleRow}
           >
-            <HStack space="xs" style={styles.alignCenter}>
-              <Text size="sm" weight="bold">
-                {`${taskFilter} (${visibleTasks.length})`}
+            <HStack space="xs" style={styles.completedToggleInner}>
+              <Text size="sm" subtle weight="medium">
+                {isCompletedOpen
+                  ? `Сховати виконані (${completedTasks.length})`
+                  : `Показати виконані (${completedTasks.length})`}
               </Text>
-              {isFilterPanelOpen ? (
-                <ChevronUpIcon
-                  size={18}
-                  color={isDark ? "#9B9B9B" : "#787774"}
-                />
+              {isCompletedOpen ? (
+                <ChevronUpIcon size={16} color={colors.textSecondary} />
               ) : (
-                <ChevronDownIcon
-                  size={18}
-                  color={isDark ? "#9B9B9B" : "#787774"}
-                />
+                <ChevronDownIcon size={16} color={colors.textSecondary} />
               )}
             </HStack>
           </TouchableOpacity>
         )}
 
-        <SecondaryCircleButton
-          size="md"
-          onPress={() => {
-            if (isSearchOpen) {
-              setSearchQuery("");
-              setIsSearchOpen(false);
-            } else {
-              setIsSearchOpen(true);
-            }
-          }}
-          icon={
-            isSearchOpen ? (
-              <XIcon size={16} color={secondaryCircleIconColor} />
+        {isCompletedOpen && (
+          <VStack space="md">
+            {completedTasks.length === 0 ? (
+              <Card variant="elevated">
+                <Text size="sm" subtle style={styles.emptyText}>
+                  {searchQuery.trim()
+                    ? "Виконаних завдань за цими критеріями не знайдено."
+                    : "Виконаних завдань поки немає."}
+                </Text>
+              </Card>
             ) : (
-              <SearchIcon size={16} color={secondaryCircleIconColor} />
-            )
-          }
-        />
-      </HStack>
-
-      {isFilterPanelOpen && (
-        <View style={styles.filterPanelCard}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            <HStack space="xs">
-              {TASK_FILTERS.map((st) => {
-                const isActive = taskFilter === st;
-                return (
-                  <TouchableOpacity
-                    key={st}
-                    onPress={() => setTaskFilter(st)}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isActive
-                          ? isDark
-                            ? "#1D282E"
-                            : "#E7F3F8"
-                          : colors.inputBg,
-                        borderColor: isActive ? "#2383E2" : colors.borderStrong,
-                      },
-                    ]}
-                  >
-                    <Text
-                      size="xs"
-                      weight={isActive ? "bold" : "normal"}
-                      style={{
-                        color: isActive
-                          ? isDark
-                            ? "#529CCA"
-                            : "#2383E2"
-                          : isDark
-                          ? "#9B9B9B"
-                          : "#787774",
-                      }}
-                    >
-                      {st}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </HStack>
-          </ScrollView>
-        </View>
-      )}
-
-      <VStack space="sm">
-        {visibleTasks.length === 0 ? (
-          <Card variant="elevated">
-            <Text size="sm" subtle style={{ textAlign: "center" }}>
-              Немає завдань за цими критеріями.
-            </Text>
-          </Card>
-        ) : (
-          visibleTasks.map((task) => (
-            <TaskCardItem
-              key={task.id}
-              task={task}
-              isDark={isDark}
-              onPress={() => onSelectTask(task.id)}
-            />
-          ))
+              completedTasks.map(renderTaskItem)
+            )}
+          </VStack>
         )}
       </VStack>
     </ScrollView>
@@ -214,41 +174,25 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
-  justifyBetween: {
-    justifyContent: "space-between",
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
+  },
+  searchBar: {
+    marginBottom: 14,
+  },
+  emptyText: {
+    textAlign: "center",
+    paddingVertical: 12,
+  },
+  completedToggleRow: {
     alignItems: "center",
-    width: "100%",
+    justifyContent: "center",
+    paddingVertical: 10,
   },
-  slidingSearchBar: {
-    flex: 1,
+  completedToggleInner: {
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 0,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    paddingVertical: 2,
-  },
-  filterExpandBtn: {
-    paddingHorizontal: 2,
-    paddingVertical: 6,
-  },
-  alignCenter: {
-    alignItems: "center",
+    justifyContent: "center",
     gap: 6,
-  },
-  filterPanelCard: {
-    marginBottom: 12,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1,
   },
 });

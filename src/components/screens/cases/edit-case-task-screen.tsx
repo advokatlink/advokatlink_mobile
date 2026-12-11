@@ -10,36 +10,34 @@ import {
 } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import { TaskItem } from "@/data/mock-data";
-import React, { useState } from "react";
+import { TaskItem, TaskStatus } from "@/data/mock-data";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, ScrollView } from "react-native";
 
 interface EditCaseTaskScreenProps {
   caseId: string;
   task: TaskItem;
   role: "lawyer" | "client" | null;
-  onCancel: () => void;
   onSaved: () => void;
   onDeleted: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function EditCaseTaskScreen({
   caseId,
   task,
   role,
-  onCancel,
   onSaved,
   onDeleted,
+  submitRef,
 }: EditCaseTaskScreenProps) {
   const { updateTaskInCase, deleteTaskInCase } = useAppData();
 
   const [title, setTitle] = useState(task.title);
   const [dueDate, setDueDate] = useState(task.dueDate);
-  const [status, setStatus] = useState<
-    "В процесі" | "Очікує погодження" | "Виконано"
-  >(task.status);
+  const [status, setStatus] = useState<TaskStatus>(task.status);
 
-  const handleSave = () => {
+  const handleSave = useCallback(() => {
     if (!title.trim()) {
       toast.error("Помилка", "Введіть опис задачі.");
       return;
@@ -51,7 +49,15 @@ export function EditCaseTaskScreen({
     });
     onSaved();
     toast.success("Оновлено", "Задачу успішно відредаговано!");
-  };
+  }, [title, caseId, task.id, dueDate, status, updateTaskInCase, onSaved]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = handleSave;
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSave]);
 
   const handleDelete = () => {
     Alert.alert(
@@ -74,9 +80,6 @@ export function EditCaseTaskScreen({
 
   return (
     <FormScreenLayout
-      submitLabel="Зберегти"
-      onCancel={onCancel}
-      onSubmit={handleSave}
       onDelete={role === "lawyer" ? handleDelete : undefined}
       deleteLabel="Видалити задачу"
     >
@@ -105,7 +108,7 @@ export function EditCaseTaskScreen({
           showsHorizontalScrollIndicator={false}
         >
           <HStack space="xs">
-            {(["В процесі", "Очікує погодження", "Виконано"] as const).map(
+            {(["Активна", "Виконано"] as const).map(
               (st) => (
                 <Chip
                   key={st}

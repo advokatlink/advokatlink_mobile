@@ -1,9 +1,13 @@
-import React from 'react';
-import { StyleSheet, View, ViewStyle } from 'react-native';
-import { Text } from '../text';
-import { useBaseTheme } from '../use-base-theme';
+import { Image, type ImageSource } from "expo-image";
+import React from "react";
+import { StyleSheet, View, ViewStyle } from "react-native";
+import { Heading } from "../heading";
+import { Text } from "../text";
+import { useBaseTheme } from "../use-base-theme";
 
 export interface EmptyStateProps {
+  image?: ImageSource;
+  imageSize?: number;
   icon?: React.ReactNode;
   title: string;
   description?: string;
@@ -12,6 +16,8 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
+  image,
+  imageSize = 200,
   icon,
   title,
   description,
@@ -19,6 +25,32 @@ export function EmptyState({
   style,
 }: EmptyStateProps) {
   const { colors } = useBaseTheme();
+
+  if (image) {
+    return (
+      <View style={[styles.illustratedContainer, style]}>
+        <Image
+          source={image}
+          contentFit="contain"
+          style={{
+            width: imageSize,
+            height: imageSize,
+            marginBottom: 12,
+            // opacity: 0.5,
+          }}
+        />
+        <Heading size="lg" style={styles.illustratedTitle}>
+          {title}
+        </Heading>
+        {Boolean(description) && (
+          <Text size="sm" subtle style={styles.illustratedDesc}>
+            {description}
+          </Text>
+        )}
+        {action ? <View style={styles.illustratedAction}>{action}</View> : null}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -29,7 +61,8 @@ export function EmptyState({
           borderColor: colors.border,
         },
         style,
-      ]}>
+      ]}
+    >
       {icon ? <View style={styles.iconSlot}>{icon}</View> : null}
       <Text size="sm" weight="semibold" style={styles.textCenter}>
         {title}
@@ -45,14 +78,36 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
+  illustratedContainer: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+  },
+  illustratedTitle: {
+    textAlign: "center",
+    maxWidth: 300,
+    lineHeight: 26,
+    marginTop: -32,
+  },
+  illustratedDesc: {
+    textAlign: "center",
+    maxWidth: 300,
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  illustratedAction: {
+    marginTop: 22,
+  },
   container: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 20,
     paddingVertical: 28,
     borderRadius: 16,
-    borderCurve: 'continuous',
+    borderCurve: "continuous",
     borderWidth: 1,
     gap: 6,
   },
@@ -60,7 +115,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textCenter: {
-    textAlign: 'center',
+    textAlign: "center",
   },
   actionSlot: {
     marginTop: 8,

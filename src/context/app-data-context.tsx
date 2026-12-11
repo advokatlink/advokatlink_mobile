@@ -9,6 +9,7 @@ import {
   CaseNote,
   CaseStatus,
   ClientContact,
+  DEFAULT_SERVICE_CATEGORIES,
   HearingItem,
   INITIAL_CASES,
   INITIAL_CLIENTS,
@@ -36,10 +37,10 @@ import {
   mapInvoiceRow,
   mapMessageRow,
   mapNoteRow,
+  mapServiceCategoryToDb,
   mapServiceRow,
   mapTaskRow,
   mapTimelineRow,
-  SERVICE_CATEGORY_TO_DB,
   TASK_STATUS_TO_DB,
 } from "@/lib/mappers";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
@@ -55,9 +56,13 @@ export interface InviteClientResult {
   error?: string;
 }
 
+const TIMELINE_PAGE_SIZE = 20;
+
 interface WorkspaceSnapshot {
   cases: CaseItem[];
+  standaloneTasks: TaskItem[];
   timeline: TimelineEvent[];
+  hasMoreTimeline: boolean;
   invoices: InvoiceItem[];
   services: ServiceItem[];
   clients: ClientContact[];
@@ -66,11 +71,16 @@ interface WorkspaceSnapshot {
 interface AppDataContextType {
   cases: CaseItem[];
   archivedCases: CaseItem[];
+  standaloneTasks: TaskItem[];
   isLoadingArchive: boolean;
   loadArchivedCases: () => Promise<void>;
   timeline: TimelineEvent[];
+  hasMoreTimeline: boolean;
+  isLoadingMoreTimeline: boolean;
+  loadMoreTimeline: () => Promise<void>;
   invoices: InvoiceItem[];
   services: ServiceItem[];
+  serviceCategories: string[];
   clients: ClientContact[];
   isLoadingData: boolean;
   refreshAll: () => Promise<void>;
@@ -97,12 +107,21 @@ interface AppDataContextType {
     hearingId: string,
     updated: Partial<HearingItem>
   ) => void;
+  addDocumentToCase: (
+    caseId: string,
+    doc: { title: string; type: "Файл" | "Папка"; driveUrl: string }
+  ) => void;
+  updateDocumentInCase: (
+    caseId: string,
+    docId: string,
+    updated: { title?: string; type?: "Файл" | "Папка"; driveUrl?: string }
+  ) => void;
+  deleteDocumentInCase: (caseId: string, docId: string) => void;
   proposeTask: (caseId: string, taskTitle: string, dueDate?: string) => void;
-  approveTask: (caseId: string, taskId: string) => void;
   updateTaskInCase: (
     caseId: string,
     taskId: string,
-    updated: Partial<TaskItem>
+    updated: Partial<TaskItem> & { caseId?: string }
   ) => void;
   createInvoice: (invoiceData: {
     caseId: string;
@@ -144,6 +163,7 @@ interface AppDataContextType {
     clientId: string,
     action: "block" | "restore"
   ) => Promise<{ error?: string }>;
+  addServiceCategory: (category: string) => void;
   addService: (service: Omit<ServiceItem, "id">) => void;
   updateService: (id: string, updated: Partial<ServiceItem>) => void;
   deleteCase: (caseId: string) => void;
@@ -158,7 +178,9 @@ const AppDataContext = createContext<AppDataContextType | null>(null);
 
 const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   cases: [],
+  standaloneTasks: [],
   timeline: [],
+  hasMoreTimeline: false,
   invoices: [],
   services: [],
   clients: [],
@@ -333,7 +355,7 @@ async function fetchWorkspaceSnapshot(
       .select("*")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(TIMELINE_PAGE_SIZE + 1),
   ]);
 
   const members = membersRes.data ?? [];
@@ -388,10 +410,15 @@ async function fetchWorkspaceSnapshot(
   }
 
   const tasksByCase = new Map<string, TaskItem[]>();
+  const standaloneTasks: TaskItem[] = [];
   for (const t of taskRows) {
-    if (!t.case_id) continue;
+    const mapped = mapTaskRow(t);
+    if (!t.case_id) {
+      standaloneTasks.push(mapped);
+      continue;
+    }
     const arr = tasksByCase.get(t.case_id) ?? [];
-    arr.push(mapTaskRow(t));
+    arr.push(mapped);
     tasksByCase.set(t.case_id, arr);
   }
 
@@ -504,9 +531,16 @@ async function fetchWorkspaceSnapshot(
     };
   });
 
+  const hasMoreTimeline = timelineRows.length > TIMELINE_PAGE_SIZE;
+  const visibleTimelineRows = hasMoreTimeline
+    ? timelineRows.slice(0, TIMELINE_PAGE_SIZE)
+    : timelineRows;
+
   return {
     cases: mappedCases,
-    timeline: timelineRows.map(mapTimelineRow),
+    standaloneTasks,
+    timeline: visibleTimelineRows.map(mapTimelineRow),
+    hasMoreTimeline,
     invoices: invoiceRows.map((inv) =>
       mapInvoiceRow(inv, caseMap, profileMap)
     ),
@@ -699,13 +733,26 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   // Local mock state (used ONLY in Demo Mode)
   const [demoCases, setDemoCases] = useState<CaseItem[]>(INITIAL_CASES);
+  const [demoStandaloneTasks, setDemoStandaloneTasks] = useState<TaskItem[]>([]);
   const [demoTimeline, setDemoTimeline] = useState<TimelineEvent[]>(
     INITIAL_TIMELINE_EVENTS
   );
+  const [demoTimelineLimit, setDemoTimelineLimit] = useState<number>(
+    TIMELINE_PAGE_SIZE
+  );
+  const [extraTimelineState, setExtraTimelineState] = useState<{
+    scope: string;
+    items: TimelineEvent[];
+    hasMore: boolean;
+  } | null>(null);
+  const [isLoadingMoreTimeline, setIsLoadingMoreTimeline] = useState(false);
   const [demoInvoices, setDemoInvoices] =
     useState<InvoiceItem[]>(INITIAL_INVOICES);
   const [demoServices, setDemoServices] =
     useState<ServiceItem[]>(INITIAL_SERVICES);
+  const [customServiceCategories, setCustomServiceCategories] = useState<
+    string[]
+  >([]);
   const [demoClients, setDemoClients] =
     useState<ClientContact[]>(INITIAL_CLIENTS);
 
@@ -824,15 +871,126 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
   const isLoadingArchive =
     isLiveMode && (isLoadingLiveArchive || isFetchingLiveArchive);
-  const timeline = isLiveMode
-    ? (liveData ?? EMPTY_SNAPSHOT).timeline
-    : demoTimeline;
+  const standaloneTasks = useMemo(
+    () =>
+      isLiveMode
+        ? (liveData ?? EMPTY_SNAPSHOT).standaloneTasks
+        : demoStandaloneTasks,
+    [isLiveMode, liveData, demoStandaloneTasks]
+  );
+  const activeExtraTimeline =
+    extraTimelineState && extraTimelineState.scope === archiveScopeKey
+      ? extraTimelineState
+      : null;
+
+  const timeline = useMemo(() => {
+    if (!isLiveMode) {
+      return demoTimeline.slice(0, demoTimelineLimit);
+    }
+    const base = (liveData ?? EMPTY_SNAPSHOT).timeline;
+    const extra = activeExtraTimeline?.items ?? [];
+    if (extra.length === 0) return base;
+    const seen = new Set(base.map((item) => item.id));
+    const merged = [...base];
+    for (const item of extra) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [isLiveMode, liveData, activeExtraTimeline, demoTimeline, demoTimelineLimit]);
+
+  const hasMoreTimeline = isLiveMode
+    ? (activeExtraTimeline?.hasMore ??
+      (liveData ?? EMPTY_SNAPSHOT).hasMoreTimeline)
+    : demoTimelineLimit < demoTimeline.length;
+
+  const loadMoreTimeline = useCallback(async () => {
+    if (!isLiveMode) {
+      setDemoTimelineLimit((prev) => prev + TIMELINE_PAGE_SIZE);
+      return;
+    }
+    if (!workspaceId || isLoadingMoreTimeline || !hasMoreTimeline) return;
+
+    const lastItem = timeline[timeline.length - 1];
+    const cursorIso = lastItem?.createdAtIso;
+    if (!cursorIso) return;
+
+    setIsLoadingMoreTimeline(true);
+    try {
+      const { data, error } = await supabase
+        .from("timeline_events")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .lt("created_at", cursorIso)
+        .order("created_at", { ascending: false })
+        .limit(TIMELINE_PAGE_SIZE + 1);
+
+      if (error) {
+        toast.error("Помилка", "Не вдалося завантажити попередні події.");
+        return;
+      }
+
+      const rows = data ?? [];
+      const more = rows.length > TIMELINE_PAGE_SIZE;
+      const pageItems = (more ? rows.slice(0, TIMELINE_PAGE_SIZE) : rows).map(
+        mapTimelineRow
+      );
+
+      setExtraTimelineState((prev) => {
+        const prevItems =
+          prev && prev.scope === archiveScopeKey ? prev.items : [];
+        return {
+          scope: archiveScopeKey,
+          items: [...prevItems, ...pageItems],
+          hasMore: more,
+        };
+      });
+    } finally {
+      setIsLoadingMoreTimeline(false);
+    }
+  }, [
+    isLiveMode,
+    workspaceId,
+    isLoadingMoreTimeline,
+    hasMoreTimeline,
+    timeline,
+    archiveScopeKey,
+  ]);
   const invoices = isLiveMode
     ? (liveData ?? EMPTY_SNAPSHOT).invoices
     : demoInvoices;
-  const services = isLiveMode
-    ? (liveData ?? EMPTY_SNAPSHOT).services
-    : demoServices;
+  const services = useMemo(
+    () =>
+      isLiveMode ? (liveData ?? EMPTY_SNAPSHOT).services : demoServices,
+    [isLiveMode, liveData, demoServices]
+  );
+  const serviceCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    const pushUnique = (cat: string) => {
+      const trimmed = cat.trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(trimmed);
+    };
+    DEFAULT_SERVICE_CATEGORIES.forEach(pushUnique);
+    services.forEach((s) => pushUnique(s.category));
+    customServiceCategories.forEach(pushUnique);
+    return result;
+  }, [services, customServiceCategories]);
+  const addServiceCategory = useCallback((category: string) => {
+    const trimmed = category.trim();
+    if (!trimmed) return;
+    setCustomServiceCategories((prev) =>
+      prev.some((c) => c.toLowerCase() === trimmed.toLowerCase())
+        ? prev
+        : [...prev, trimmed]
+    );
+  }, []);
   const clients = isLiveMode
     ? (liveData ?? EMPTY_SNAPSHOT).clients
     : demoClients;
@@ -1400,7 +1558,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           due_date: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
           visibility: "client",
           proposed_by_client: isClient,
-          status: isClient ? "pending_approval" : "in_progress",
+          status: "in_progress",
         })
         .then(({ error }) => {
           if (!handleDbError("proposeTask", error)) {
@@ -1414,10 +1572,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       id: `t-${Date.now()}`,
       title: taskTitle,
       dueDate,
-      status: "Очікує погодження",
+      createdAtIso: new Date().toISOString(),
+      status: "Активна",
       isInternal: false,
-      proposedByClient: true,
+      proposedByClient: role === "client",
     };
+    if (!caseId) {
+      setDemoStandaloneTasks((prev) => [newTask, ...prev]);
+      addDemoTimelineEvent({
+        title: "Додано задачу без справи",
+        description: taskTitle,
+        type: "task",
+      });
+      return;
+    }
     setDemoCases((prev) =>
       prev.map((c) =>
         c.id === caseId ? { ...c, tasks: [newTask, ...c.tasks] } : c
@@ -1425,45 +1593,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     );
     const targetCase = demoCases.find((c) => c.id === caseId);
     addDemoTimelineEvent({
-      title: `Клієнт запропонував задачу у справі № ${targetCase?.caseNumber ?? ""}`,
+      title: `Додано задачу у справі № ${targetCase?.caseNumber ?? ""}`,
       description: taskTitle,
-      type: "task",
-      caseId,
-      clientId: targetCase?.clientId,
-    });
-  };
-
-  const approveTask = (caseId: string, taskId: string) => {
-    if (isLiveMode) {
-      void supabase
-        .from("tasks")
-        .update({ status: "in_progress" })
-        .eq("id", taskId)
-        .then(({ error }) => {
-          if (!handleDbError("approveTask", error)) {
-            invalidateWorkspace();
-          }
-        });
-      return;
-    }
-
-    setDemoCases((prev) =>
-      prev.map((c) =>
-        c.id === caseId
-          ? {
-              ...c,
-              tasks: c.tasks.map((t) =>
-                t.id === taskId ? { ...t, status: "В процесі" as const } : t
-              ),
-            }
-          : c
-      )
-    );
-    const targetCase = demoCases.find((c) => c.id === caseId);
-    const targetTask = targetCase?.tasks.find((t) => t.id === taskId);
-    addDemoTimelineEvent({
-      title: `Адвокат погодив задачу: ${targetTask?.title ?? ""}`,
-      description: "Задачу переведено в статус «В процесі».",
       type: "task",
       caseId,
       clientId: targetCase?.clientId,
@@ -1473,7 +1604,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const updateTaskInCase = (
     caseId: string,
     taskId: string,
-    updated: Partial<TaskItem>
+    updated: Partial<TaskItem> & { caseId?: string }
   ) => {
     if (isLiveMode) {
       const payload: DbTables["tasks"]["Update"] = {};
@@ -1487,6 +1618,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         payload.status = TASK_STATUS_TO_DB[updated.status];
       if (updated.isInternal !== undefined)
         payload.visibility = updated.isInternal ? "internal" : "client";
+      if (updated.caseId !== undefined) {
+        payload.case_id = updated.caseId || null;
+        if (updated.caseId && role !== "client") {
+          const targetCase = [...cases, ...archivedCases].find(
+            (c) => c.id === updated.caseId
+          );
+          if (targetCase?.clientId) {
+            payload.client_id = targetCase.clientId;
+          }
+        }
+      }
 
       void supabase
         .from("tasks")
@@ -1500,18 +1642,63 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    setDemoCases((prev) =>
-      prev.map((c) =>
-        c.id === caseId
-          ? {
-              ...c,
-              tasks: c.tasks.map((t) =>
-                t.id === taskId ? { ...t, ...updated } : t
-              ),
-            }
-          : c
-      )
-    );
+    const { caseId: nextCaseId, ...taskFields } = updated;
+    const isMovingCase = nextCaseId !== undefined && nextCaseId !== caseId;
+
+    if (!isMovingCase) {
+      if (!caseId) {
+        setDemoStandaloneTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? { ...t, ...taskFields } : t))
+        );
+        return;
+      }
+      setDemoCases((prev) =>
+        prev.map((c) =>
+          c.id === caseId
+            ? {
+                ...c,
+                tasks: c.tasks.map((t) =>
+                  t.id === taskId ? { ...t, ...taskFields } : t
+                ),
+              }
+            : c
+        )
+      );
+      return;
+    }
+
+    const existingTask = !caseId
+      ? demoStandaloneTasks.find((t) => t.id === taskId)
+      : demoCases
+          .find((c) => c.id === caseId)
+          ?.tasks.find((t) => t.id === taskId);
+
+    if (!existingTask) return;
+    const movedTask: TaskItem = { ...existingTask, ...taskFields };
+
+    if (!caseId) {
+      setDemoStandaloneTasks((prev) => prev.filter((t) => t.id !== taskId));
+    } else {
+      setDemoCases((prev) =>
+        prev.map((c) =>
+          c.id === caseId
+            ? { ...c, tasks: c.tasks.filter((t) => t.id !== taskId) }
+            : c
+        )
+      );
+    }
+
+    if (!nextCaseId) {
+      setDemoStandaloneTasks((prev) => [movedTask, ...prev]);
+    } else {
+      setDemoCases((prev) =>
+        prev.map((c) =>
+          c.id === nextCaseId
+            ? { ...c, tasks: [movedTask, ...c.tasks] }
+            : c
+        )
+      );
+    }
   };
 
   const createInvoice: AppDataContextType["createInvoice"] = (data) => {
@@ -1951,7 +2138,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           workspace_id: workspaceId,
           title: newSrv.title,
           description: newSrv.description,
-          category: SERVICE_CATEGORY_TO_DB[newSrv.category],
+          category: mapServiceCategoryToDb(newSrv.category),
           subcategory: newSrv.subcategory ?? null,
           price: newSrv.price,
           price_note: newSrv.priceNote ?? null,
@@ -1981,7 +2168,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (updated.description !== undefined)
         payload.description = updated.description;
       if (updated.category !== undefined)
-        payload.category = SERVICE_CATEGORY_TO_DB[updated.category];
+        payload.category = mapServiceCategoryToDb(updated.category);
       if (updated.subcategory !== undefined)
         payload.subcategory = updated.subcategory || null;
       if (updated.price !== undefined) payload.price = updated.price;
@@ -2066,6 +2253,102 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const addDocumentToCase = (
+    caseId: string,
+    doc: { title: string; type: "Файл" | "Папка"; driveUrl: string }
+  ) => {
+    if (isLiveMode && workspaceId) {
+      void supabase
+        .from("case_documents")
+        .insert({
+          workspace_id: workspaceId,
+          case_id: caseId,
+          title: doc.title,
+          doc_type: doc.type,
+          drive_url: doc.driveUrl,
+        })
+        .then(({ error }) => {
+          if (!handleDbError("addDocumentToCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+
+    const newDoc = {
+      id: `doc-${Date.now()}`,
+      title: doc.title,
+      type: doc.type,
+      dateAdded: new Date().toISOString().slice(0, 10),
+      driveUrl: doc.driveUrl,
+    };
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId ? { ...c, documents: [newDoc, ...c.documents] } : c
+      )
+    );
+  };
+
+  const updateDocumentInCase = (
+    caseId: string,
+    docId: string,
+    updated: { title?: string; type?: "Файл" | "Папка"; driveUrl?: string }
+  ) => {
+    if (isLiveMode) {
+      const payload: DbTables["case_documents"]["Update"] = {};
+      if (updated.title !== undefined) payload.title = updated.title;
+      if (updated.type !== undefined) payload.doc_type = updated.type;
+      if (updated.driveUrl !== undefined) payload.drive_url = updated.driveUrl;
+
+      void supabase
+        .from("case_documents")
+        .update(payload)
+        .eq("id", docId)
+        .then(({ error }) => {
+          if (!handleDbError("updateDocumentInCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? {
+              ...c,
+              documents: c.documents.map((d) =>
+                d.id === docId ? { ...d, ...updated } : d
+              ),
+            }
+          : c
+      )
+    );
+  };
+
+  const deleteDocumentInCase = (caseId: string, docId: string) => {
+    if (isLiveMode) {
+      void supabase
+        .from("case_documents")
+        .update({ is_active: false, deleted_at: new Date().toISOString() })
+        .eq("id", docId)
+        .then(({ error }) => {
+          if (!handleDbError("deleteDocumentInCase", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+
+    setDemoCases((prev) =>
+      prev.map((c) =>
+        c.id === caseId
+          ? { ...c, documents: c.documents.filter((d) => d.id !== docId) }
+          : c
+      )
+    );
+  };
+
   const deleteTaskInCase = (caseId: string, taskId: string) => {
     if (isLiveMode) {
       void supabase
@@ -2077,6 +2360,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             invalidateWorkspace();
           }
         });
+      return;
+    }
+    if (!caseId) {
+      setDemoStandaloneTasks((prev) => prev.filter((t) => t.id !== taskId));
       return;
     }
     setDemoCases((prev) =>
@@ -2125,11 +2412,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       value={{
         cases,
         archivedCases,
+        standaloneTasks,
         isLoadingArchive,
         loadArchivedCases,
         timeline,
+        hasMoreTimeline,
+        isLoadingMoreTimeline,
+        loadMoreTimeline,
         invoices,
         services,
+        serviceCategories,
         clients,
         isLoadingData,
         refreshAll,
@@ -2141,8 +2433,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         updateCase,
         addHearingToCase,
         updateHearingInCase,
+        addDocumentToCase,
+        updateDocumentInCase,
+        deleteDocumentInCase,
         proposeTask,
-        approveTask,
         updateTaskInCase,
         createInvoice,
         updateInvoice,
@@ -2154,6 +2448,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         addClient,
         updateClientPrivateLabel,
         manageClientAccess,
+        addServiceCategory,
         addService,
         updateService,
         deleteCase,

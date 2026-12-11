@@ -11,22 +11,22 @@ import {
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { CaseClientSummary } from "@/data/mock-data";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 interface CreateInvoiceScreenProps {
   caseId: string;
   clientName: string;
   caseClients?: CaseClientSummary[];
-  onCancel: () => void;
   onSuccess: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function CreateInvoiceScreen({
   caseId,
   clientName,
   caseClients = [],
-  onCancel,
   onSuccess,
+  submitRef,
 }: CreateInvoiceScreenProps) {
   const { createInvoice } = useAppData();
 
@@ -42,7 +42,7 @@ export function CreateInvoiceScreen({
 
   const selectedClient = caseClients.find((c) => c.id === selectedClientId);
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     const num = parseFloat(amount);
     if (!num || num <= 0) {
       toast.error("Помилка", "Вкажіть коректну суму.");
@@ -60,14 +60,28 @@ export function CreateInvoiceScreen({
     });
     onSuccess();
     toast.success("Створено", "Новий рахунок успішно виставлено!");
-  };
+  }, [
+    amount,
+    caseId,
+    selectedClient,
+    clientName,
+    serviceTitle,
+    dueDate,
+    number,
+    createInvoice,
+    onSuccess,
+  ]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = handleSubmit;
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSubmit]);
 
   return (
-    <FormScreenLayout
-      submitLabel="Створити"
-      onCancel={onCancel}
-      onSubmit={handleSubmit}
-    >
+    <FormScreenLayout>
       {caseClients.length > 1 && (
         <VStack space="xs">
           <Text size="xs" subtle weight="medium">

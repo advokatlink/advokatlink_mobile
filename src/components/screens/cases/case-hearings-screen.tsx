@@ -4,12 +4,14 @@ import {
   ButtonIcon,
   ButtonText,
   Card,
+  EmptyState,
   HStack,
   SecondaryButton,
   Text,
   VStack,
 } from "@/components/ui";
 import { CalendarIcon } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { toast } from "@/context/toast-context";
 import { CaseItem, HearingItem } from "@/data/mock-data";
 import React from "react";
@@ -36,31 +38,33 @@ export function CaseHearingsScreen({
     );
   };
 
+  const isEmpty = caseItem.hearings.length === 0;
+
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, isEmpty && styles.emptyContainer]}
     >
-      <VStack space="sm">
-        <HStack space="xs" style={styles.hearingsHeaderActions}>
-          <SecondaryButton
-            size="xs"
-            style={styles.flex1}
-            onPress={handleSyncToCalendar}
-          >
-            <ButtonIcon as={CalendarIcon} size={14} />
-            <ButtonText>Занести в календар</ButtonText>
-          </SecondaryButton>
-        </HStack>
+      {isEmpty ? (
+        <EmptyState
+          image={EMPTY_STATE_IMAGES.hearings}
+          title="Засідань поки не призначено"
+          description="Додайте дату, час та суд наступного засідання, щоб тримати розклад під рукою."
+        />
+      ) : (
+        <VStack space="sm">
+          <HStack space="xs" style={styles.hearingsHeaderActions}>
+            <SecondaryButton
+              size="xs"
+              style={styles.flex1}
+              onPress={handleSyncToCalendar}
+            >
+              <ButtonIcon as={CalendarIcon} size={14} />
+              <ButtonText>Занести в календар</ButtonText>
+            </SecondaryButton>
+          </HStack>
 
-        {caseItem.hearings.length === 0 ? (
-          <Card variant="elevated" style={styles.subScreenCard}>
-            <Text size="xs" subtle>
-              Засідань наразі не призначено.
-            </Text>
-          </Card>
-        ) : (
-          caseItem.hearings.map((h) => (
+          {caseItem.hearings.map((h) => (
             <TouchableOpacity
               key={h.id}
               activeOpacity={0.7}
@@ -127,9 +131,9 @@ export function CaseHearingsScreen({
                 </VStack>
               </Card>
             </TouchableOpacity>
-          ))
-        )}
-      </VStack>
+          ))}
+        </VStack>
+      )}
     </ScrollView>
   );
 }
@@ -138,6 +142,10 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     paddingBottom: 40,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   hearingsHeaderActions: {
     marginBottom: 10,

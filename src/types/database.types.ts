@@ -264,14 +264,14 @@ isOneToOne: false
                   ]
                 },"services_catalog": {
                   Row: {
-                    "category": Database["public"]['Enums']["service_category"],"created_at": string,"deleted_at": string | null,"description": string,"id": string,"is_active": boolean,"price": number,"price_note": string | null,"sort_order": number,"subcategory": string | null,"title": string,"updated_at": string,"workspace_id": string
+                    "category": string,"created_at": string,"deleted_at": string | null,"description": string,"id": string,"is_active": boolean,"price": number,"price_note": string | null,"sort_order": number,"subcategory": string | null,"title": string,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category": Database["public"]['Enums']["service_category"],"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"id"?: string,"is_active"?: boolean,"price": number,"price_note"?: string | null,"sort_order"?: number,"subcategory"?: string | null,"title": string,"updated_at"?: string,"workspace_id": string
+                    "category": string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"id"?: string,"is_active"?: boolean,"price": number,"price_note"?: string | null,"sort_order"?: number,"subcategory"?: string | null,"title": string,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "category"?: Database["public"]['Enums']["service_category"],"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"id"?: string,"is_active"?: boolean,"price"?: number,"price_note"?: string | null,"sort_order"?: number,"subcategory"?: string | null,"title"?: string,"updated_at"?: string,"workspace_id"?: string
+                    "category"?: string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"id"?: string,"is_active"?: boolean,"price"?: number,"price_note"?: string | null,"sort_order"?: number,"subcategory"?: string | null,"title"?: string,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {

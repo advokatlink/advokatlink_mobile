@@ -76,38 +76,40 @@ export const HEARING_STATUS_TO_DB: Record<
 };
 
 export const TASK_STATUS_TO_UI: Record<DbEnums["task_status"], TaskItem["status"]> = {
-  pending_approval: "Очікує погодження",
-  todo: "В процесі",
-  in_progress: "В процесі",
+  pending_approval: "Активна",
+  todo: "Активна",
+  in_progress: "Активна",
   done: "Виконано",
   rejected: "Виконано",
 };
 
 export const TASK_STATUS_TO_DB: Record<TaskItem["status"], DbEnums["task_status"]> = {
-  "Очікує погодження": "pending_approval",
-  "В процесі": "in_progress",
+  Активна: "in_progress",
   Виконано: "done",
 };
 
-export const SERVICE_CATEGORY_TO_UI: Record<
-  DbEnums["service_category"],
-  ServiceItem["category"]
-> = {
+export const SERVICE_CATEGORY_TO_UI: Record<string, string> = {
   litigation: "Судовий процес",
   consultations: "Консультації",
   documents: "Документи",
   investigative: "Слідчі дії",
 };
 
-export const SERVICE_CATEGORY_TO_DB: Record<
-  ServiceItem["category"],
-  DbEnums["service_category"]
-> = {
+export const SERVICE_CATEGORY_TO_DB: Record<string, string> = {
   "Судовий процес": "litigation",
   Консультації: "consultations",
   Документи: "documents",
   "Слідчі дії": "investigative",
 };
+
+export function mapServiceCategoryFromDb(raw: string): string {
+  return SERVICE_CATEGORY_TO_UI[raw] ?? raw;
+}
+
+export function mapServiceCategoryToDb(category: string): string {
+  const trimmed = category.trim();
+  return SERVICE_CATEGORY_TO_DB[trimmed] ?? trimmed;
+}
 
 export const INVOICE_STATUS_TO_UI: Record<
   DbEnums["invoice_status"],
@@ -201,6 +203,7 @@ export function mapTaskRow(row: DbTables["tasks"]["Row"]): TaskItem {
     id: row.id,
     title: row.title,
     dueDate: formatIsoDate(row.due_date),
+    createdAtIso: row.created_at,
     status: TASK_STATUS_TO_UI[row.status],
     isInternal: row.visibility === "internal",
     proposedByClient: row.proposed_by_client,
@@ -235,7 +238,7 @@ export function mapServiceRow(
     id: row.id,
     title: row.title,
     description: row.description,
-    category: SERVICE_CATEGORY_TO_UI[row.category],
+    category: mapServiceCategoryFromDb(row.category),
     subcategory: row.subcategory ?? undefined,
     price: Number(row.price),
     priceNote: row.price_note ?? undefined,

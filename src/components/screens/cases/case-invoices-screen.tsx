@@ -2,6 +2,7 @@ import {
   Badge,
   BadgeText,
   Card,
+  EmptyState,
   HStack,
   SecondaryCircleButton,
   Text,
@@ -11,9 +12,11 @@ import {
 import {
   ChevronDownIcon,
   ChevronUpIcon,
+  ReceiptIcon,
   SearchIcon,
   XIcon,
 } from "@/components/ui/icons";
+import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { InvoiceItem } from "@/data/mock-data";
 import React, { useState } from "react";
 import {
@@ -64,12 +67,25 @@ export function CaseInvoicesScreen({
     return true;
   });
 
+  const isEmpty = invoices.length === 0;
+
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        isEmpty && styles.emptyContainer,
+      ]}
     >
-      <VStack space="sm">
+      {isEmpty ? (
+        <EmptyState
+          image={EMPTY_STATE_IMAGES.invoices}
+          icon={<ReceiptIcon size={28} color={colors.textTertiary} />}
+          title="Рахунків поки немає"
+          description="Виставлені рахунки та статуси їх оплати по цій справі з'являтимуться тут."
+        />
+      ) : (
+        <VStack space="sm">
         <HStack space="xs" style={styles.justifyBetween}>
           {isSearchOpen ? (
             <HStack
@@ -239,7 +255,8 @@ export function CaseInvoicesScreen({
             </TouchableOpacity>
           ))
         )}
-      </VStack>
+        </VStack>
+      )}
     </ScrollView>
   );
 }
@@ -248,6 +265,10 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     paddingBottom: 40,
+  },
+  emptyContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
   },
   justifyBetween: {
     justifyContent: "space-between",

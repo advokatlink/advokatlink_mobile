@@ -1,7 +1,9 @@
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
+import { toast } from "@/context/toast-context";
 import { ServiceItem } from "@/data/mock-data";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 import { CreateServiceScreen } from "./services/create-service-screen";
 import { EditServiceScreen } from "./services/edit-service-screen";
 import { ServiceDetailScreen } from "./services/service-detail-screen";
@@ -25,7 +27,7 @@ export function ServicesScreen({
   activeServicesNavRef,
   headerActionRef,
 }: ServicesScreenProps) {
-  const { services } = useAppData();
+  const { services, deleteService } = useAppData();
   const { role } = useRole();
 
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
@@ -33,10 +35,31 @@ export function ServicesScreen({
   );
   const [isCreatingService, setIsCreatingService] = useState(false);
   const [isEditingService, setIsEditingService] = useState(false);
+  const createSubmitRef = useRef<(() => void) | null>(null);
+  const editSubmitRef = useRef<(() => void) | null>(null);
 
   const activeService: ServiceItem | null = selectedServiceId
     ? services.find((s) => s.id === selectedServiceId) ?? null
     : null;
+
+  const handleDeleteService = useCallback(
+    (serviceId: string) => {
+      Alert.alert("Видалити послугу?", "Послугу буде приховано з каталогу.", [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Видалити",
+          style: "destructive",
+          onPress: () => {
+            deleteService(serviceId);
+            setIsEditingService(false);
+            setSelectedServiceId(null);
+            toast.success("Видалено", "Послугу видалено з каталогу.");
+          },
+        },
+      ]);
+    },
+    [deleteService]
+  );
 
   useEffect(() => {
     let mode: ServicesNavState["mode"] = "list";
@@ -80,8 +103,12 @@ export function ServicesScreen({
 
   useEffect(() => {
     if (!headerActionRef) return;
-    if (isCreatingService || isEditingService) {
-      headerActionRef.current = null;
+    if (isCreatingService) {
+      headerActionRef.current = () => createSubmitRef.current?.();
+      return;
+    }
+    if (isEditingService && activeService) {
+      headerActionRef.current = () => editSubmitRef.current?.();
       return;
     }
     if (activeService) {
@@ -89,12 +116,19 @@ export function ServicesScreen({
       return;
     }
     headerActionRef.current = () => setIsCreatingService(true);
-  }, [headerActionRef, isCreatingService, isEditingService, activeService]);
+  }, [
+    headerActionRef,
+    isCreatingService,
+    isEditingService,
+    activeService,
+    role,
+    handleDeleteService,
+  ]);
 
   if (isCreatingService) {
     return (
       <CreateServiceScreen
-        onCancel={() => setIsCreatingService(false)}
+        submitRef={createSubmitRef}
         onSuccess={() => setIsCreatingService(false)}
       />
     );
@@ -104,13 +138,13 @@ export function ServicesScreen({
     return (
       <EditServiceScreen
         service={activeService}
-        role={role}
-        onCancel={() => setIsEditingService(false)}
+        submitRef={editSubmitRef}
         onSaved={() => setIsEditingService(false)}
-        onDeleted={() => {
-          setIsEditingService(false);
-          setSelectedServiceId(null);
-        }}
+        onDelete={
+          role === "lawyer"
+            ? () => handleDeleteService(activeService.id)
+            : undefined
+        }
       />
     );
   }

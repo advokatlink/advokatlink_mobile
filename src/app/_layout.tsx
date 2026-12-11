@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { GluestackUIProvider, useBaseTheme } from "@/components/ui";
 import { BasePalette } from "@/constants/theme";
@@ -54,17 +55,19 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <GluestackUIProvider mode="system">
-        <ToastProvider>
-          <RoleProvider>
-            <AppDataProvider>
-              <PushNotificationsRegistrar />
-              <RootNavigator />
-            </AppDataProvider>
-          </RoleProvider>
-        </ToastProvider>
-      </GluestackUIProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <GluestackUIProvider mode="system">
+          <ToastProvider>
+            <RoleProvider>
+              <AppDataProvider>
+                <PushNotificationsRegistrar />
+                <RootNavigator />
+              </AppDataProvider>
+            </RoleProvider>
+          </ToastProvider>
+        </GluestackUIProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

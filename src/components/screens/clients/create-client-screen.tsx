@@ -1,17 +1,17 @@
 import { FormScreenLayout, Input } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Share } from "react-native";
 
 interface CreateClientScreenProps {
-  onCancel: () => void;
   onSuccess: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function CreateClientScreen({
-  onCancel,
   onSuccess,
+  submitRef,
 }: CreateClientScreenProps) {
   const { addClient } = useAppData();
 
@@ -21,7 +21,7 @@ export function CreateClientScreen({
   const [email, setEmail] = useState("");
   const [privateLabel, setPrivateLabel] = useState("");
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
     if (!name.trim()) {
       toast.error("Помилка", "Вкажіть ПІБ або назву клієнта");
@@ -66,15 +66,20 @@ export function CreateClientScreen({
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [isSubmitting, name, phone, email, privateLabel, addClient, onSuccess]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = () => {
+      void handleSubmit();
+    };
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSubmit]);
 
   return (
-    <FormScreenLayout
-      submitLabel="Додати клієнта"
-      isSubmitting={isSubmitting}
-      onCancel={onCancel}
-      onSubmit={() => void handleSubmit()}
-    >
+    <FormScreenLayout isSubmitting={isSubmitting}>
       <Input
         label="ПІБ або назва компанії"
         placeholder="Введіть ім'я клієнта"

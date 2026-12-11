@@ -11,18 +11,18 @@ import {
 } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 interface AddHearingScreenProps {
   caseId: string;
-  onCancel: () => void;
   onSuccess: () => void;
+  submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function AddHearingScreen({
   caseId,
-  onCancel,
   onSuccess,
+  submitRef,
 }: AddHearingScreenProps) {
   const { addHearingToCase } = useAppData();
 
@@ -37,7 +37,7 @@ export function AddHearingScreen({
   const [format, setFormat] = useState<"Очно" | "В режимі ВКЗ">("Очно");
   const [vkzUrl, setVkzUrl] = useState("");
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     if (!court.trim() || !date.trim() || !startTime.trim()) {
       toast.error(
         "Помилка",
@@ -64,14 +64,32 @@ export function AddHearingScreen({
     });
     onSuccess();
     toast.success("Успіх", "Засідання успішно призначено та збережено!");
-  };
+  }, [
+    court,
+    date,
+    startTime,
+    endTime,
+    hearingType,
+    address,
+    room,
+    judge,
+    format,
+    vkzUrl,
+    caseId,
+    addHearingToCase,
+    onSuccess,
+  ]);
+
+  useEffect(() => {
+    if (!submitRef) return;
+    submitRef.current = handleSubmit;
+    return () => {
+      submitRef.current = null;
+    };
+  }, [submitRef, handleSubmit]);
 
   return (
-    <FormScreenLayout
-      submitLabel="Додати"
-      onCancel={onCancel}
-      onSubmit={handleSubmit}
-    >
+    <FormScreenLayout>
       <Input
         label="Тип / процесуальний формат"
         placeholder="Тип засідання"
