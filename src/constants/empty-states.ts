@@ -6,5 +6,5 @@ export const EMPTY_STATE_IMAGES = {
   services: require("../../assets/images/empty-states/flat/services_empty.png"),
   tasks: require("../../assets/images/empty-states/flat/tasks_empty.png"),
   hearings: require("../../assets/images/empty-states/flat/hearings_empty.png"),
-  invoices: undefined,
+  invoices: require("../../assets/images/empty-states/flat/invoices_empty.png"),
 } as const;

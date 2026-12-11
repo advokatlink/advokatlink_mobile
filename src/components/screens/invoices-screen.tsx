@@ -88,7 +88,6 @@ export function InvoicesScreen() {
       {isEmpty ? (
         <EmptyState
           image={EMPTY_STATE_IMAGES.invoices}
-          icon={<ReceiptIcon size={28} color={colors.textTertiary} />}
           title="Рахунків поки немає"
           description={
             role === "lawyer"
