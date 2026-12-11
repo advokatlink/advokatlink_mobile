@@ -26,7 +26,7 @@ export function AddHearingScreen({
 }: AddHearingScreenProps) {
   const { addHearingToCase } = useAppData();
 
-  const [hearingType, setHearingType] = useState("Розгляд справи по суті");
+  const [hearingType, setHearingType] = useState("");
   const [date, setDate] = useState(() => getLocalTodayStr());
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("");
@@ -50,7 +50,7 @@ export function AddHearingScreen({
       : startTime.trim();
 
     addHearingToCase(caseId, {
-      hearingType: hearingType.trim(),
+      hearingType: hearingType.trim() || undefined,
       date: date.trim(),
       time: formattedTime,
       court: court.trim(),

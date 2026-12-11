@@ -1,7 +1,6 @@
 import {
   Badge,
   BadgeText,
-  Box,
   ButtonIcon,
   ButtonText,
   Card,
@@ -9,33 +8,22 @@ import {
   Heading,
   HStack,
   RelativeTime,
+  SecondaryButton,
   SubtleButton,
   SubtleCircleButton,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import {
-  CalendarIcon,
-  CheckSquareIcon,
-  EditIcon,
-  FileTextIcon,
-  PlusIcon,
-  ReceiptIcon,
-} from "@/components/ui/icons";
+import { EditIcon, PlusIcon } from "@/components/ui/icons";
 import { BasePalette } from "@/constants/theme";
 import { useRole } from "@/context/role-context";
 import { CaseItem } from "@/data/mock-data";
-import { RefreshCcwDot, Scroll } from "lucide-react-native";
-import {
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, type ImageSource } from "expo-image";
+import { History, RefreshCcwDot, Scroll } from "lucide-react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 
-export type CaseSectionTab = "docs" | "hearings" | "invoices" | "tasks";
+export type CaseSectionTab = "docs" | "hearings" | "invoices" | "tasks" | "stateHistory";
 
 interface CaseDetailScreenProps {
   caseItem: CaseItem;
@@ -58,6 +46,106 @@ const CASE_TYPE_BADGE_ACTION: Record<
   Адміністративна: "yellow",
 };
 
+interface CaseSectionCardIllustrationConfig {
+  width: number;
+  height: number;
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+  opacity?: number;
+}
+
+interface CaseSectionCardConfig {
+  key: CaseSectionTab;
+  title: string;
+  backgroundColor: string;
+  borderColor: string;
+  lightTitleColor: string;
+  image: ImageSource;
+  illustration: CaseSectionCardIllustrationConfig;
+}
+
+function withOpacity(color: string, opacity: number): string {
+  const rgbaMatch = color.match(
+    /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\s*\)$/i,
+  );
+  if (rgbaMatch) {
+    return `rgba(${rgbaMatch[1]}, ${rgbaMatch[2]}, ${rgbaMatch[3]}, ${opacity})`;
+  }
+  const hexMatch = color.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i);
+  if (hexMatch) {
+    const r = parseInt(hexMatch[1], 16);
+    const g = parseInt(hexMatch[2], 16);
+    const b = parseInt(hexMatch[3], 16);
+    return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+  }
+  return color;
+}
+
+const CASE_SECTION_CARD_ROWS: [CaseSectionCardConfig, CaseSectionCardConfig][] = [
+  [
+    {
+      key: "docs",
+      title: "Документи",
+      backgroundColor: "#215ec940",
+      borderColor: "rgba(96, 165, 250, 0.35)",
+      lightTitleColor: "#1D4ED8",
+      image: require("../../../../assets/images/illustrations/documents_card_bg.png"),
+      illustration: {
+        width: 86,
+        height: 86,
+        top: 10,
+        right: -14,
+      },
+    },
+    {
+      key: "hearings",
+      title: "Засідання",
+      backgroundColor: "#6230be40",
+      borderColor: "rgba(167, 139, 250, 0.35)",
+      lightTitleColor: "#5B21B6",
+      image: require("../../../../assets/images/illustrations/hearings_card_bg.png"),
+      illustration: {
+        width: 86,
+        height: 86,
+        top: 14,
+        right: -18,
+      },
+    },
+  ],
+  [
+    {
+      key: "invoices",
+      title: "Рахунки",
+      backgroundColor: "#25aa9f40",
+      borderColor: "rgba(45, 212, 191, 0.32)",
+      lightTitleColor: "#0F766E",
+      image: require("../../../../assets/images/illustrations/invoices_card_bg.png"),
+      illustration: {
+        width: 86,
+        height: 86,
+        top: 10,
+        right: -6,
+      },
+    },
+    {
+      key: "tasks",
+      title: "Завдання",
+      backgroundColor: "#bb5c1c40",
+      borderColor: "rgba(251, 146, 60, 0.35)",
+      lightTitleColor: "#e96235",
+      image: require("../../../../assets/images/illustrations/tasks_card_bg.png"),
+      illustration: {
+        width: 86,
+        height: 86,
+        top: 14,
+        right: -16,
+      },
+    },
+  ],
+];
+
 export function CaseDetailScreen({
   caseItem,
   onSelectSubScreen,
@@ -69,6 +157,7 @@ export function CaseDetailScreen({
 }: CaseDetailScreenProps) {
   const { role, user, lawyerProfile } = useRole();
   const { isDark, colors } = useBaseTheme();
+  const caseNumberColor = isDark ? "#4DA3FF" : colors.accent;
   const { width: screenWidth } = useWindowDimensions();
 
   const clientsList =
@@ -90,26 +179,19 @@ export function CaseDetailScreen({
       ? Math.max(200, Math.min(screenWidth - 120, 232))
       : Math.min(256, screenWidth - 32);
 
-  const categoryBadgeAction =
-    CASE_TYPE_BADGE_ACTION[caseItem.caseType] ?? "muted";
+  const categoryBadgeAction = CASE_TYPE_BADGE_ACTION[caseItem.caseType] ?? "muted";
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.container}
-    >
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {/* 1. TOP HEADER */}
       <VStack space="xs" style={styles.caseHeaderSection}>
         <HStack space="xs" style={styles.alignCenter}>
           <View style={styles.caseNumberRow}>
-            <Text size="sm" weight="semibold" style={styles.caseNumberText}>
-              <Scroll size={14} color={BasePalette.dark.accent} /> №{" "}
-              {caseItem.caseNumber}
+            <Text size="sm" weight="semibold" style={{ color: caseNumberColor }}>
+              <Scroll size={14} color={caseNumberColor} /> № {caseItem.caseNumber}
             </Text>
             <Badge action={caseItem.status === "Відкрита" ? "info" : "muted"}>
-              <BadgeText
-                action={caseItem.status === "Відкрита" ? "info" : "muted"}
-              >
+              <BadgeText action={caseItem.status === "Відкрита" ? "info" : "muted"}>
                 {caseItem.status}
               </BadgeText>
             </Badge>
@@ -121,10 +203,7 @@ export function CaseDetailScreen({
         {caseItem.caseType ? (
           <HStack space="xs" style={styles.categoryBadgesRow}>
             <Badge action={categoryBadgeAction} style={styles.categoryBadge}>
-              <BadgeText
-                action={categoryBadgeAction}
-                style={styles.categoryBadgeText}
-              >
+              <BadgeText action={categoryBadgeAction} style={styles.categoryBadgeText}>
                 {caseItem.caseType}
               </BadgeText>
             </Badge>
@@ -137,9 +216,7 @@ export function CaseDetailScreen({
         <Text
           size="xs"
           style={{
-            color: isDark
-              ? BasePalette.dark.textTertiary
-              : BasePalette.light.textTertiary,
+            color: isDark ? BasePalette.dark.textTertiary : BasePalette.light.textTertiary,
           }}
         >
           Стан справи • Оновлено{" "}
@@ -147,9 +224,7 @@ export function CaseDetailScreen({
             date={caseItem.stateUpdatedAtIso ?? caseItem.stateUpdatedAt}
             prefix=""
             style={{
-              color: isDark
-                ? BasePalette.dark.textTertiary
-                : BasePalette.light.textTertiary,
+              color: isDark ? BasePalette.dark.textTertiary : BasePalette.light.textTertiary,
             }}
             size="xs"
           />
@@ -161,10 +236,29 @@ export function CaseDetailScreen({
               {caseItem.currentPublicState}
             </Text>
           </HStack>
-          {role === "lawyer" && (
-            <SubtleButton size="sm" onPress={onEditPublicState}>
-              <ButtonIcon as={RefreshCcwDot} size={14} />
-              <ButtonText>Оновити</ButtonText>
+          {role === "lawyer" ? (
+            <HStack space="sm" style={styles.stateActionsRow}>
+              <SecondaryButton
+                size="sm"
+                onPress={onEditPublicState}
+                style={styles.updateStateButton}
+              >
+                <ButtonIcon as={RefreshCcwDot} size={14} />
+                <ButtonText>Оновити</ButtonText>
+              </SecondaryButton>
+              <SubtleButton
+                size="sm"
+                onPress={() => onSelectSubScreen("stateHistory")}
+                style={styles.historyStateButton}
+              >
+                <ButtonIcon as={History} size={14} />
+                <ButtonText>Історія</ButtonText>
+              </SubtleButton>
+            </HStack>
+          ) : (
+            <SubtleButton size="sm" onPress={() => onSelectSubScreen("stateHistory")}>
+              <ButtonIcon as={History} size={14} />
+              <ButtonText>Історія змін</ButtonText>
             </SubtleButton>
           )}
         </VStack>
@@ -172,81 +266,40 @@ export function CaseDetailScreen({
 
       {/* 2. SECTION CARDS 2x2 GRID */}
       <VStack space="sm" style={styles.sectionButtonsGrid}>
-        <HStack space="sm" style={styles.sectionButtonsRow}>
-          <TouchableOpacity
-            onPress={() => onSelectSubScreen("docs")}
-            activeOpacity={0.7}
-            style={[styles.sectionButton, { backgroundColor: colors.card }]}
-          >
-            <Box
-              style={[
-                styles.caseButtonIcon,
-                { backgroundColor: colors.tags.info.bg },
-              ]}
-            >
-              <FileTextIcon size={26} color={colors.tags.info.text} />
-            </Box>
-            <Text size="sm" weight="semibold">
-              Документи
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => onSelectSubScreen("hearings")}
-            activeOpacity={0.7}
-            style={[styles.sectionButton, { backgroundColor: colors.card }]}
-          >
-            <Box
-              style={[
-                styles.caseButtonIcon,
-                { backgroundColor: colors.tags.purple.bg },
-              ]}
-            >
-              <CalendarIcon size={26} color={colors.tags.purple.text} />
-            </Box>
-            <Text size="sm" weight="semibold">
-              Засідання
-            </Text>
-          </TouchableOpacity>
-        </HStack>
-
-        <HStack space="sm" style={styles.sectionButtonsRow}>
-          <TouchableOpacity
-            onPress={() => onSelectSubScreen("invoices")}
-            activeOpacity={0.7}
-            style={[styles.sectionButton, { backgroundColor: colors.card }]}
-          >
-            <Box
-              style={[
-                styles.caseButtonIcon,
-                { backgroundColor: colors.tags.success.bg },
-              ]}
-            >
-              <ReceiptIcon size={26} color={colors.tags.success.text} />
-            </Box>
-            <Text size="sm" weight="semibold">
-              Рахунки
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => onSelectSubScreen("tasks")}
-            activeOpacity={0.7}
-            style={[styles.sectionButton, { backgroundColor: colors.card }]}
-          >
-            <Box
-              style={[
-                styles.caseButtonIcon,
-                { backgroundColor: colors.tags.warning.bg },
-              ]}
-            >
-              <CheckSquareIcon size={26} color={colors.tags.warning.text} />
-            </Box>
-            <Text size="sm" weight="semibold">
-              Завдання
-            </Text>
-          </TouchableOpacity>
-        </HStack>
+        {CASE_SECTION_CARD_ROWS.map((row, rowIndex) => (
+          <HStack key={rowIndex} space="sm" style={styles.sectionButtonsRow}>
+            {row.map((card) => (
+              <TouchableOpacity
+                key={card.key}
+                onPress={() => onSelectSubScreen(card.key)}
+                activeOpacity={0.82}
+                style={[
+                  styles.sectionButton,
+                  {
+                    backgroundColor: isDark
+                      ? card.backgroundColor
+                      : withOpacity(card.backgroundColor, 0.12),
+                    borderColor: card.borderColor,
+                  },
+                ]}
+              >
+                <Image
+                  source={card.image}
+                  contentFit="contain"
+                  style={[styles.sectionCardIllustration, card.illustration]}
+                />
+                <Text
+                  size="md"
+                  weight="semibold"
+                  numberOfLines={1}
+                  style={[styles.sectionCardTitle, !isDark && { color: card.lightTitleColor }]}
+                >
+                  {card.title}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </HStack>
+        ))}
       </VStack>
 
       {/* 4. CLIENT / LAWYER CARD */}
@@ -268,8 +321,7 @@ export function CaseDetailScreen({
           avatarColorIndex={lawyerProfile.avatarColorIndex}
           onChatPress={
             onOpenChat
-              ? () =>
-                  onOpenChat(user?.id || caseItem.clientId || "", caseItem.id)
+              ? () => onOpenChat(user?.id || caseItem.clientId || "", caseItem.id)
               : undefined
           }
           style={styles.clientSectionCard}
@@ -295,9 +347,7 @@ export function CaseDetailScreen({
                   : undefined
               }
               onChatPress={
-                onOpenChat
-                  ? () => onOpenChat(client.id || user?.id || "", caseItem.id)
-                  : undefined
+                onOpenChat ? () => onOpenChat(client.id || user?.id || "", caseItem.id) : undefined
               }
               style={{ width: clientCardWidth }}
             />
@@ -403,9 +453,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
   },
-  caseNumberText: {
-    color: BasePalette.dark.accent,
-  },
   sectionButtonsGrid: {
     width: "100%",
     marginBottom: 18,
@@ -415,26 +462,23 @@ const styles = StyleSheet.create({
   },
   sectionButton: {
     flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
+    height: 106,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     borderRadius: 18,
     borderCurve: "continuous",
-    borderWidth: 0,
+    borderWidth: 1,
+    overflow: "hidden",
     alignItems: "flex-start",
-    justifyContent: "center",
-    gap: 12,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
+    justifyContent: "flex-end",
   },
-  caseButtonIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
+  sectionCardIllustration: {
+    position: "absolute",
+    opacity: 1,
+  },
+  sectionCardTitle: {
+    zIndex: 1,
+    color: "#FFFFFF",
   },
   sectionLabelRow: {
     marginBottom: 8,
@@ -452,6 +496,17 @@ const styles = StyleSheet.create({
 
   stateCard: {
     marginBottom: 14,
+  },
+  stateActionsRow: {
+    width: "100%",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  updateStateButton: {
+    flex: 2,
+  },
+  historyStateButton: {
+    flex: 1,
   },
   stateText: {
     lineHeight: 22,

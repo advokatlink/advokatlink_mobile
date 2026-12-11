@@ -2,6 +2,7 @@ import type {
   CaseDocument,
   CaseItem,
   CaseNote,
+  CaseStateHistoryEntry,
   ChatMessage,
   HearingItem,
   InvoiceItem,
@@ -207,6 +208,19 @@ export function mapTaskRow(row: DbTables["tasks"]["Row"]): TaskItem {
     status: TASK_STATUS_TO_UI[row.status],
     isInternal: row.visibility === "internal",
     proposedByClient: row.proposed_by_client,
+  };
+}
+
+export function mapCaseStateHistoryRow(
+  row: DbTables["case_state_history"]["Row"]
+): CaseStateHistoryEntry {
+  return {
+    id: row.id,
+    text: row.state_text,
+    createdAt: formatIsoDateTime(row.created_at),
+    createdAtIso: row.created_at,
+    updatedAt: row.updated_at ? formatIsoDateTime(row.updated_at) : undefined,
+    updatedAtIso: row.updated_at ?? undefined,
   };
 }
 

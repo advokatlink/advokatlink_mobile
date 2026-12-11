@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import {
   ArrowLeftIcon,
+  CalendarIcon,
   CheckIcon,
   EditIcon,
   MoreHorizontalIcon,
@@ -20,7 +21,15 @@ import {
   UserIcon,
 } from '@/components/ui/icons';
 
-export type HeaderRightAction = 'profile' | 'edit' | 'add' | 'more' | 'delete' | 'confirm' | 'none';
+export type HeaderRightAction =
+  | 'profile'
+  | 'edit'
+  | 'add'
+  | 'more'
+  | 'delete'
+  | 'confirm'
+  | 'calendar'
+  | 'none';
 export type HeaderLeftAction = 'add' | 'none';
 
 export interface AppHeaderProps {
@@ -32,6 +41,8 @@ export interface AppHeaderProps {
   onLeftPress?: () => void;
   rightAction?: HeaderRightAction;
   onRightPress?: () => void;
+  secondaryRightAction?: HeaderRightAction;
+  onSecondaryRightPress?: () => void;
 }
 
 export function AppHeader({
@@ -43,73 +54,85 @@ export function AppHeader({
   onLeftPress,
   rightAction = 'none',
   onRightPress,
+  secondaryRightAction = 'none',
+  onSecondaryRightPress,
 }: AppHeaderProps) {
   const { isDark, colors } = useBaseTheme();
   const insets = useSafeAreaInsets();
   const primaryCircleIconColor = isDark ? '#191919' : '#FFFFFF';
   const secondaryCircleIconColor = isDark ? '#FFFFFF' : '#191919';
 
-  const renderRightButton = () => {
-    if (rightAction === 'none' || !onRightPress) {
+  const renderActionButton = (action: HeaderRightAction, onPress?: () => void) => {
+    if (action === 'none' || !onPress) {
       return null;
     }
 
-    if (rightAction === 'add') {
+    if (action === 'add') {
       return (
         <PrimaryCircleButton
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<PlusIcon size={18} color={primaryCircleIconColor} />}
         />
       );
     }
 
-    if (rightAction === 'confirm') {
+    if (action === 'confirm') {
       return (
         <PrimaryCircleButton
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<CheckIcon size={18} color={primaryCircleIconColor} />}
         />
       );
     }
 
-    if (rightAction === 'edit') {
+    if (action === 'edit') {
       return (
         <SubtleCircleButton
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<EditIcon size={16} color={secondaryCircleIconColor} />}
         />
       );
     }
 
-    if (rightAction === 'more') {
+    if (action === 'more') {
       return (
         <SubtleCircleButton
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<MoreHorizontalIcon size={16} color={secondaryCircleIconColor} />}
         />
       );
     }
 
-    if (rightAction === 'profile') {
+    if (action === 'profile') {
       return (
         <SubtleCircleButton
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<UserIcon size={16} color={secondaryCircleIconColor} />}
         />
       );
     }
 
-    if (rightAction === 'delete') {
+    if (action === 'calendar') {
+      return (
+        <SubtleCircleButton
+          size="md"
+          onPress={onPress}
+          icon={<CalendarIcon size={16} color={secondaryCircleIconColor} />}
+        />
+      );
+    }
+
+    if (action === 'delete') {
       return (
         <IconButton
           variant="danger"
           size="md"
-          onPress={onRightPress}
+          onPress={onPress}
           icon={<TrashIcon size={16} color={colors.tags.error.text} />}
         />
       );
@@ -117,6 +140,10 @@ export function AppHeader({
 
     return null;
   };
+
+  const secondaryRightButton = renderActionButton(secondaryRightAction, onSecondaryRightPress);
+  const primaryRightButton = renderActionButton(rightAction, onRightPress);
+  const hasTwoRightButtons = Boolean(secondaryRightButton && primaryRightButton);
 
   return (
     <View
@@ -128,7 +155,7 @@ export function AppHeader({
         },
       ]}>
       <HStack style={styles.bar}>
-        <View style={styles.sideItem}>
+        <View style={[styles.sideItem, hasTwoRightButtons && styles.sideItemWide]}>
           {showBack && onBack ? (
             <IconButton
               variant="ghost"
@@ -155,7 +182,12 @@ export function AppHeader({
           ) : null}
         </View>
 
-        <View style={styles.sideItemRight}>{renderRightButton()}</View>
+        <View style={[styles.sideItemRight, hasTwoRightButtons && styles.sideItemWide]}>
+          <HStack style={styles.rightActionsRow}>
+            {secondaryRightButton}
+            {primaryRightButton}
+          </HStack>
+        </View>
       </HStack>
     </View>
   );
@@ -183,6 +215,14 @@ const styles = StyleSheet.create({
     width: 40,
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  sideItemWide: {
+    width: 88,
+  },
+  rightActionsRow: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 12,
   },
   centerItem: {
     flex: 1,

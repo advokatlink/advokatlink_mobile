@@ -19,7 +19,6 @@ import {
   VStack,
 } from "@/components/ui";
 import { ChatIcon, MailIcon, PhoneIcon } from "@/components/ui/icons";
-import { BasePalette } from "@/constants/theme";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { CaseItem, ClientContact } from "@/data/mock-data";
@@ -52,7 +51,8 @@ export function ClientDetailScreen({
   onOpenCaseDetail,
 }: ClientDetailScreenProps) {
   const { updateClientPrivateLabel, manageClientAccess } = useAppData();
-  const { colors } = useBaseTheme();
+  const { isDark, colors } = useBaseTheme();
+  const caseNumberColor = isDark ? "#4DA3FF" : colors.accent;
   const { firstName, lastName } = splitFullName(client.name);
   const trimmedEmail = client.email?.trim() ?? "";
   const trimmedPhone = client.phone?.trim() ?? "";
@@ -272,11 +272,11 @@ export function ClientDetailScreen({
                     >
                       <VStack space="xs">
                         <View style={styles.caseNumberRow}>
-                          <Scroll size={14} color={BasePalette.dark.accent} />
+                          <Scroll size={14} color={caseNumberColor} />
                           <Text
                             size="xs"
                             weight="semibold"
-                            style={{ color: BasePalette.dark.accent }}
+                            style={{ color: caseNumberColor }}
                           >
                             № {c.caseNumber}
                           </Text>

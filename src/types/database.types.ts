@@ -78,6 +78,26 @@ isOneToOne: false
       referencedColumns: ["workspace_id","id"]
     }
                   ]
+                },"case_state_history": {
+                  Row: {
+                    "case_id": string,"created_at": string,"created_by": string | null,"id": string,"state_text": string,"updated_at": string | null,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "case_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"state_text": string,"updated_at"?: string | null,"workspace_id": string
+                  }
+                  Update: {
+                    "case_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"state_text"?: string,"updated_at"?: string | null,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fk_case_state_history_case"
+      columns: ["workspace_id","case_id"]
+isOneToOne: false
+      referencedRelation: "cases"
+      referencedColumns: ["workspace_id","id"]
+    }
+                  ]
                 },"cases": {
                   Row: {
                     "case_number": string,"case_type": Database["public"]['Enums']["case_type"],"client_id": string,"created_at": string,"deleted_at": string | null,"description": string | null,"google_drive_folder_url": string | null,"id": string,"is_active": boolean,"public_case_state": string,"public_state_updated_at": string,"status": Database["public"]['Enums']["case_status"],"title": string,"updated_at": string,"workspace_id": string

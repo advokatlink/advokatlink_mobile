@@ -65,6 +65,29 @@ function formatDateValue(date: Date, format: DateFormat): string {
   return format === 'dmy' ? `${d}.${m}.${y}` : `${y}-${m}-${d}`;
 }
 
+function formatDisplayDate(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
+  if (isoMatch) {
+    const y = isoMatch[1];
+    const m = isoMatch[2].padStart(2, '0');
+    const d = isoMatch[3].padStart(2, '0');
+    return `${d}.${m}.${y}`;
+  }
+
+  const dmyMatch = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    const d = dmyMatch[1].padStart(2, '0');
+    const m = dmyMatch[2].padStart(2, '0');
+    const y = dmyMatch[3];
+    return `${d}.${m}.${y}`;
+  }
+
+  return trimmed;
+}
+
 function parseTimeValue(value: string): Date {
   const base = new Date();
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
@@ -131,6 +154,8 @@ export function DatePickerField({
     setIsOpen(false);
   };
 
+  const displayValue = formatDisplayDate(value);
+
   return (
     <View style={[styles.wrapper, containerStyle]}>
       {Boolean(label) && (
@@ -152,9 +177,9 @@ export function DatePickerField({
           numberOfLines={1}
           style={{
             flex: 1,
-            color: value ? colors.text : colors.textTertiary,
+            color: displayValue ? colors.text : colors.textTertiary,
           }}>
-          {value || placeholder}
+          {displayValue || placeholder}
         </Text>
         {allowClear && Boolean(value) ? (
           <Pressable

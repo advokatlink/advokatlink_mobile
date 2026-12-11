@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ButtonText, PrimaryButton, SecondaryButton } from '../button';
 import { HStack } from '../hstack';
 import { Text } from '../text';
@@ -24,6 +25,7 @@ export interface FormScreenLayoutProps {
   isSubmitDisabled?: boolean;
   footer?: React.ReactNode;
   contentStyle?: ViewStyle;
+  keyboardVerticalOffset?: number;
 }
 
 /**
@@ -43,12 +45,20 @@ export function FormScreenLayout({
   isSubmitDisabled = false,
   footer,
   contentStyle,
+  keyboardVerticalOffset,
 }: FormScreenLayoutProps) {
+  const insets = useSafeAreaInsets();
+  // Offset equals AppHeader height (~54) + top safe area inset
+  const resolvedKeyboardOffset =
+    keyboardVerticalOffset ?? Math.max(insets.top, 8) + 54;
+
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      keyboardVerticalOffset={resolvedKeyboardOffset}
       style={styles.flex1}>
       <ScrollView
+        style={styles.flex1}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.container, contentStyle]}>
         <VStack space="md">

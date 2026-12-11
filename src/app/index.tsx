@@ -19,9 +19,11 @@ import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
 import { useBaseTheme } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
+import { toast } from "@/context/toast-context";
+import { exportHearingsToDeviceCalendar } from "@/utils/calendar";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
-import { ActivityIndicator, SafeAreaView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, SafeAreaView, StyleSheet, View } from "react-native";
 
 function pluralizeUk(
   count: number,
@@ -183,6 +185,8 @@ export default function AppMainScreen() {
     let onLeftPress: (() => void) | undefined = undefined;
     let rightAction: HeaderRightAction = "none";
     let onRightPress: (() => void) | undefined = undefined;
+    let secondaryRightAction: HeaderRightAction = "none";
+    let onSecondaryRightPress: (() => void) | undefined = undefined;
 
     if (isAccountSettingsOpen) {
       headerTitle = "Аккаунт";
@@ -257,6 +261,7 @@ export default function AppMainScreen() {
           invoices:
             caseNav.detailType === "invoice" ? "Деталі рахунку" : "Рахунки",
           tasks: caseNav.detailType === "task" ? "Деталі задачі" : "Завдання",
+          stateHistory: "Історія стану",
         };
         headerTitle = subTitles[caseNav.subScreen] ?? "Справа";
         if (!caseNav.detailType) {
@@ -297,6 +302,19 @@ export default function AppMainScreen() {
               "завдання",
               "завдань"
             );
+          } else if (caseNav.subScreen === "stateHistory") {
+            const historyCount =
+              (activeCase?.stateHistory?.length ?? 0) > 0
+                ? activeCase!.stateHistory!.length
+                : activeCase?.currentPublicState?.trim()
+                  ? 1
+                  : 0;
+            headerSubtitle = pluralizeUk(
+              historyCount,
+              "запис",
+              "записи",
+              "записів"
+            );
           }
         }
         showBack = true;
@@ -314,11 +332,70 @@ export default function AppMainScreen() {
             onRightPress = () => caseHeaderActionRef.current?.();
           }
         } else if (caseNav.subScreen === "hearings") {
-          if (caseNav.detailType === "hearing" || role !== "lawyer") {
-            rightAction = "none";
+          if (caseNav.detailType === "hearing") {
+            if (role === "lawyer") {
+              rightAction = "edit";
+              onRightPress = () => caseHeaderActionRef.current?.();
+            } else {
+              rightAction = "none";
+            }
           } else {
-            rightAction = "add";
-            onRightPress = () => caseHeaderActionRef.current?.();
+            const activeCase = [...cases, ...archivedCases].find(
+              (c) => c.id === caseNav.caseId
+            );
+            const handleSyncHearingsToCalendar = () => {
+              const caseHearings = activeCase?.hearings ?? [];
+              if (caseHearings.length === 0) {
+                toast.info(
+                  "Календар",
+                  "У цій справі ще немає засідань для експорту."
+                );
+                return;
+              }
+              Alert.alert(
+                "Внести в календар?",
+                `Додати всі засідання (${caseHearings.length}) справи № ${activeCase?.caseNumber ?? ""} до календаря телефону?`,
+                [
+                  { text: "Скасувати", style: "cancel" },
+                  {
+                    text: "Додати",
+                    onPress: () => {
+                      void (async () => {
+                        const result = await exportHearingsToDeviceCalendar(
+                          caseHearings,
+                          activeCase?.caseNumber
+                        );
+                        if (result.error) {
+                          toast.error("Календар", result.error);
+                          return;
+                        }
+                        if (result.added > 0) {
+                          toast.success(
+                            "Календар",
+                            `Додано засідань до календаря: ${result.added}`
+                          );
+                        } else {
+                          toast.info(
+                            "Календар",
+                            "Не вдалося додати засідання — перевірте формат дати."
+                          );
+                        }
+                      })();
+                    },
+                  },
+                ]
+              );
+            };
+
+            if (role === "lawyer") {
+              secondaryRightAction = "calendar";
+              onSecondaryRightPress = handleSyncHearingsToCalendar;
+              rightAction = "add";
+              onRightPress = () => caseHeaderActionRef.current?.();
+            } else {
+              rightAction = "calendar";
+              onRightPress = handleSyncHearingsToCalendar;
+            }
           }
         } else if (caseNav.subScreen === "invoices") {
           if (role !== "lawyer") {
@@ -511,6 +588,8 @@ export default function AppMainScreen() {
           onLeftPress={onLeftPress}
           rightAction={rightAction}
           onRightPress={onRightPress}
+          secondaryRightAction={secondaryRightAction}
+          onSecondaryRightPress={onSecondaryRightPress}
         />
 
         {/* Main content or Account settings screen */}

@@ -5,19 +5,18 @@ import React, { useCallback, useEffect, useState } from "react";
 
 interface EditCaseStateScreenProps {
   caseId: string;
-  initialStateText: string;
+  initialStateText?: string;
   onSaved: (nextState: string) => void;
   submitRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export function EditCaseStateScreen({
   caseId,
-  initialStateText,
   onSaved,
   submitRef,
 }: EditCaseStateScreenProps) {
   const { updateCasePublicState } = useAppData();
-  const [stateText, setStateText] = useState(initialStateText);
+  const [stateText, setStateText] = useState("");
 
   const handleSave = useCallback(() => {
     if (!stateText.trim()) return;
@@ -38,8 +37,8 @@ export function EditCaseStateScreen({
   return (
     <FormScreenLayout>
       <Input
-        label="Стан справи"
-        placeholder="Опишіть поточний стан справи..."
+        label="Новий стан справи"
+        placeholder="Опишіть новий стан справи..."
         multiline
         numberOfLines={4}
         value={stateText}

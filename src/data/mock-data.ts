@@ -104,6 +104,15 @@ export interface CaseClientSummary {
   privateLabel?: string;
 }
 
+export interface CaseStateHistoryEntry {
+  id: string;
+  text: string;
+  createdAt: string;
+  createdAtIso: string;
+  updatedAt?: string;
+  updatedAtIso?: string;
+}
+
 export interface CaseItem {
   id: string;
   caseNumber: string; // e.g. "757/12842/26"
@@ -119,6 +128,7 @@ export interface CaseItem {
   currentPublicState: string;
   stateUpdatedAt: string;
   stateUpdatedAtIso?: string;
+  stateHistory?: CaseStateHistoryEntry[];
   internalNotes: string;
   notes: CaseNote[];
   hearings: HearingItem[];

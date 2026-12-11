@@ -1,8 +1,5 @@
+import { formatTaskDueDate } from "@/components/screens/tasks/task-card-item";
 import {
-  Badge,
-  BadgeText,
-  Box,
-  Button,
   ButtonIcon,
   ButtonText,
   Card,
@@ -13,196 +10,246 @@ import {
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { CalendarIcon } from "@/components/ui/icons";
-import { useAppData } from "@/context/app-data-context";
+import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
 import { toast } from "@/context/toast-context";
 import { HearingItem } from "@/data/mock-data";
+import { exportHearingsToDeviceCalendar } from "@/utils/calendar";
+import {
+  Building2,
+  ExternalLink,
+  MapPin,
+  Scale,
+  Video,
+} from "lucide-react-native";
 import React from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 interface HearingDetailScreenProps {
-  caseId: string;
   hearing: HearingItem;
-  role: "lawyer" | "client" | null;
-  onDeleted: () => void;
 }
 
-export function HearingDetailScreen({
-  caseId,
-  hearing,
-  role,
-  onDeleted,
-}: HearingDetailScreenProps) {
-  const { deleteHearingInCase } = useAppData();
-  const { isDark, colors } = useBaseTheme();
+export function HearingDetailScreen({ hearing }: HearingDetailScreenProps) {
+  const { colors } = useBaseTheme();
+
+  const statusTag =
+    hearing.status === "Заплановано"
+      ? colors.tags.info
+      : hearing.status === "Відбулося"
+      ? colors.tags.success
+      : hearing.status === "Перенесено"
+      ? colors.tags.warning
+      : colors.tags.muted;
+
+  const isOnline = hearing.format === "В режимі ВКЗ";
+  const formatTag = isOnline ? colors.tags.info : colors.tags.muted;
+
+  const formattedDate = formatTaskDueDate(hearing.date);
+
+  const handleOpenVkz = async () => {
+    if (!hearing.videoConferenceUrl) return;
+    try {
+      const url = hearing.videoConferenceUrl.trim();
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        toast.error("Помилка", "Не вдалося відкрити посилання на ВКЗ.");
+      }
+    } catch {
+      toast.error("Помилка", "Не вдалося відкрити посилання на ВКЗ.");
+    }
+  };
 
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <VStack space="md">
-        <Card variant="elevated" style={styles.detailCard}>
-          <VStack space="md">
-            <HStack style={styles.justifyBetween}>
-              <Badge
-                action={
-                  hearing.status === "Заплановано"
-                    ? "info"
-                    : hearing.status === "Відбулося"
-                    ? "success"
-                    : hearing.status === "Перенесено"
-                    ? "warning"
-                    : "muted"
-                }
-              >
-                <BadgeText
-                  action={
-                    hearing.status === "Заплановано"
-                      ? "info"
-                      : hearing.status === "Відбулося"
-                      ? "success"
-                      : hearing.status === "Перенесено"
-                      ? "warning"
-                      : "muted"
-                  }
-                >
-                  {hearing.status}
-                </BadgeText>
-              </Badge>
+      {/* 1. BADGES ROW */}
+      <View style={styles.badgesRow}>
+        <View style={[styles.pillBadge, { backgroundColor: statusTag.bg }]}>
+          <View
+            style={[styles.statusDot, { backgroundColor: statusTag.text }]}
+          />
+          <Text size="xs" weight="semibold" style={{ color: statusTag.text }}>
+            {hearing.status}
+          </Text>
+        </View>
 
-              <Badge action={hearing.format === "Очно" ? "muted" : "info"}>
-                <BadgeText
-                  action={hearing.format === "Очно" ? "muted" : "info"}
-                >
-                  {hearing.format}
-                </BadgeText>
-              </Badge>
+        <View style={[styles.pillBadge, { backgroundColor: formatTag.bg }]}>
+          {isOnline ? (
+            <Video size={13} color={formatTag.text} />
+          ) : (
+            <Building2 size={13} color={formatTag.text} />
+          )}
+          <Text size="xs" weight="semibold" style={{ color: formatTag.text }}>
+            {hearing.format}
+          </Text>
+        </View>
+      </View>
+
+      {/* 2. TITLE & SCHEDULE */}
+      <VStack space="xs" style={styles.titleBlock}>
+        <Heading size="lg" style={styles.titleHeading}>
+          {hearing.hearingType || "Судове засідання"}
+        </Heading>
+
+        <HStack space="md" style={styles.scheduleRow}>
+          <HStack space="2xs" style={styles.alignCenter}>
+            <CalendarIcon size={14} color={colors.accent} />
+            <Text size="sm" weight="semibold" style={{ color: colors.text }}>
+              {formattedDate}
+            </Text>
+          </HStack>
+
+          {Boolean(hearing.time) && (
+            <HStack space="2xs" style={styles.alignCenter}>
+              <ClockIcon size={14} color={colors.accent} />
+              <Text size="sm" weight="semibold" style={{ color: colors.accent }}>
+                {hearing.time}
+              </Text>
             </HStack>
+          )}
+        </HStack>
+      </VStack>
 
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                ТИП ЗАСІДАННЯ
-              </Text>
-              <Heading size="md">
-                {hearing.hearingType || "Розгляд справи"}
-              </Heading>
-            </VStack>
+      <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
+      {/* 3. COURT & LOCATION */}
+      <VStack space="sm">
+        <Text size="xs" subtle weight="medium">
+          Локація та суд
+        </Text>
+
+        <Card variant="elevated" style={styles.infoCard}>
+          <HStack space="md" style={styles.infoCardRow}>
             <View
-              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
-            />
+              style={[
+                styles.iconCircle,
+                { backgroundColor: colors.tags.info.bg },
+              ]}
+            >
+              <MapPin size={20} color={colors.tags.info.text} />
+            </View>
 
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                ДАТА ТА ТОЧНИЙ РОЗКЛАД
-              </Text>
-              <Text size="sm" weight="bold">
-                📅 {hearing.date}
-              </Text>
-              <Text size="sm" weight="semibold" style={{ color: "#2383E2" }}>
-                ⏰ {hearing.time}
-              </Text>
-            </VStack>
-
-            <View
-              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
-            />
-
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                ЛОКАЦІЯ ТА СУД
-              </Text>
-              <Text size="sm" weight="semibold">
+            <VStack space="2xs" style={styles.flex1}>
+              <Text size="md" weight="semibold" style={styles.cardTitle}>
                 {hearing.court}
               </Text>
               {Boolean(hearing.address) && (
                 <Text size="xs" subtle>
-                  Адреса: {hearing.address}
+                  {hearing.address}
                 </Text>
               )}
-              <Text size="xs" subtle>
-                {hearing.room}
-              </Text>
-
-              {Boolean(hearing.videoConferenceUrl) && (
-                <Box
-                  style={[
-                    styles.vkzBox,
-                    { backgroundColor: isDark ? "#202020" : "#E7F3F8" },
-                  ]}
-                >
-                  <Text
-                    size="xs"
-                    weight="semibold"
-                    style={{ color: "#2383E2" }}
-                  >
-                    Відеоконференція (ВКЗ):
-                  </Text>
-                  <Text size="2xs" subtle numberOfLines={1}>
-                    {hearing.videoConferenceUrl}
-                  </Text>
-                </Box>
+              {Boolean(hearing.room) && (
+                <Text size="xs" subtle>
+                  {hearing.room}
+                </Text>
               )}
             </VStack>
-
-            <View
-              style={[styles.divider, { backgroundColor: colors.borderStrong }]}
-            />
-
-            <VStack space="2xs">
-              <Text size="2xs" subtle weight="semibold">
-                СКЛАД СУДУ / ІМ&apos;Я СУДДІ
-              </Text>
-              <Text size="sm" weight="medium">
-                {hearing.judge || "Головуючий суддя уточнюється"}
-              </Text>
-            </VStack>
-
-            <SecondaryButton
-              size="sm"
-              onPress={() => {
-                toast.info(
-                  "Календар",
-                  `Засідання від ${hearing.date} додано в календар!`
-                );
-              }}
-              style={{ marginTop: 8 }}
-            >
-              <ButtonIcon as={CalendarIcon} size={16} />
-              <ButtonText>Занести в календар</ButtonText>
-            </SecondaryButton>
-
-            {role === "lawyer" && (
-              <Button
-                size="sm"
-                variant="outline"
-                action="negative"
-                onPress={() => {
-                  Alert.alert(
-                    "Видалити засідання?",
-                    "Засідання буде переміщено в архів (Soft Delete).",
-                    [
-                      { text: "Скасувати", style: "cancel" },
-                      {
-                        text: "Видалити",
-                        style: "destructive",
-                        onPress: () => {
-                          deleteHearingInCase(caseId, hearing.id);
-                          onDeleted();
-                          toast.success("Видалено", "Засідання видалено.");
-                        },
-                      },
-                    ]
-                  );
-                }}
-              >
-                <ButtonText>Видалити засідання</ButtonText>
-              </Button>
-            )}
-          </VStack>
+          </HStack>
         </Card>
+
+        {Boolean(hearing.videoConferenceUrl) && (
+          <TouchableOpacity activeOpacity={0.75} onPress={handleOpenVkz}>
+            <Card variant="elevated" style={styles.infoCard}>
+              <HStack space="md" style={styles.infoCardRow}>
+                <View
+                  style={[
+                    styles.iconCircle,
+                    { backgroundColor: colors.tags.info.bg },
+                  ]}
+                >
+                  <Video size={20} color={colors.tags.info.text} />
+                </View>
+
+                <VStack space="2xs" style={styles.flex1}>
+                  <Text
+                    size="sm"
+                    weight="semibold"
+                    style={{ color: colors.accent }}
+                  >
+                    Відеоконференція (ВКЗ)
+                  </Text>
+                  <Text size="xs" subtle numberOfLines={1}>
+                    {hearing.videoConferenceUrl}
+                  </Text>
+                </VStack>
+
+                <ExternalLink size={16} color={colors.textTertiary} />
+              </HStack>
+            </Card>
+          </TouchableOpacity>
+        )}
       </VStack>
+
+      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+      {/* 4. JUDGE */}
+      <VStack space="sm">
+        <Text size="xs" subtle weight="medium">
+          Склад суду / Суддя
+        </Text>
+
+        <HStack space="sm" style={styles.alignCenter}>
+          <Scale size={16} color={colors.textSecondary} />
+          <Text size="sm" weight="medium" style={styles.flex1}>
+            {hearing.judge || "Головуючий суддя уточнюється"}
+          </Text>
+        </HStack>
+      </VStack>
+
+      {/* 5. ACTION BUTTON */}
+      <View style={styles.actionSection}>
+        <SecondaryButton
+          size="md"
+          style={styles.secondaryActionButton}
+          onPress={() => {
+            Alert.alert(
+              "Внести в календар?",
+              `Додати засідання від ${formattedDate} до календаря телефону?`,
+              [
+                { text: "Скасувати", style: "cancel" },
+                {
+                  text: "Додати",
+                  onPress: () => {
+                    void (async () => {
+                      const result = await exportHearingsToDeviceCalendar([
+                        hearing,
+                      ]);
+                      if (result.error) {
+                        toast.error("Календар", result.error);
+                        return;
+                      }
+                      if (result.added > 0) {
+                        toast.success(
+                          "Календар",
+                          `Засідання від ${formattedDate} додано в календар!`
+                        );
+                      } else {
+                        toast.info(
+                          "Календар",
+                          "Не вдалося додати засідання — перевірте формат дати."
+                        );
+                      }
+                    })();
+                  },
+                },
+              ]
+            );
+          }}
+        >
+          <ButtonIcon as={CalendarIcon} size={16} />
+          <ButtonText>Занести в календар</ButtonText>
+        </SecondaryButton>
+      </View>
     </ScrollView>
   );
 }
@@ -212,22 +259,69 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
-  detailCard: {
-    padding: 18,
-  },
-  justifyBetween: {
-    justifyContent: "space-between",
+  badgesRow: {
+    flexDirection: "row",
     alignItems: "center",
-    width: "100%",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 6,
+  },
+  pillBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderCurve: "continuous",
+    gap: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  titleBlock: {
+    marginTop: 18,
+  },
+  titleHeading: {
+    lineHeight: 26,
+  },
+  scheduleRow: {
+    marginTop: 6,
+    flexWrap: "wrap",
+    alignItems: "center",
   },
   divider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
+    width: "100%",
+    marginVertical: 20,
+  },
+  infoCard: {
+    padding: 16,
+  },
+  infoCardRow: {
+    alignItems: "center",
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cardTitle: {
+    lineHeight: 20,
+  },
+  actionSection: {
+    marginTop: 24,
+  },
+  secondaryActionButton: {
     width: "100%",
   },
-  vkzBox: {
-    padding: 10,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    marginTop: 4,
+  alignCenter: {
+    alignItems: "center",
+  },
+  flex1: {
+    flex: 1,
   },
 });

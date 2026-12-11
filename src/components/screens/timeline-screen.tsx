@@ -26,12 +26,7 @@ import {
 import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 
 function formatDateHeader(dateStr: string) {
   const parts = dateStr.split("-");
@@ -61,13 +56,8 @@ interface TimelineScreenProps {
 }
 
 export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
-  const {
-    timeline,
-    hasMoreTimeline,
-    isLoadingMoreTimeline,
-    loadMoreTimeline,
-    cases,
-  } = useAppData();
+  const { timeline, hasMoreTimeline, isLoadingMoreTimeline, loadMoreTimeline, cases } =
+    useAppData();
   const { role } = useRole();
   const { colors } = useBaseTheme();
 
@@ -163,7 +153,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                         activeOpacity={0.7}
                         onPress={() => handleEventPress(event)}
                       >
-                        <Card variant="filled" style={styles.fullWidthCard}>
+                        <Card variant="elevated" style={styles.fullWidthCard}>
                           <VStack space="xs">
                             <HStack space="xs" style={styles.metaRow}>
                               <Badge action="warning">
@@ -179,9 +169,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                               <RelativeTime
                                 date={
                                   event.createdAtIso ??
-                                  (event.time
-                                    ? `${event.date} ${event.time}`
-                                    : event.date)
+                                  (event.time ? `${event.date} ${event.time}` : event.date)
                                 }
                                 size="2xs"
                                 subtle
@@ -215,27 +203,21 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
                       activeOpacity={0.7}
                       onPress={() => handleEventPress(event)}
                     >
-                      <Card variant="filled" style={styles.fullWidthCard}>
+                      <Card variant="elevated" style={styles.fullWidthCard}>
                         <VStack space="xs">
                           <HStack space="xs" style={styles.metaRow}>
                             <Badge action={badgeInfo.action}>
                               <IconComponent size={13} color={tagColor} />
-                              <BadgeText action={badgeInfo.action}>
-                                {badgeInfo.label}
-                              </BadgeText>
+                              <BadgeText action={badgeInfo.action}>{badgeInfo.label}</BadgeText>
                             </Badge>
-                            {event.lawyerOnly && (
-                              <LockIcon size={14} color={colors.textTertiary} />
-                            )}
+                            {event.lawyerOnly && <LockIcon size={14} color={colors.textTertiary} />}
                             <Text size="2xs" subtle weight="medium">
                               •
                             </Text>
                             <RelativeTime
                               date={
                                 event.createdAtIso ??
-                                (event.time
-                                  ? `${event.date} ${event.time}`
-                                  : event.date)
+                                (event.time ? `${event.date} ${event.time}` : event.date)
                               }
                               size="2xs"
                               subtle

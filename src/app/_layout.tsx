@@ -18,11 +18,29 @@ function PushNotificationsRegistrar() {
   return null;
 }
 
+const LightNavigationTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    background: BasePalette.light.bg,
+    card: BasePalette.light.card,
+  },
+};
+
+const DarkNavigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: BasePalette.dark.bg,
+    card: BasePalette.dark.card,
+  },
+};
+
 function RootNavigator() {
   const { isDark } = useBaseTheme();
 
   return (
-    <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={isDark ? DarkNavigationTheme : LightNavigationTheme}>
       <Stack
         screenOptions={{
           headerShown: false,

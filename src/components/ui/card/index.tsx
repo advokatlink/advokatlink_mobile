@@ -1,5 +1,5 @@
-import { StyleSheet, View, ViewProps } from "react-native";
 import { getBaseColors } from "@/constants/theme";
+import { StyleSheet, View, ViewProps } from "react-native";
 import { useGluestack } from "../gluestack-ui-provider";
 
 export interface CardProps extends ViewProps {
@@ -7,13 +7,7 @@ export interface CardProps extends ViewProps {
   variant?: "elevated" | "outline" | "ghost" | "filled";
 }
 
-export function Card({
-  size = "md",
-  variant = "filled",
-  style,
-  children,
-  ...props
-}: CardProps) {
+export function Card({ size = "md", variant = "filled", style, children, ...props }: CardProps) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
   const c = getBaseColors(isDark);
@@ -22,26 +16,26 @@ export function Card({
 
   const iosShadow = {
     shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 0 },
     shadowOpacity: isDark ? 0.28 : 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowRadius: 0,
+    elevation: 0,
   };
 
   const variantStyles = {
     elevated: {
       backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.border,
       ...iosShadow,
     },
     outline: {
       backgroundColor: c.card,
       borderColor: c.border,
-      borderWidth: 1,
-      ...iosShadow,
+      // borderWidth: 1,
     },
     filled: {
       backgroundColor: c.card,
-      ...iosShadow,
     },
     ghost: {
       backgroundColor: "transparent",
@@ -50,10 +44,7 @@ export function Card({
   }[variant];
 
   return (
-    <View
-      style={[styles.base, { padding }, variantStyles, style]}
-      {...(props as any)}
-    >
+    <View style={[styles.base, { padding }, variantStyles, style]} {...(props as any)}>
       {children}
     </View>
   );

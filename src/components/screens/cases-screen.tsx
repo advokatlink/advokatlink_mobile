@@ -15,6 +15,7 @@ import { CaseDocFormScreen } from "./cases/case-doc-form-screen";
 import { CaseDocsScreen } from "./cases/case-docs-screen";
 import { CaseHearingsScreen } from "./cases/case-hearings-screen";
 import { CaseInvoicesScreen } from "./cases/case-invoices-screen";
+import { CaseStateHistoryScreen } from "./cases/case-state-history-screen";
 import { CaseTaskDetailScreen } from "./cases/case-task-detail-screen";
 import { CaseTasksScreen } from "./cases/case-tasks-screen";
 import { CasesListScreen } from "./cases/cases-list-screen";
@@ -24,6 +25,7 @@ import { EditCaseNoteScreen } from "./cases/edit-case-note-screen";
 import { EditCaseScreen } from "./cases/edit-case-screen";
 import { EditCaseStateScreen } from "./cases/edit-case-state-screen";
 import { EditCaseTaskScreen } from "./cases/edit-case-task-screen";
+import { EditHearingScreen } from "./cases/edit-hearing-screen";
 import { EditInvoiceScreen } from "./cases/edit-invoice-screen";
 import { HearingDetailScreen } from "./cases/hearing-detail-screen";
 import { InvoiceDetailScreen } from "./cases/invoice-detail-screen";
@@ -117,6 +119,7 @@ export function CasesScreen({
   const [isProposeTaskOpen, setIsProposeTaskOpen] = useState(false);
   const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
   const [isAddHearingOpen, setIsAddHearingOpen] = useState(false);
+  const [isEditHearingOpen, setIsEditHearingOpen] = useState(false);
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
   const [isEditInvoiceOpen, setIsEditInvoiceOpen] = useState(false);
   const [isAddDocOpen, setIsAddDocOpen] = useState(false);
@@ -186,6 +189,8 @@ export function CasesScreen({
     activeFormTitle = "Редагувати посилання";
   } else if (isAddHearingOpen) {
     activeFormTitle = "Нове засідання";
+  } else if (isEditHearingOpen) {
+    activeFormTitle = "Редагувати засідання";
   } else if (isCreateInvoiceOpen) {
     activeFormTitle = "Новий рахунок";
   } else if (isEditInvoiceOpen) {
@@ -263,6 +268,10 @@ export function CasesScreen({
         setIsAddHearingOpen(false);
         return true;
       }
+      if (isEditHearingOpen) {
+        setIsEditHearingOpen(false);
+        return true;
+      }
       if (isCreateInvoiceOpen) {
         setIsCreateInvoiceOpen(false);
         return true;
@@ -310,6 +319,7 @@ export function CasesScreen({
     isAddDocOpen,
     editingDoc,
     isAddHearingOpen,
+    isEditHearingOpen,
     isCreateInvoiceOpen,
     isEditInvoiceOpen,
     isProposeTaskOpen,
@@ -348,7 +358,7 @@ export function CasesScreen({
 
     if (activeCaseSubScreen === "hearings") {
       headerActionRef.current = selectedHearing
-        ? null
+        ? () => setIsEditHearingOpen(true)
         : () => setIsAddHearingOpen(true);
       return;
     }
@@ -466,6 +476,30 @@ export function CasesScreen({
       );
     }
 
+    if (isEditHearingOpen && selectedHearing) {
+      const currentHearing =
+        currentCase.hearings.find((h) => h.id === selectedHearing.id) ??
+        selectedHearing;
+      return (
+        <EditHearingScreen
+          caseId={currentCase.id}
+          hearing={currentHearing}
+          role={role}
+          submitRef={formSubmitRef}
+          onSaved={(updated) => {
+            setSelectedHearing((prev) =>
+              prev ? { ...prev, ...updated } : null
+            );
+            setIsEditHearingOpen(false);
+          }}
+          onDeleted={() => {
+            setIsEditHearingOpen(false);
+            setSelectedHearing(null);
+          }}
+        />
+      );
+    }
+
     if (isCreateInvoiceOpen) {
       return (
         <CreateInvoiceScreen
@@ -554,6 +588,10 @@ export function CasesScreen({
       );
     }
 
+    if (activeCaseSubScreen === "stateHistory") {
+      return <CaseStateHistoryScreen caseItem={currentCase} />;
+    }
+
     if (activeCaseSubScreen === "docs") {
       return (
         <CaseDocsScreen
@@ -566,14 +604,10 @@ export function CasesScreen({
     }
 
     if (selectedHearing) {
-      return (
-        <HearingDetailScreen
-          caseId={currentCase.id}
-          hearing={selectedHearing}
-          role={role}
-          onDeleted={() => setSelectedHearing(null)}
-        />
-      );
+      const currentHearing =
+        currentCase.hearings.find((h) => h.id === selectedHearing.id) ??
+        selectedHearing;
+      return <HearingDetailScreen hearing={currentHearing} />;
     }
 
     if (activeCaseSubScreen === "hearings") {

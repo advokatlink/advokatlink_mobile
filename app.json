@@ -51,6 +51,12 @@
           "color": "#208AEF",
           "defaultChannel": "default"
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Дозвольте «Мій адвокат» додавати судові засідання до календаря телефону."
+        }
       ]
     ],
     "experiments": {

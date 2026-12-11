@@ -13,7 +13,6 @@ import {
 } from "@/components/ui";
 import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/icons";
 import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
-import { BasePalette } from "@/constants/theme";
 import { CaseItem } from "@/data/mock-data";
 import { Scroll } from "lucide-react-native";
 import { useState } from "react";
@@ -42,7 +41,8 @@ export function CasesListScreen({
   role,
   onSelectCase,
 }: CasesListScreenProps) {
-  const { colors } = useBaseTheme();
+  const { isDark, colors } = useBaseTheme();
+  const caseNumberColor = isDark ? "#4DA3FF" : colors.accent;
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
@@ -102,11 +102,11 @@ export function CasesListScreen({
         >
           <VStack space="xs">
             <View style={styles.caseNumberRow}>
-              <Scroll size={14} color={BasePalette.dark.accent} />
+              <Scroll size={14} color={caseNumberColor} />
               <Text
                 size="xs"
                 weight="semibold"
-                style={{ color: BasePalette.dark.accent }}
+                style={{ color: caseNumberColor }}
               >
                 № {c.caseNumber}
               </Text>

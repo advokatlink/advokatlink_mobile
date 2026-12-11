@@ -1,21 +1,18 @@
+import { formatTaskDueDate } from "@/components/screens/tasks/task-card-item";
 import {
-  Badge,
-  BadgeText,
-  ButtonIcon,
-  ButtonText,
   Card,
   EmptyState,
   HStack,
-  SecondaryButton,
   Text,
+  useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { CalendarIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
 import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
-import { toast } from "@/context/toast-context";
 import { CaseItem, HearingItem } from "@/data/mock-data";
+import { Building2, MapPin, Scale, Video } from "lucide-react-native";
 import React from "react";
-import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 interface CaseHearingsScreenProps {
   caseItem: CaseItem;
@@ -26,18 +23,7 @@ export function CaseHearingsScreen({
   caseItem,
   onSelectHearing,
 }: CaseHearingsScreenProps) {
-  const handleSyncToCalendar = () => {
-    const hearingsCount = caseItem.hearings.length;
-    if (hearingsCount === 0) {
-      toast.info("Календар", "У цій справі ще немає засідань для експорту.");
-      return;
-    }
-    toast.info(
-      "Синхронізація з календарем",
-      `Розклад (${hearingsCount} засідань) справи № ${caseItem.caseNumber} успішно експортовано в системний календар телефону!`
-    );
-  };
-
+  const { colors } = useBaseTheme();
   const isEmpty = caseItem.hearings.length === 0;
 
   return (
@@ -53,85 +39,149 @@ export function CaseHearingsScreen({
         />
       ) : (
         <VStack space="sm">
-          <HStack space="xs" style={styles.hearingsHeaderActions}>
-            <SecondaryButton
-              size="xs"
-              style={styles.flex1}
-              onPress={handleSyncToCalendar}
-            >
-              <ButtonIcon as={CalendarIcon} size={14} />
-              <ButtonText>Занести в календар</ButtonText>
-            </SecondaryButton>
-          </HStack>
+          {caseItem.hearings.map((h) => {
+            const isCancelled = h.status === "Скасовано";
+            const isOnline = h.format === "В режимі ВКЗ";
 
-          {caseItem.hearings.map((h) => (
-            <TouchableOpacity
-              key={h.id}
-              activeOpacity={0.7}
-              onPress={() => onSelectHearing(h)}
-            >
-              <Card variant="elevated" style={styles.itemCard}>
-                <VStack space="xs">
-                  <HStack space="2xs" style={styles.alignCenter}>
-                    <Badge
-                      action={
-                        h.status === "Заплановано"
-                          ? "info"
-                          : h.status === "Відбулося"
-                          ? "success"
-                          : h.status === "Перенесено"
-                          ? "warning"
-                          : "muted"
-                      }
-                    >
-                      <BadgeText
-                        action={
-                          h.status === "Заплановано"
-                            ? "info"
-                            : h.status === "Відбулося"
-                            ? "success"
-                            : h.status === "Перенесено"
-                            ? "warning"
-                            : "muted"
-                        }
-                      >
-                        {h.status}
-                      </BadgeText>
-                    </Badge>
-                    <Badge action={h.format === "Очно" ? "muted" : "info"}>
-                      <BadgeText
-                        action={h.format === "Очно" ? "muted" : "info"}
-                      >
-                        {h.format}
-                      </BadgeText>
-                    </Badge>
-                  </HStack>
+            const statusTag =
+              h.status === "Заплановано"
+                ? colors.tags.info
+                : h.status === "Відбулося"
+                ? colors.tags.success
+                : h.status === "Перенесено"
+                ? colors.tags.warning
+                : colors.tags.muted;
 
-                  <Text size="sm" weight="bold" style={styles.mt1}>
-                    {h.hearingType || "Судове засідання"}
-                  </Text>
+            const formatTag = isOnline ? colors.tags.info : colors.tags.muted;
+            const formattedDate = formatTaskDueDate(h.date);
+            const locationText = [h.court, h.room].filter(Boolean).join(" • ");
 
-                  <Text
-                    size="xs"
-                    weight="semibold"
-                    style={{ color: "#2383E2" }}
+            return (
+              <Pressable key={h.id} onPress={() => onSelectHearing(h)}>
+                <Card variant="elevated" style={styles.hearingCard}>
+                  <View
+                    style={[
+                      styles.cardBody,
+                      isCancelled && styles.cancelledContent,
+                    ]}
                   >
-                    {h.date} • {h.time}
-                  </Text>
+                      <HStack style={styles.topRow}>
+                        <View
+                          style={[
+                            styles.pillBadge,
+                            { backgroundColor: statusTag.bg },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.statusDot,
+                              { backgroundColor: statusTag.text },
+                            ]}
+                          />
+                          <Text
+                            size="xs"
+                            weight="semibold"
+                            numberOfLines={1}
+                            style={{ color: statusTag.text }}
+                          >
+                            {h.status}
+                          </Text>
+                        </View>
 
-                  <Text size="xs" subtle>
-                    {h.court} • {h.room}
-                  </Text>
+                        <View
+                          style={[
+                            styles.pillBadge,
+                            { backgroundColor: formatTag.bg },
+                          ]}
+                        >
+                          {isOnline ? (
+                            <Video size={12} color={formatTag.text} />
+                          ) : (
+                            <Building2 size={12} color={formatTag.text} />
+                          )}
+                          <Text
+                            size="xs"
+                            weight="semibold"
+                            numberOfLines={1}
+                            style={{ color: formatTag.text }}
+                          >
+                            {isOnline ? "ВКЗ" : "Очно"}
+                          </Text>
+                        </View>
+                      </HStack>
 
-                  {Boolean(h.judge) && (
-                    <Text size="2xs" subtle>
-                      Склад суду: {h.judge}
-                    </Text>
-                  )}
-                </VStack>
-              </Card>
-            </TouchableOpacity>
-          ))}
+                      <Text
+                        size="md"
+                        weight="semibold"
+                        numberOfLines={2}
+                        style={styles.hearingTitle}
+                      >
+                        {h.hearingType || "Судове засідання"}
+                      </Text>
+
+                      <HStack space="md" style={styles.scheduleRow}>
+                        <HStack space="2xs" style={styles.metaItem}>
+                          <CalendarIcon size={13} color={colors.accent} />
+                          <Text size="xs" weight="semibold">
+                            {formattedDate}
+                          </Text>
+                        </HStack>
+
+                        {Boolean(h.time) && (
+                          <HStack space="2xs" style={styles.metaItem}>
+                            <ClockIcon size={13} color={colors.accent} />
+                            <Text
+                              size="xs"
+                              weight="semibold"
+                              style={{ color: colors.accent }}
+                            >
+                              {h.time}
+                            </Text>
+                          </HStack>
+                        )}
+                      </HStack>
+
+                      <View
+                        style={[
+                          styles.divider,
+                          { backgroundColor: colors.border },
+                        ]}
+                      />
+
+                      <VStack space="2xs">
+                        {Boolean(locationText) && (
+                          <HStack space="2xs" style={styles.metaItem}>
+                            <MapPin size={13} color={colors.textTertiary} />
+                            <Text
+                              size="xs"
+                              subtle
+                              numberOfLines={1}
+                              style={styles.flex1}
+                            >
+                              {locationText}
+                            </Text>
+                          </HStack>
+                        )}
+
+                        {Boolean(h.judge) && (
+                          <HStack space="2xs" style={styles.metaItem}>
+                            <Scale size={13} color={colors.textTertiary} />
+                            <Text
+                              size="xs"
+                              subtle
+                              numberOfLines={1}
+                              style={styles.flex1}
+                            >
+                              {h.judge}
+                            </Text>
+                          </HStack>
+                        )}
+                      </VStack>
+                  </View>
+                </Card>
+              </Pressable>
+            );
+          })}
         </VStack>
       )}
     </ScrollView>
@@ -147,25 +197,52 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
   },
-  hearingsHeaderActions: {
-    marginBottom: 10,
+  hearingCard: {
+    padding: 0,
+    overflow: "hidden",
+    width: "100%",
+  },
+  cancelledContent: {
+    opacity: 0.65,
+  },
+  cardBody: {
+    padding: 14,
+    gap: 10,
+  },
+  topRow: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  pillBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderCurve: "continuous",
+    gap: 5,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  hearingTitle: {
+    lineHeight: 20,
+  },
+  scheduleRow: {
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+  metaItem: {
+    alignItems: "center",
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    width: "100%",
   },
   flex1: {
     flex: 1,
-  },
-  subScreenCard: {
-    padding: 16,
-    marginTop: 8,
-  },
-  itemCard: {
-    padding: 16,
-    width: "100%",
-  },
-  alignCenter: {
-    alignItems: "center",
-    gap: 6,
-  },
-  mt1: {
-    marginTop: 4,
   },
 });

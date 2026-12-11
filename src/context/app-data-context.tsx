@@ -7,6 +7,7 @@ import {
   CaseClientSummary,
   CaseItem,
   CaseNote,
+  CaseStateHistoryEntry,
   CaseStatus,
   ClientContact,
   DEFAULT_SERVICE_CATEGORIES,
@@ -32,6 +33,7 @@ import {
   HEARING_FORMAT_TO_DB,
   HEARING_STATUS_TO_DB,
   INVOICE_STATUS_TO_DB,
+  mapCaseStateHistoryRow,
   mapDocumentRow,
   mapHearingRow,
   mapInvoiceRow,
@@ -85,6 +87,11 @@ interface AppDataContextType {
   isLoadingData: boolean;
   refreshAll: () => Promise<void>;
   updateCasePublicState: (caseId: string, newState: string) => void;
+  updateCaseStateHistoryEntry: (
+    caseId: string,
+    entryId: string,
+    newText: string
+  ) => void;
   updateInternalNotes: (caseId: string, newNotes: string) => void;
   addNoteToCase: (caseId: string, noteText: string) => void;
   updateNoteInCase: (caseId: string, noteId: string, newText: string) => void;
@@ -264,6 +271,7 @@ async function fetchWorkspaceSnapshot(
     casesRes,
     closedCasesRes,
     caseClientsRes,
+    stateHistoryRes,
     notesRes,
     docsRes,
     hearingsRes,
@@ -306,6 +314,11 @@ async function fetchWorkspaceSnapshot(
       .from("case_clients")
       .select("*")
       .eq("workspace_id", workspaceId),
+    supabase
+      .from("case_state_history")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false }),
     role === "lawyer"
       ? supabase
           .from("case_notes")
@@ -363,6 +376,7 @@ async function fetchWorkspaceSnapshot(
   const privateLabelRows = privateLabelsRes.data ?? [];
   const caseRows = casesRes.data ?? [];
   const caseClientRows = caseClientsRes.data ?? [];
+  const stateHistoryRows = stateHistoryRes.data ?? [];
   const noteRows = notesRes.data ?? [];
   const docRows = docsRes.data ?? [];
   const hearingRows = hearingsRes.data ?? [];
@@ -388,6 +402,13 @@ async function fetchWorkspaceSnapshot(
   );
 
   // Group child entities by case_id
+  const stateHistoryByCase = new Map<string, CaseStateHistoryEntry[]>();
+  for (const h of stateHistoryRows) {
+    const arr = stateHistoryByCase.get(h.case_id) ?? [];
+    arr.push(mapCaseStateHistoryRow(h));
+    stateHistoryByCase.set(h.case_id, arr);
+  }
+
   const notesByCase = new Map<string, CaseNote[]>();
   for (const n of noteRows) {
     const arr = notesByCase.get(n.case_id) ?? [];
@@ -471,6 +492,7 @@ async function fetchWorkspaceSnapshot(
       currentPublicState: c.public_case_state,
       stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
       stateUpdatedAtIso: c.public_state_updated_at,
+      stateHistory: stateHistoryByCase.get(c.id) ?? [],
       internalNotes: notes.map((n) => n.text).join("\n"),
       notes,
       hearings: hearingsByCase.get(c.id) ?? [],
@@ -577,6 +599,7 @@ async function fetchArchivedCases(
     profilesRes,
     privateLabelsRes,
     caseClientsRes,
+    stateHistoryRes,
     notesRes,
     docsRes,
     hearingsRes,
@@ -598,6 +621,12 @@ async function fetchArchivedCases(
       .select("*")
       .eq("workspace_id", workspaceId)
       .in("case_id", caseIds),
+    supabase
+      .from("case_state_history")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .in("case_id", caseIds)
+      .order("created_at", { ascending: false }),
       role === "lawyer"
         ? supabase
             .from("case_notes")
@@ -693,6 +722,13 @@ async function fetchArchivedCases(
     caseClientIdsByCase.set(cc.case_id, arr);
   }
 
+  const stateHistoryByCase = new Map<string, CaseStateHistoryEntry[]>();
+  for (const h of stateHistoryRes.data ?? []) {
+    const arr = stateHistoryByCase.get(h.case_id) ?? [];
+    arr.push(mapCaseStateHistoryRow(h));
+    stateHistoryByCase.set(h.case_id, arr);
+  }
+
   return closedCases.map((c) => {
     const notes = notesByCase.get(c.id) ?? [];
     const clientInfo = buildCaseClients(
@@ -711,6 +747,7 @@ async function fetchArchivedCases(
       currentPublicState: c.public_case_state,
       stateUpdatedAt: formatIsoDateTime(c.public_state_updated_at),
       stateUpdatedAtIso: c.public_state_updated_at,
+      stateHistory: stateHistoryByCase.get(c.id) ?? [],
       internalNotes: notes.map((n) => n.text).join("\n"),
       notes,
       hearings: hearingsByCase.get(c.id) ?? [],
@@ -840,6 +877,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           event: "INSERT",
           schema: "public",
           table: "timeline_events",
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        () => invalidateWorkspace()
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "case_state_history",
           filter: `workspace_id=eq.${workspaceId}`,
         },
         () => invalidateWorkspace()
@@ -1041,16 +1088,37 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const nowStr = `${now.toISOString().split("T")[0]} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const nowIso = now.toISOString();
     setDemoCases((prev) =>
-      prev.map((c) =>
-        c.id === caseId
-          ? {
-              ...c,
-              currentPublicState: newState,
-              stateUpdatedAt: nowStr,
-              stateUpdatedAtIso: nowIso,
-            }
-          : c
-      )
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        const existingHistory =
+          c.stateHistory && c.stateHistory.length > 0
+            ? c.stateHistory
+            : c.currentPublicState.trim()
+              ? [
+                  {
+                    id: `state-init-${c.id}`,
+                    text: c.currentPublicState,
+                    createdAt: c.stateUpdatedAt,
+                    createdAtIso: c.stateUpdatedAtIso ?? nowIso,
+                  },
+                ]
+              : [];
+        return {
+          ...c,
+          currentPublicState: newState,
+          stateUpdatedAt: nowStr,
+          stateUpdatedAtIso: nowIso,
+          stateHistory: [
+            {
+              id: `state-${Date.now()}`,
+              text: newState,
+              createdAt: nowStr,
+              createdAtIso: nowIso,
+            },
+            ...existingHistory,
+          ],
+        };
+      })
     );
     const targetCase = demoCases.find((c) => c.id === caseId);
     addDemoTimelineEvent({
@@ -1060,6 +1128,67 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       caseId,
       clientId: targetCase?.clientId,
     });
+  };
+
+  const updateCaseStateHistoryEntry = (
+    caseId: string,
+    entryId: string,
+    newText: string
+  ) => {
+    const trimmed = newText.trim();
+    if (!trimmed) return;
+
+    if (isLiveMode) {
+      void supabase
+        .from("case_state_history")
+        .update({ state_text: trimmed })
+        .eq("id", entryId)
+        .eq("case_id", caseId)
+        .then(({ error }) => {
+          if (!handleDbError("updateCaseStateHistoryEntry", error)) {
+            invalidateWorkspace();
+          }
+        });
+      return;
+    }
+
+    const now = new Date();
+    const nowStr = `${now.toISOString().split("T")[0]} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const nowIso = now.toISOString();
+    setDemoCases((prev) =>
+      prev.map((c) => {
+        if (c.id !== caseId) return c;
+        const currentList =
+          c.stateHistory && c.stateHistory.length > 0
+            ? c.stateHistory
+            : c.currentPublicState.trim()
+              ? [
+                  {
+                    id: `current-${c.id}`,
+                    text: c.currentPublicState,
+                    createdAt: c.stateUpdatedAt,
+                    createdAtIso: c.stateUpdatedAtIso ?? nowIso,
+                  },
+                ]
+              : [];
+        const updatedList = currentList.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                text: trimmed,
+                updatedAt: nowStr,
+                updatedAtIso: nowIso,
+              }
+            : entry
+        );
+        const isLatest = updatedList[0]?.id === entryId;
+        return {
+          ...c,
+          currentPublicState: isLatest ? trimmed : c.currentPublicState,
+          stateHistory: updatedList,
+        };
+      })
+    );
   };
 
   const addNoteToCase = (caseId: string, noteText: string) => {
@@ -1286,6 +1415,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
       stateUpdatedAt: nowStr,
       stateUpdatedAtIso: nowIso,
+      stateHistory: [
+        {
+          id: `state-${Date.now()}`,
+          text: "Справу зареєстровано в системі, розпочато підготовку процесуальних документів.",
+          createdAt: nowStr,
+          createdAtIso: nowIso,
+        },
+      ],
       internalNotes: "",
       notes: [],
       hearings: [],
@@ -2426,6 +2563,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         isLoadingData,
         refreshAll,
         updateCasePublicState,
+        updateCaseStateHistoryEntry,
         updateInternalNotes,
         addNoteToCase,
         updateNoteInCase,
