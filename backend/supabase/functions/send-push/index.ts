@@ -16,6 +16,42 @@ interface WebhookPayload {
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
+async function getCaseClientIds(
+  admin: ReturnType<typeof createAdminClient>,
+  workspaceId: string,
+  caseId: string,
+  fallbackClientId?: string
+): Promise<string[]> {
+  const ids = new Set<string>();
+  if (fallbackClientId) ids.add(fallbackClientId);
+
+  if (caseId) {
+    const [{ data: ccRows }, { data: caseRow }] = await Promise.all([
+      admin
+        .from("case_clients")
+        .select("client_id")
+        .eq("workspace_id", workspaceId)
+        .eq("case_id", caseId),
+      fallbackClientId
+        ? Promise.resolve({ data: null })
+        : admin
+            .from("cases")
+            .select("client_id")
+            .eq("id", caseId)
+            .maybeSingle(),
+    ]);
+
+    for (const row of ccRows ?? []) {
+      if (row.client_id) ids.add(String(row.client_id));
+    }
+    if (caseRow?.client_id) {
+      ids.add(String(caseRow.client_id));
+    }
+  }
+
+  return Array.from(ids);
+}
+
 async function sendExpoPush(
   tokens: string[],
   title: string,
@@ -112,23 +148,30 @@ Deno.serve(async (req: Request) => {
       type === "UPDATE" &&
       record.public_case_state !== old_record?.public_case_state
     ) {
-      recipientUserIds = [String(record.client_id ?? "")];
+      recipientUserIds = await getCaseClientIds(
+        admin,
+        workspaceId,
+        String(record.id ?? ""),
+        record.client_id ? String(record.client_id) : undefined
+      );
       body = "Оновлено стан вашої справи";
       pushType = "case_state";
     } else if (table === "hearings") {
-      const { data: caseRow } = await admin
-        .from("cases")
-        .select("client_id")
-        .eq("id", String(record.case_id ?? ""))
-        .maybeSingle();
-      if (caseRow?.client_id) {
-        recipientUserIds = [caseRow.client_id];
+      recipientUserIds = await getCaseClientIds(
+        admin,
+        workspaceId,
+        String(record.case_id ?? "")
+      );
+      if (recipientUserIds.length > 0) {
         body = "Оновлення у розкладі засідань";
         pushType = "hearing";
       }
     } else if (table === "tasks" && type === "INSERT") {
       if (record.visibility === "internal") {
         return jsonResponse({ skipped: "internal task" });
+      }
+      if (record.status === "draft") {
+        return jsonResponse({ skipped: "draft task" });
       }
       if (record.proposed_by_client) {
         const { data: lawyers } = await admin
@@ -145,6 +188,24 @@ Deno.serve(async (req: Request) => {
         body = "Додано нове завдання у кабінеті";
         pushType = "task";
       }
+    } else if (
+      table === "tasks" &&
+      type === "UPDATE" &&
+      old_record?.status === "draft" &&
+      record.status === "pending_approval"
+    ) {
+      if (record.visibility === "internal") {
+        return jsonResponse({ skipped: "internal task" });
+      }
+      const { data: lawyers } = await admin
+        .from("workspace_members")
+        .select("user_id")
+        .eq("workspace_id", workspaceId)
+        .eq("role", "lawyer")
+        .eq("is_active", true);
+      recipientUserIds = (lawyers ?? []).map((l) => l.user_id);
+      body = "Нова пропозиція завдання від клієнта";
+      pushType = "task_proposal";
     } else if (table === "invoices") {
       if (record.status === "draft") return jsonResponse({ skipped: "draft invoice" });
       recipientUserIds = [String(record.client_id ?? "")];
@@ -161,7 +222,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ skipped: "unhandled event" });
     }
 
-    recipientUserIds = recipientUserIds.filter(Boolean);
+    recipientUserIds = Array.from(new Set(recipientUserIds.filter(Boolean)));
     if (recipientUserIds.length === 0) {
       return jsonResponse({ skipped: "no recipients" });
     }

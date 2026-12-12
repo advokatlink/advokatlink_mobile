@@ -1,6 +1,7 @@
 import { createAdminClient } from "../_shared/supabase-admin.ts";
 import { AuthError, requireSuperAdmin } from "../_shared/auth-guard.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
+import { ensureAuthUser } from "../_shared/otp.ts";
 import {
   issuePasswordResetToken,
   resolveResetBaseUrl,
@@ -8,20 +9,36 @@ import {
 } from "../_shared/password-reset.ts";
 
 interface ManageUserPayload {
-  user_id: string;
+  user_id?: string;
   action:
+    | "create_user"
     | "suspend"
     | "restore"
     | "delete"
     | "change_email"
     | "reset_password"
-    | "edit_user";
+    | "edit_user"
+    | "grant_admin"
+    | "revoke_admin";
+  email?: string;
   new_email?: string;
   full_name?: string;
   reset_base_url?: string;
 }
 
 const ADMIN_RESET_TTL_MINUTES = 60;
+
+const VALID_ACTIONS = [
+  "create_user",
+  "suspend",
+  "restore",
+  "delete",
+  "change_email",
+  "reset_password",
+  "edit_user",
+  "grant_admin",
+  "revoke_admin",
+] as const;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -36,31 +53,116 @@ Deno.serve(async (req: Request) => {
     const actor = await requireSuperAdmin(req, admin);
 
     const body = (await req.json()) as Partial<ManageUserPayload>;
-    const targetUserId = body.user_id?.trim();
     const action = body.action;
 
-    if (
-      !targetUserId ||
-      !action ||
-      ![
-        "suspend",
-        "restore",
-        "delete",
-        "change_email",
-        "reset_password",
-        "edit_user",
-      ].includes(action)
-    ) {
+    if (!action || !VALID_ACTIONS.includes(action)) {
       return errorResponse(
-        "user_id and valid action ('suspend' | 'restore' | 'delete' | 'change_email' | 'reset_password' | 'edit_user') are required",
+        `Valid action (${VALID_ACTIONS.join(" | ")}) is required`,
         400
       );
+    }
+
+    // ------------------------------------------------------------------------
+    // 0. CREATE UNASSIGNED USER (no workspace, sends one-time password link)
+    // ------------------------------------------------------------------------
+    if (action === "create_user") {
+      const normalizedEmail = body.email?.trim().toLowerCase() ?? "";
+      if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        return errorResponse("Введіть коректну адресу email.", 400);
+      }
+
+      const { data: existingProfile } = await admin
+        .from("profiles")
+        .select("id")
+        .ilike("email", normalizedEmail)
+        .maybeSingle();
+
+      if (existingProfile) {
+        return errorResponse("Користувач із таким email вже існує.", 409);
+      }
+
+      const fullName =
+        body.full_name?.trim() || normalizedEmail.split("@")[0] || "Користувач";
+
+      const { userId } = await ensureAuthUser(admin, normalizedEmail, fullName);
+
+      const { error: profErr } = await admin.from("profiles").upsert(
+        {
+          id: userId,
+          email: normalizedEmail,
+          full_name: fullName,
+          is_active: true,
+          is_super_admin: false,
+          is_system_admin: false,
+          needs_password_setup: true,
+        },
+        { onConflict: "id" }
+      );
+
+      if (profErr) {
+        return errorResponse(
+          `Не вдалося створити профіль користувача: ${profErr.message}`,
+          500
+        );
+      }
+
+      const resetBaseUrl = resolveResetBaseUrl(true, body.reset_base_url);
+      let emailSent = false;
+      let emailError: string | null = null;
+      let resetUrl: string | undefined = undefined;
+      let expiresAt: string | undefined = undefined;
+
+      if (resetBaseUrl) {
+        const tokenRes = await issuePasswordResetToken(admin, {
+          userId,
+          createdBy: actor.user.id,
+          ttlMinutes: ADMIN_RESET_TTL_MINUTES,
+        });
+        expiresAt = tokenRes.expiresAt;
+        const builtUrl = `${resetBaseUrl}?token=${encodeURIComponent(tokenRes.rawToken)}`;
+        const emailRes = await sendPasswordResetEmail({
+          to: normalizedEmail,
+          fullName,
+          resetUrl: builtUrl,
+          ttlMinutes: ADMIN_RESET_TTL_MINUTES,
+          initiatedByAdmin: true,
+        });
+        emailSent = emailRes.sent;
+        emailError = emailRes.error ?? null;
+        if (!emailSent) {
+          resetUrl = builtUrl;
+        }
+      } else {
+        emailError = "Не налаштовано PASSWORD_RESET_BASE_URL.";
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          user: {
+            id: userId,
+            email: normalizedEmail,
+            full_name: fullName,
+          },
+          email_sent: emailSent,
+          email_error: emailError,
+          expires_at: expiresAt,
+          reset_url: resetUrl,
+        },
+        201
+      );
+    }
+
+    // All remaining actions require target user_id
+    const targetUserId = body.user_id?.trim();
+    if (!targetUserId) {
+      return errorResponse("user_id обов'язковий для цієї дії.", 400);
     }
 
     const { data: targetProfile, error: profileFetchErr } = await admin
       .from("profiles")
       .select(
-        "id, email, full_name, is_super_admin, is_active, deleted_at, needs_password_setup"
+        "id, email, full_name, is_super_admin, is_system_admin, is_active, deleted_at, needs_password_setup"
       )
       .eq("id", targetUserId)
       .maybeSingle();
@@ -75,12 +177,109 @@ Deno.serve(async (req: Request) => {
       return errorResponse("Користувача не знайдено.", 404);
     }
 
+    // System administrators are hidden and protected from any actions by other accounts
+    if (targetProfile.is_system_admin && targetUserId !== actor.user.id) {
+      return errorResponse("Користувача не знайдено.", 404);
+    }
+
     // ------------------------------------------------------------------------
-    // 1. SUSPEND USER
+    // 1. GRANT ADMINISTRATOR RIGHTS (only for unassigned active users)
+    // ------------------------------------------------------------------------
+    if (action === "grant_admin") {
+      if (!targetProfile.is_active || targetProfile.deleted_at) {
+        return errorResponse(
+          "Неможливо надати права адміністратора деактивованому користувачу.",
+          400
+        );
+      }
+      if (targetProfile.is_super_admin || targetProfile.is_system_admin) {
+        return errorResponse("Користувач вже має права адміністратора.", 409);
+      }
+
+      const { data: activeMemberships, error: memCheckErr } = await admin
+        .from("workspace_members")
+        .select("id")
+        .eq("user_id", targetUserId)
+        .eq("is_active", true)
+        .limit(1);
+
+      if (memCheckErr) {
+        return errorResponse(
+          `Не вдалося перевірити участь у просторах: ${memCheckErr.message}`,
+          500
+        );
+      }
+      if (activeMemberships && activeMemberships.length > 0) {
+        return errorResponse(
+          "Права адміністратора можна надати лише незакріпленому користувачу без ролі у робочих просторах.",
+          409
+        );
+      }
+
+      const { error: grantErr } = await admin
+        .from("profiles")
+        .update({ is_super_admin: true })
+        .eq("id", targetUserId);
+
+      if (grantErr) {
+        return errorResponse(
+          `Не вдалося надати права адміністратора: ${grantErr.message}`,
+          500
+        );
+      }
+
+      return jsonResponse({
+        ok: true,
+        user_id: targetUserId,
+        is_super_admin: true,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. REVOKE ADMINISTRATOR RIGHTS (System Administrator ONLY)
+    // ------------------------------------------------------------------------
+    if (action === "revoke_admin") {
+      if (!actor.profile.is_system_admin) {
+        return errorResponse(
+          "Лише системний адміністратор може знімати права адміністратора.",
+          403
+        );
+      }
+      if (targetUserId === actor.user.id || targetProfile.is_system_admin) {
+        return errorResponse(
+          "Неможливо зняти права з системного адміністратора.",
+          400
+        );
+      }
+      if (!targetProfile.is_super_admin) {
+        return errorResponse("Користувач не має прав адміністратора.", 400);
+      }
+
+      const { error: revokeErr } = await admin
+        .from("profiles")
+        .update({ is_super_admin: false })
+        .eq("id", targetUserId);
+
+      if (revokeErr) {
+        return errorResponse(
+          `Не вдалося зняти права адміністратора: ${revokeErr.message}`,
+          500
+        );
+      }
+
+      return jsonResponse({
+        ok: true,
+        user_id: targetUserId,
+        is_super_admin: false,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. SUSPEND USER
     // ------------------------------------------------------------------------
     if (action === "suspend") {
       if (targetUserId === actor.user.id) {
-        return errorResponse("Неможливо призупинити власний акаунт Super Admin.", 400);
+        return errorResponse("Неможливо призупинити власний акаунт адміністратора.", 400);
       }
 
       const nowIso = new Date().toISOString();
@@ -114,7 +313,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // 2. RESTORE USER
+    // 4. RESTORE USER
     // ------------------------------------------------------------------------
     if (action === "restore") {
       const { error: updErr } = await admin
@@ -138,11 +337,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // 3. DELETE USER
+    // 5. DELETE USER
     // ------------------------------------------------------------------------
     if (action === "delete") {
       if (targetUserId === actor.user.id) {
-        return errorResponse("Неможливо видалити власний акаунт Super Admin.", 400);
+        return errorResponse("Неможливо видалити власний акаунт адміністратора.", 400);
       }
 
       const { data: deleted, error: rpcErr } = await admin.rpc("admin_delete_user", {
@@ -153,7 +352,7 @@ Deno.serve(async (req: Request) => {
         if (rpcErr.message.includes("USER_OWNS_WORKSPACE:")) {
           const wsTitle = rpcErr.message.split("USER_OWNS_WORKSPACE:")[1]?.trim() ?? "";
           return errorResponse(
-            `Користувач є єдиним власником воркспейсу «${wsTitle}». Спочатку видаліть цей воркспейс або додайте іншого адвоката.`,
+            `Користувач є єдиним власником робочого простору «${wsTitle}». Спочатку видаліть цей робочий простір або додайте іншого адвоката.`,
             409
           );
         }
@@ -176,7 +375,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // 4. CHANGE EMAIL
+    // 6. CHANGE EMAIL
     // ------------------------------------------------------------------------
     if (action === "change_email") {
       const normalizedEmail = body.new_email?.trim().toLowerCase() ?? "";
@@ -224,14 +423,12 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      // Keep pending invites in sync with the updated email
       await admin
         .from("workspace_invites")
         .update({ client_email: normalizedEmail })
         .ilike("client_email", targetProfile.email)
         .eq("status", "pending");
 
-      // Revoke any old password reset links sent to the previous email
       await admin
         .from("password_reset_tokens")
         .update({ revoked_at: new Date().toISOString() })
@@ -247,7 +444,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // ------------------------------------------------------------------------
-    // 5. INITIATE PASSWORD RESET FOR USER
+    // 7. INITIATE PASSWORD RESET FOR USER
     // ------------------------------------------------------------------------
     if (action === "reset_password") {
       if (!targetProfile.is_active || targetProfile.deleted_at) {
@@ -287,13 +484,12 @@ Deno.serve(async (req: Request) => {
         email_sent: emailRes.sent,
         email_error: emailRes.error ?? null,
         expires_at: expiresAt,
-        // Returned to authenticated Super Admin only as fallback if SMTP/Resend isn't configured for domain yet
         reset_url: emailRes.sent ? undefined : resetUrl,
       });
     }
 
     // ------------------------------------------------------------------------
-    // 6. EDIT USER (FULL NAME & EMAIL)
+    // 8. EDIT USER (FULL NAME & EMAIL)
     // ------------------------------------------------------------------------
     if (action === "edit_user") {
       const nextName =
@@ -331,7 +527,6 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // Update Supabase Auth (email and/or user_metadata.full_name)
       const authPatch: {
         email?: string;
         email_confirm?: boolean;
@@ -369,7 +564,6 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // Update profiles table
       const profilePatch: Record<string, unknown> = {};
       if (nextName !== undefined) {
         profilePatch.full_name = nextName;
@@ -391,7 +585,6 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      // Keep pending invites in sync and revoke old reset tokens if email changed
       if (emailChanged && nextEmail) {
         await admin
           .from("workspace_invites")

@@ -7,6 +7,7 @@ export interface AuthenticatedContext {
     email: string;
     full_name: string;
     is_super_admin: boolean;
+    is_system_admin: boolean;
     is_active: boolean;
   };
 }
@@ -36,7 +37,7 @@ export async function requireAuthenticatedUser(
 
   const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("id, email, full_name, is_super_admin, is_active")
+    .select("id, email, full_name, is_super_admin, is_system_admin, is_active")
     .eq("id", userData.user.id)
     .maybeSingle();
 
@@ -55,8 +56,8 @@ export async function requireSuperAdmin(
   admin: SupabaseClient
 ): Promise<AuthenticatedContext> {
   const ctx = await requireAuthenticatedUser(req, admin);
-  if (!ctx.profile.is_super_admin) {
-    throw new AuthError("Super admin privileges required", 403);
+  if (!ctx.profile.is_super_admin && !ctx.profile.is_system_admin) {
+    throw new AuthError("Потрібні права адміністратора", 403);
   }
   return ctx;
 }

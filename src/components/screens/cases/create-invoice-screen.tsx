@@ -36,10 +36,8 @@ export function CreateInvoiceScreen({
   const [selectedClientId, setSelectedClientId] = useState<string>(
     caseClients[0]?.id ?? "",
   );
-  const [amount, setAmount] = useState("12000");
-  const [serviceTitle, setServiceTitle] = useState(
-    "Представництво інтересів у суді",
-  );
+  const [amount, setAmount] = useState("");
+  const [serviceTitle, setServiceTitle] = useState("");
   const [dueDate, setDueDate] = useState(() => getLocalTodayStr());
 
   // undefined = auto-use defaultTemplate, null = "Без шаблону", string = chosen template id
