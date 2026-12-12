@@ -166,7 +166,7 @@ export function ClientsListScreen({
         />
       )}
 
-      <VStack space="sm">
+      <VStack space="sm" style={isEmpty ? styles.emptyVStack : undefined}>
         {isEmpty ? (
           <EmptyState
             image={EMPTY_STATE_IMAGES.clients}
@@ -174,7 +174,7 @@ export function ClientsListScreen({
             description="Додайте першого клієнта, щоб вести справи, обмінюватися повідомленнями та виставляти рахунки."
           />
         ) : filteredClients.length === 0 ? (
-          blockedClients.length > 0 ? (
+          filteredBlockedClients.length > 0 ? (
             <Card variant="elevated">
               <Text size="sm" subtle style={styles.emptyCardText}>
                 {searchQuery.trim()
@@ -194,7 +194,7 @@ export function ClientsListScreen({
           filteredClients.map(renderClientCard)
         )}
 
-        {blockedClients.length > 0 && (
+        {filteredBlockedClients.length > 0 && (
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => setIsBlockedOpen((prev) => !prev)}
@@ -203,8 +203,8 @@ export function ClientsListScreen({
             <HStack space="xs" style={styles.restrictedToggleInner}>
               <Text size="sm" subtle weight="medium">
                 {isBlockedOpen
-                  ? `Сховати з обмеженим доступом (${blockedClients.length})`
-                  : `Показати з обмеженим доступом (${blockedClients.length})`}
+                  ? `Сховати з обмеженим доступом (${filteredBlockedClients.length})`
+                  : `Показати з обмеженим доступом (${filteredBlockedClients.length})`}
               </Text>
               {isBlockedOpen ? (
                 <ChevronUpIcon size={16} color={colors.textSecondary} />
@@ -215,17 +215,9 @@ export function ClientsListScreen({
           </TouchableOpacity>
         )}
 
-        {isBlockedOpen && blockedClients.length > 0 && (
+        {isBlockedOpen && filteredBlockedClients.length > 0 && (
           <VStack space="sm">
-            {filteredBlockedClients.length === 0 ? (
-              <Card variant="elevated">
-                <Text size="sm" subtle style={styles.emptyCardText}>
-                  Клієнтів з обмеженим доступом за цими критеріями не знайдено.
-                </Text>
-              </Card>
-            ) : (
-              filteredBlockedClients.map(renderClientCard)
-            )}
+            {filteredBlockedClients.map(renderClientCard)}
           </VStack>
         )}
       </VStack>
@@ -241,6 +233,9 @@ const styles = StyleSheet.create({
   emptyContainer: {
     flexGrow: 1,
     justifyContent: "center",
+  },
+  emptyVStack: {
+    flexGrow: 1,
   },
   searchBar: {
     marginBottom: 14,

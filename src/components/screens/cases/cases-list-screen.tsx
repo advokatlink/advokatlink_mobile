@@ -27,6 +27,7 @@ import {
 interface CasesListScreenProps {
   cases: CaseItem[];
   archivedCases: CaseItem[];
+  archivedCasesCount: number;
   isLoadingArchive: boolean;
   onLoadArchivedCases: () => Promise<void>;
   role: "lawyer" | "client" | null;
@@ -36,6 +37,7 @@ interface CasesListScreenProps {
 export function CasesListScreen({
   cases,
   archivedCases,
+  archivedCasesCount,
   isLoadingArchive,
   onLoadArchivedCases,
   role,
@@ -173,8 +175,14 @@ export function CasesListScreen({
     );
   };
 
+  const hasArchivedCases =
+    archivedCasesCount > 0 &&
+    (archivedCases.length === 0 || closedCases.length > 0);
+  const showArchiveSection =
+    isArchiveOpen && (isLoadingArchive || hasArchivedCases);
+
   const isFullyEmpty =
-    openCases.length === 0 && !searchQuery.trim() && !isArchiveOpen;
+    openCases.length === 0 && !searchQuery.trim() && !showArchiveSection;
 
   return (
     <ScrollView
@@ -185,7 +193,7 @@ export function CasesListScreen({
         isFullyEmpty && styles.emptyContainer,
       ]}
     >
-      {cases.length > 0 && (
+      {(cases.length > 0 || showArchiveSection || Boolean(searchQuery.trim())) && (
         <SearchInputBar
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -194,7 +202,7 @@ export function CasesListScreen({
         />
       )}
 
-      <VStack space="md">
+      <VStack space="md" style={isFullyEmpty ? styles.emptyVStack : undefined}>
         {openCases.length === 0 ? (
           searchQuery.trim() ? (
             <Card variant="elevated">
@@ -221,44 +229,30 @@ export function CasesListScreen({
           openCases.map(renderCaseCard)
         )}
 
-        <TouchableOpacity
-          activeOpacity={0.7}
-          disabled={isLoadingArchive}
-          onPress={handleToggleArchive}
-          style={styles.archiveToggleRow}
-        >
-          <HStack space="xs" style={styles.archiveToggleInner}>
-            <Text size="sm" subtle weight="medium">
-              {isArchiveOpen ? "Сховати неактивні" : "Показати неактивні"}
-            </Text>
-            {isLoadingArchive ? (
-              <ActivityIndicator size="small" color={colors.textSecondary} />
-            ) : isArchiveOpen ? (
-              <ChevronUpIcon size={16} color={colors.textSecondary} />
-            ) : (
-              <ChevronDownIcon size={16} color={colors.textSecondary} />
-            )}
-          </HStack>
-        </TouchableOpacity>
+        {hasArchivedCases && (
+          <TouchableOpacity
+            activeOpacity={0.7}
+            disabled={isLoadingArchive}
+            onPress={handleToggleArchive}
+            style={styles.archiveToggleRow}
+          >
+            <HStack space="xs" style={styles.archiveToggleInner}>
+              <Text size="sm" subtle weight="medium">
+                {isArchiveOpen ? "Сховати неактивні" : "Показати неактивні"}
+              </Text>
+              {isLoadingArchive ? (
+                <ActivityIndicator size="small" color={colors.textSecondary} />
+              ) : isArchiveOpen ? (
+                <ChevronUpIcon size={16} color={colors.textSecondary} />
+              ) : (
+                <ChevronDownIcon size={16} color={colors.textSecondary} />
+              )}
+            </HStack>
+          </TouchableOpacity>
+        )}
 
-        {isArchiveOpen && (
-          <VStack space="md">
-            {!isLoadingArchive && closedCases.length === 0 ? (
-              <Card variant="elevated">
-                <Text
-                  size="sm"
-                  subtle
-                  style={{ textAlign: "center", paddingVertical: 12 }}
-                >
-                  {searchQuery.trim()
-                    ? "Закритих справ за цими критеріями не знайдено."
-                    : "Неактивних справ поки немає."}
-                </Text>
-              </Card>
-            ) : (
-              closedCases.map(renderCaseCard)
-            )}
-          </VStack>
+        {showArchiveSection && closedCases.length > 0 && (
+          <VStack space="md">{closedCases.map(renderCaseCard)}</VStack>
         )}
       </VStack>
     </ScrollView>
@@ -278,6 +272,9 @@ export const styles = StyleSheet.create({
   emptyContainer: {
     flexGrow: 1,
     justifyContent: "center",
+  },
+  emptyVStack: {
+    flexGrow: 1,
   },
   searchBar: {
     marginBottom: 14,

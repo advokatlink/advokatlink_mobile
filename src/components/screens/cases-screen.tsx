@@ -69,6 +69,7 @@ export function CasesScreen({
   const {
     cases,
     archivedCases,
+    archivedCasesCount,
     isLoadingArchive,
     loadArchivedCases,
     invoices,
@@ -755,6 +756,7 @@ export function CasesScreen({
     <CasesListScreen
       cases={displayCases}
       archivedCases={displayArchivedCases}
+      archivedCasesCount={archivedCasesCount}
       isLoadingArchive={isLoadingArchive}
       onLoadArchivedCases={loadArchivedCases}
       role={role}

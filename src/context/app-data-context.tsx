@@ -62,6 +62,7 @@ const TIMELINE_PAGE_SIZE = 20;
 
 interface WorkspaceSnapshot {
   cases: CaseItem[];
+  archivedCasesCount: number;
   standaloneTasks: TaskItem[];
   timeline: TimelineEvent[];
   hasMoreTimeline: boolean;
@@ -74,6 +75,7 @@ interface WorkspaceSnapshot {
 interface AppDataContextType {
   cases: CaseItem[];
   archivedCases: CaseItem[];
+  archivedCasesCount: number;
   standaloneTasks: TaskItem[];
   isLoadingArchive: boolean;
   loadArchivedCases: () => Promise<void>;
@@ -188,6 +190,7 @@ const AppDataContext = createContext<AppDataContextType | null>(null);
 
 const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   cases: [],
+  archivedCasesCount: 0,
   standaloneTasks: [],
   timeline: [],
   hasMoreTimeline: false,
@@ -462,8 +465,9 @@ async function fetchWorkspaceSnapshot(
     caseClientIdsByCase.set(cc.case_id, arr);
   }
 
+  const closedCaseRows = closedCasesRes.data ?? [];
   const closedCasesCountByClient = new Map<string, number>();
-  for (const closedCase of closedCasesRes.data ?? []) {
+  for (const closedCase of closedCaseRows) {
     const clientIds = new Set<string>([
       closedCase.client_id,
       ...(caseClientIdsByCase.get(closedCase.id) ?? []),
@@ -476,6 +480,15 @@ async function fetchWorkspaceSnapshot(
       );
     }
   }
+
+  const archivedCasesCount =
+    role === "client"
+      ? closedCaseRows.filter(
+          (c) =>
+            c.client_id === userId ||
+            (caseClientIdsByCase.get(c.id)?.includes(userId) ?? false)
+        ).length
+      : closedCaseRows.length;
 
   const mappedCases: CaseItem[] = caseRows.map((c) => {
     const notes = notesByCase.get(c.id) ?? [];
@@ -573,6 +586,7 @@ async function fetchWorkspaceSnapshot(
 
   return {
     cases: mappedCases,
+    archivedCasesCount,
     standaloneTasks,
     timeline: visibleTimelineRows.map(mapTimelineRow),
     hasMoreTimeline,
@@ -930,6 +944,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       ),
     [isLiveMode, liveArchivedCases, demoCases]
   );
+  const archivedCasesCount = useMemo(() => {
+    if (isLiveMode) {
+      return (liveData ?? EMPTY_SNAPSHOT).archivedCasesCount;
+    }
+    return demoCases.filter(
+      (c) =>
+        c.status === "Закрита" &&
+        (role !== "client" ||
+          !user?.id ||
+          c.clientId === user.id ||
+          c.clientIds.includes(user.id))
+    ).length;
+  }, [isLiveMode, liveData, demoCases, role, user]);
   const isLoadingArchive =
     isLiveMode && (isLoadingLiveArchive || isFetchingLiveArchive);
   const standaloneTasks = useMemo(
@@ -2584,6 +2611,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       value={{
         cases,
         archivedCases,
+        archivedCasesCount,
         standaloneTasks,
         isLoadingArchive,
         loadArchivedCases,

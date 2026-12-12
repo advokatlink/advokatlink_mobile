@@ -91,8 +91,9 @@ export function TasksListScreen({
     />
   );
 
+  const showCompletedSection = isCompletedOpen && completedTasks.length > 0;
   const isFullyEmpty =
-    activeTasks.length === 0 && !searchQuery.trim() && !isCompletedOpen;
+    activeTasks.length === 0 && !searchQuery.trim() && !showCompletedSection;
 
   return (
     <ScrollView
@@ -112,7 +113,7 @@ export function TasksListScreen({
         />
       )}
 
-      <VStack space="md">
+      <VStack space="md" style={isFullyEmpty ? styles.emptyVStack : undefined}>
         {activeTasks.length === 0 ? (
           searchQuery.trim() ? (
             <Card variant="elevated">
@@ -152,20 +153,8 @@ export function TasksListScreen({
           </TouchableOpacity>
         )}
 
-        {isCompletedOpen && (
-          <VStack space="md">
-            {completedTasks.length === 0 ? (
-              <Card variant="elevated">
-                <Text size="sm" subtle style={styles.emptyText}>
-                  {searchQuery.trim()
-                    ? "Виконаних завдань за цими критеріями не знайдено."
-                    : "Виконаних завдань поки немає."}
-                </Text>
-              </Card>
-            ) : (
-              completedTasks.map(renderTaskItem)
-            )}
-          </VStack>
+        {showCompletedSection && (
+          <VStack space="md">{completedTasks.map(renderTaskItem)}</VStack>
         )}
       </VStack>
     </ScrollView>
@@ -180,6 +169,9 @@ const styles = StyleSheet.create({
   emptyContainer: {
     flexGrow: 1,
     justifyContent: "center",
+  },
+  emptyVStack: {
+    flexGrow: 1,
   },
   searchBar: {
     marginBottom: 14,

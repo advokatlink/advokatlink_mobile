@@ -35,8 +35,8 @@ export function CaseTasksScreen({
   const [searchQuery, setSearchQuery] = useState("");
   const [isCompletedOpen, setIsCompletedOpen] = useState(false);
 
-  const visibleTasks = tasks.filter((t) => {
-    if (role === "client" && t.isInternal) return false;
+  const roleTasks = tasks.filter((t) => !(role === "client" && t.isInternal));
+  const visibleTasks = roleTasks.filter((t) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return t.title.toLowerCase().includes(q);
@@ -89,8 +89,9 @@ export function CaseTasksScreen({
     />
   );
 
+  const showCompletedSection = isCompletedOpen && completedTasks.length > 0;
   const isFullyEmpty =
-    activeTasks.length === 0 && !searchQuery.trim() && !isCompletedOpen;
+    activeTasks.length === 0 && !searchQuery.trim() && !showCompletedSection;
 
   return (
     <ScrollView
@@ -101,7 +102,7 @@ export function CaseTasksScreen({
         isFullyEmpty && styles.emptyContainer,
       ]}
     >
-      {visibleTasks.length > 0 && (
+      {roleTasks.length > 0 && (
         <SearchInputBar
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -110,7 +111,7 @@ export function CaseTasksScreen({
         />
       )}
 
-      <VStack space="md">
+      <VStack space="md" style={isFullyEmpty ? styles.emptyVStack : undefined}>
         {activeTasks.length === 0 ? (
           searchQuery.trim() ? (
             <Card variant="elevated">
@@ -150,20 +151,8 @@ export function CaseTasksScreen({
           </TouchableOpacity>
         )}
 
-        {isCompletedOpen && (
-          <VStack space="md">
-            {completedTasks.length === 0 ? (
-              <Card variant="elevated">
-                <Text size="sm" subtle style={styles.emptyText}>
-                  {searchQuery.trim()
-                    ? "Виконаних завдань за цими критеріями не знайдено."
-                    : "Виконаних завдань поки немає."}
-                </Text>
-              </Card>
-            ) : (
-              completedTasks.map(renderTaskItem)
-            )}
-          </VStack>
+        {showCompletedSection && (
+          <VStack space="md">{completedTasks.map(renderTaskItem)}</VStack>
         )}
       </VStack>
     </ScrollView>
@@ -178,6 +167,9 @@ const styles = StyleSheet.create({
   emptyContainer: {
     flexGrow: 1,
     justifyContent: "center",
+  },
+  emptyVStack: {
+    flexGrow: 1,
   },
   searchBar: {
     marginBottom: 14,
