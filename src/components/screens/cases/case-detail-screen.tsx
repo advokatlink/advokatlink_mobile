@@ -182,7 +182,7 @@ export function CaseDetailScreen({
   const categoryBadgeAction = CASE_TYPE_BADGE_ACTION[caseItem.caseType] ?? "muted";
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
+    <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       {/* 1. TOP HEADER */}
       <VStack space="xs" style={styles.caseHeaderSection}>
         <HStack space="xs" style={styles.alignCenter}>

@@ -1,3 +1,4 @@
+import { ScreenTransition } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { ClientContact } from "@/data/mock-data";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -29,15 +30,16 @@ export function ClientsScreen({
   moreTriggerRef,
   addTriggerRef,
 }: ClientsScreenProps) {
-  const { clients, cases, archivedCases } = useAppData();
+  const { clients, blockedClients, cases, archivedCases } = useAppData();
 
   const [isCreatingClient, setIsCreatingClient] = useState(false);
   const createSubmitRef = useRef<(() => void) | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(
     () => initialSelectedClientId ?? null
   );
+  const allClients = [...clients, ...blockedClients];
   const selectedClient = selectedClientId
-    ? clients.find((c) => c.id === selectedClientId) ?? null
+    ? allClients.find((c) => c.id === selectedClientId) ?? null
     : null;
 
   const handleBackToList = useCallback(() => {
@@ -85,32 +87,43 @@ export function ClientsScreen({
 
   if (isCreatingClient) {
     return (
-      <CreateClientScreen
-        submitRef={createSubmitRef}
-        onSuccess={() => setIsCreatingClient(false)}
-      />
+      <ScreenTransition group="clients" depth={1} screenKey="client-create">
+        <CreateClientScreen
+          submitRef={createSubmitRef}
+          onSuccess={() => setIsCreatingClient(false)}
+        />
+      </ScreenTransition>
     );
   }
 
   if (selectedClient) {
     return (
-      <ClientDetailScreen
-        client={selectedClient}
-        cases={cases}
-        moreTriggerRef={moreTriggerRef}
-        onClientBlocked={() => setSelectedClientId(null)}
-        onOpenChatWithClient={onOpenChatWithClient}
-        onOpenCaseDetail={onOpenCaseDetail}
-      />
+      <ScreenTransition
+        group="clients"
+        depth={1}
+        screenKey={`client-${selectedClient.id}`}
+      >
+        <ClientDetailScreen
+          client={selectedClient}
+          cases={cases}
+          moreTriggerRef={moreTriggerRef}
+          onClientBlocked={() => setSelectedClientId(null)}
+          onOpenChatWithClient={onOpenChatWithClient}
+          onOpenCaseDetail={onOpenCaseDetail}
+        />
+      </ScreenTransition>
     );
   }
 
   return (
-    <ClientsListScreen
-      clients={clients}
-      cases={cases}
-      archivedCases={archivedCases}
-      onSelectClient={(client: ClientContact) => setSelectedClientId(client.id)}
-    />
+    <ScreenTransition group="clients" depth={0} screenKey="clients-list">
+      <ClientsListScreen
+        clients={clients}
+        blockedClients={blockedClients}
+        cases={cases}
+        archivedCases={archivedCases}
+        onSelectClient={(client: ClientContact) => setSelectedClientId(client.id)}
+      />
+    </ScreenTransition>
   );
 }

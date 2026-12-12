@@ -204,6 +204,7 @@ export function PullToSearchScrollView({
       </Animated.View>
 
       <ScrollView
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         bounces={true}
         alwaysBounceVertical={true}

@@ -1,3 +1,4 @@
+import { ScreenTransition } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import React, { useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ export interface TasksNavState {
 }
 
 interface TasksScreenProps {
+  initialSelectedTaskId?: string | null;
   onOpenCaseDetail?: (caseId: string) => void;
   onTasksNavChange?: (nav: TasksNavState) => void;
   activeTasksNavRef?: React.MutableRefObject<(() => boolean) | null>;
@@ -27,6 +29,7 @@ interface TasksScreenProps {
 }
 
 export function TasksScreen({
+  initialSelectedTaskId,
   onOpenCaseDetail,
   onTasksNavChange,
   activeTasksNavRef,
@@ -38,7 +41,9 @@ export function TasksScreen({
   const [selectedTaskRef, setSelectedTaskRef] = useState<{
     caseId: string;
     taskId: string;
-  } | null>(null);
+  } | null>(() =>
+    initialSelectedTaskId ? { caseId: "", taskId: initialSelectedTaskId } : null
+  );
   const [isCreatingTask, setIsCreatingTask] = useState(false);
   const [isEditingTask, setIsEditingTask] = useState(false);
   const createSubmitRef = useRef<(() => void) | null>(null);
@@ -129,39 +134,55 @@ export function TasksScreen({
 
   if (isCreatingTask) {
     return (
-      <CreateTaskScreen
-        role={role}
-        submitRef={createSubmitRef}
-        onSuccess={() => setIsCreatingTask(false)}
-      />
+      <ScreenTransition group="tasks" depth={1} screenKey="task-create">
+        <CreateTaskScreen
+          role={role}
+          submitRef={createSubmitRef}
+          onSuccess={() => setIsCreatingTask(false)}
+        />
+      </ScreenTransition>
     );
   }
 
   if (isEditingTask && activeTask) {
     return (
-      <EditTaskScreen
-        task={activeTask}
-        role={role}
-        submitRef={editSubmitRef}
-        onSaved={() => setIsEditingTask(false)}
-        onDeleted={() => {
-          setIsEditingTask(false);
-          setSelectedTaskRef(null);
-        }}
-      />
+      <ScreenTransition
+        group="tasks"
+        depth={2}
+        screenKey={`task-edit-${activeTask.id}`}
+      >
+        <EditTaskScreen
+          task={activeTask}
+          role={role}
+          submitRef={editSubmitRef}
+          onSaved={() => setIsEditingTask(false)}
+          onDeleted={() => {
+            setIsEditingTask(false);
+            setSelectedTaskRef(null);
+          }}
+        />
+      </ScreenTransition>
     );
   }
 
   if (activeTask) {
     return (
-      <TaskDetailScreen
-        task={activeTask}
-        onOpenCaseDetail={onOpenCaseDetail}
-      />
+      <ScreenTransition
+        group="tasks"
+        depth={1}
+        screenKey={`task-${activeTask.id}`}
+      >
+        <TaskDetailScreen
+          task={activeTask}
+          onOpenCaseDetail={onOpenCaseDetail}
+        />
+      </ScreenTransition>
     );
   }
 
   return (
-    <TasksListScreen tasks={allTasks} onSelectTask={setSelectedTaskRef} />
+    <ScreenTransition group="tasks" depth={0} screenKey="tasks-list">
+      <TasksListScreen tasks={allTasks} onSelectTask={setSelectedTaskRef} />
+    </ScreenTransition>
   );
 }

@@ -116,11 +116,11 @@ export const INVOICE_STATUS_TO_UI: Record<
   DbEnums["invoice_status"],
   InvoiceStatus
 > = {
-  draft: "Чернетка",
+  draft: "Виставлено",
   issued: "Виставлено",
   paid: "Сплачено",
   partially_paid: "Частково сплачено",
-  overdue: "Протерміновано",
+  overdue: "Прострочено",
   cancelled: "Скасовано",
 };
 
@@ -128,11 +128,10 @@ export const INVOICE_STATUS_TO_DB: Record<
   InvoiceStatus,
   DbEnums["invoice_status"]
 > = {
-  Чернетка: "draft",
   Виставлено: "issued",
   Сплачено: "paid",
   "Частково сплачено": "partially_paid",
-  Протерміновано: "overdue",
+  Прострочено: "overdue",
   Скасовано: "cancelled",
 };
 
@@ -274,6 +273,7 @@ export function mapInvoiceRow(
     clientId: row.client_id,
     clientName: p?.full_name ?? "Клієнт",
     amount: Number(row.amount),
+    paidAmount: row.paid_amount != null ? Number(row.paid_amount) : undefined,
     date: row.issued_date,
     dueDate: row.due_date ?? "",
     status: INVOICE_STATUS_TO_UI[row.status],
@@ -297,6 +297,7 @@ export function mapTimelineRow(
     lawyerOnly: row.lawyer_only,
     caseId: row.case_id ?? undefined,
     clientId: row.client_id ?? undefined,
+    entityId: row.entity_id ?? undefined,
   };
 }
 

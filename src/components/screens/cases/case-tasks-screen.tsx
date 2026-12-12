@@ -94,6 +94,7 @@ export function CaseTasksScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.container,

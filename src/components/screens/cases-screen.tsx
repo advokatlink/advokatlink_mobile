@@ -1,3 +1,4 @@
+import { ScreenTransition } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
@@ -44,6 +45,10 @@ interface CasesScreenProps {
   onOpenChat?: (clientId: string, caseId: string) => void;
   onOpenClientDetail?: (clientId: string, caseId: string) => void;
   initialSelectedCaseId?: string | null;
+  initialSubScreen?: CaseSectionTab | null;
+  initialSelectedInvoiceId?: string | null;
+  initialSelectedHearingId?: string | null;
+  initialSelectedTaskId?: string | null;
   onCaseNavChange?: (nav: CaseNavState) => void;
   activeCaseNavRef?: React.MutableRefObject<(() => boolean) | null>;
   headerActionRef?: React.MutableRefObject<(() => void) | null>;
@@ -53,6 +58,10 @@ export function CasesScreen({
   onOpenChat,
   onOpenClientDetail,
   initialSelectedCaseId,
+  initialSubScreen,
+  initialSelectedInvoiceId,
+  initialSelectedHearingId,
+  initialSelectedTaskId,
   onCaseNavChange,
   activeCaseNavRef,
   headerActionRef,
@@ -98,14 +107,36 @@ export function CasesScreen({
     return null;
   });
   const [activeCaseSubScreen, setActiveCaseSubScreen] =
-    useState<CaseSectionTab | null>(null);
+    useState<CaseSectionTab | null>(() =>
+      initialSelectedCaseId ? (initialSubScreen ?? null) : null
+    );
   const [selectedHearing, setSelectedHearing] = useState<HearingItem | null>(
-    null
+    () => {
+      if (initialSelectedCaseId && initialSelectedHearingId) {
+        const target = allCases.find((c) => c.id === initialSelectedCaseId);
+        return (
+          target?.hearings.find((h) => h.id === initialSelectedHearingId) ??
+          null
+        );
+      }
+      return null;
+    }
   );
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(
-    null
+    () => {
+      if (initialSelectedCaseId && initialSelectedInvoiceId) {
+        return (
+          invoices.find((inv) => inv.id === initialSelectedInvoiceId) ?? null
+        );
+      }
+      return null;
+    }
   );
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() =>
+    initialSelectedCaseId && initialSelectedTaskId
+      ? initialSelectedTaskId
+      : null
+  );
 
   // Active form flags
   const [isCreateCaseOpen, setIsCreateCaseOpen] = useState(false);
@@ -388,6 +419,57 @@ export function CasesScreen({
     selectedTaskId,
   ]);
 
+  const screenKey = isCreateCaseOpen
+    ? "case-create"
+    : selectedCase
+      ? [
+          "case",
+          selectedCase.id,
+          isEditCaseOpen ? "edit" : "",
+          isEditStateOpen ? "edit-state" : "",
+          isAddNoteOpen ? "add-note" : "",
+          editingNote ? `edit-note-${editingNote.id}` : "",
+          isAddHearingOpen ? "add-hearing" : "",
+          isEditHearingOpen ? "edit-hearing" : "",
+          isCreateInvoiceOpen ? "create-invoice" : "",
+          isEditInvoiceOpen ? "edit-invoice" : "",
+          isProposeTaskOpen ? "add-task" : "",
+          isEditTaskOpen ? "edit-task" : "",
+          isAddDocOpen ? "add-doc" : "",
+          editingDoc ? `edit-doc-${editingDoc.id}` : "",
+          activeCaseSubScreen ?? "detail",
+          selectedHearing ? `hearing-${selectedHearing.id}` : "",
+          selectedInvoice ? `invoice-${selectedInvoice.id}` : "",
+          selectedTaskId ? `task-${selectedTaskId}` : "",
+        ]
+          .filter(Boolean)
+          .join(":")
+      : "cases-list";
+
+  const screenDepth = isCreateCaseOpen
+    ? 1
+    : !selectedCase
+      ? 0
+      : isEditHearingOpen || isEditInvoiceOpen || isEditTaskOpen
+        ? 4
+        : selectedHearing ||
+            selectedInvoice ||
+            selectedTaskId ||
+            isAddHearingOpen ||
+            isCreateInvoiceOpen ||
+            isProposeTaskOpen ||
+            isAddDocOpen ||
+            Boolean(editingDoc)
+          ? 3
+          : activeCaseSubScreen ||
+              isEditCaseOpen ||
+              isEditStateOpen ||
+              isAddNoteOpen ||
+              Boolean(editingNote)
+            ? 2
+            : 1;
+
+  const renderScreen = () => {
   // 1. CREATE CASE
   if (isCreateCaseOpen) {
     return (
@@ -678,5 +760,12 @@ export function CasesScreen({
       role={role}
       onSelectCase={setSelectedCase}
     />
+  );
+  };
+
+  return (
+    <ScreenTransition group="cases" depth={screenDepth} screenKey={screenKey}>
+      {renderScreen()}
+    </ScreenTransition>
   );
 }

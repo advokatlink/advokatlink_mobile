@@ -1,457 +1,552 @@
 import {
   Avatar,
-  Box,
-  ButtonText,
   Card,
-  DatePickerField,
-  Divider,
+  getAvatarPaletteColor,
   Heading,
   HStack,
-  Input,
-  ModalSheet,
-  PrimaryButton,
-  SecondaryButton,
+  ScreenTransition,
   SectionHeader,
-  SegmentedControl,
   splitFullName,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import {
-  BriefcaseIcon,
-  LogoutIcon,
-  MailIcon,
-  PhoneIcon,
-} from "@/components/ui/icons";
-import { APP_NAME, APP_VERSION } from "@/constants/app";
 import { useRole } from "@/context/role-context";
-import { toast } from "@/context/toast-context";
-import React, { useEffect, useState } from "react";
+import { BankTemplate } from "@/lib/bank-templates";
 import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  TouchableOpacity,
-} from "react-native";
+  Bell,
+  ChevronRight,
+  Contact,
+  IdCard,
+  Landmark,
+  LogOut,
+  Settings,
+  Shield,
+} from "lucide-react-native";
+import React, { useId, useState } from "react";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
+import {
+  BankingSettingsScreen,
+  BankTemplateFormScreen,
+} from "./settings/banking-settings-screen";
+import {
+  CertificateSettingsScreen,
+  EditCertificateSettingsScreen,
+} from "./settings/certificate-settings-screen";
+import {
+  ContactSettingsScreen,
+  EditContactSettingsScreen,
+} from "./settings/contact-settings-screen";
+import { GeneralSettingsScreen } from "./settings/general-settings-screen";
+import { NotificationsSettingsScreen } from "./settings/notifications-settings-screen";
+import { SecuritySettingsScreen } from "./settings/security-settings-screen";
+
+export type SettingsSubScreen =
+  | "certificate"
+  | "certificate-edit"
+  | "contacts"
+  | "contacts-edit"
+  | "banking"
+  | "banking-create"
+  | "banking-edit"
+  | "general"
+  | "security"
+  | "notifications"
+  | null;
 
 interface AccountSettingsScreenProps {
   onBack: () => void;
   onSwitchRole: () => void;
+  activeSubScreen: SettingsSubScreen;
+  onSelectSubScreen: (subScreen: SettingsSubScreen) => void;
   editTriggerRef?: React.MutableRefObject<(() => void) | null>;
 }
 
+const AVATAR_SIZE = 112;
+const RING_DIAMETER = 130;
+const GLOW_CANVAS = 184;
+
 export function AccountSettingsScreen({
   onSwitchRole,
+  activeSubScreen,
+  onSelectSubScreen,
   editTriggerRef,
 }: AccountSettingsScreenProps) {
-  const {
-    role,
-    user,
-    isDemoMode,
-    biometricsAvailable,
-    biometricsEnabled,
-    setBiometricsEnabled,
-    updateProfile,
-    deleteOwnAccount,
-    signOut,
-  } = useRole();
-  const { colors, themePreference, setThemePreference } = useBaseTheme();
+  const { role, user, signOut } = useRole();
+  const { isDark, colors } = useBaseTheme();
+  const glowId = useId();
+  const [editingBankTemplate, setEditingBankTemplate] =
+    useState<BankTemplate | null>(null);
 
-  const profileData = {
-    name: user?.name ?? "",
-    phone: user?.phone ?? "",
-    email: user?.email ?? "",
-    certificateNumber: user?.certificateNumber ?? "",
-    certificateDate: user?.certificateDate ?? "",
-    certificateIssuedBy: user?.certificateIssuedBy ?? "",
-  };
+  if (activeSubScreen === "certificate") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="certificate">
+        <CertificateSettingsScreen />
+      </ScreenTransition>
+    );
+  }
 
-  const [isEditOpen, setIsEditOpen] = useState(false);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [editName, setEditName] = useState(profileData.name);
-  const [editPhone, setEditPhone] = useState(profileData.phone);
-  const [editEmail, setEditEmail] = useState(profileData.email);
-  const [editCertNum, setEditCertNum] = useState(profileData.certificateNumber);
-  const [editCertDate, setEditCertDate] = useState(profileData.certificateDate);
-  const [editCertIssuer, setEditCertIssuer] = useState(
-    profileData.certificateIssuedBy,
-  );
+  if (activeSubScreen === "certificate-edit") {
+    return (
+      <ScreenTransition group="settings" depth={2} screenKey="certificate-edit">
+        <EditCertificateSettingsScreen
+          onSaved={() => onSelectSubScreen("certificate")}
+          submitRef={editTriggerRef}
+        />
+      </ScreenTransition>
+    );
+  }
 
-  useEffect(() => {
-    if (editTriggerRef) {
-      editTriggerRef.current = () => {
-        setEditName(user?.name ?? "");
-        setEditPhone(user?.phone ?? "");
-        setEditEmail(user?.email ?? "");
-        setEditCertNum(user?.certificateNumber ?? "");
-        setEditCertDate(user?.certificateDate ?? "");
-        setEditCertIssuer(user?.certificateIssuedBy ?? "");
-        setIsEditOpen(true);
-      };
-    }
-  }, [editTriggerRef, user]);
+  if (activeSubScreen === "contacts") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="contacts">
+        <ContactSettingsScreen />
+      </ScreenTransition>
+    );
+  }
 
-  const handleSaveProfile = async () => {
-    if (isSavingProfile) return;
-    setIsSavingProfile(true);
-    try {
-      const nextName = editName.trim() || profileData.name;
-      const res = await updateProfile({
-        name: nextName,
-        phone: editPhone.trim(),
-        certificateNumber: editCertNum.trim(),
-        certificateDate: editCertDate.trim(),
-        certificateIssuedBy: editCertIssuer.trim(),
-      });
-      if (res.error) {
-        toast.error("Помилка", res.error);
-        return;
-      }
-      setIsEditOpen(false);
-      toast.success("Оновлено", "Дані акаунту успішно збережено!");
-    } finally {
-      setIsSavingProfile(false);
-    }
-  };
+  if (activeSubScreen === "contacts-edit") {
+    return (
+      <ScreenTransition group="settings" depth={2} screenKey="contacts-edit">
+        <EditContactSettingsScreen
+          onSaved={() => onSelectSubScreen("contacts")}
+          submitRef={editTriggerRef}
+        />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "banking") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="banking">
+        <BankingSettingsScreen
+          onCreate={() => {
+            setEditingBankTemplate(null);
+            onSelectSubScreen("banking-create");
+          }}
+          onEdit={(tpl) => {
+            setEditingBankTemplate(tpl);
+            onSelectSubScreen("banking-edit");
+          }}
+        />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "banking-create") {
+    return (
+      <ScreenTransition group="settings" depth={2} screenKey="banking-create">
+        <BankTemplateFormScreen
+          template={null}
+          onDone={() => {
+            setEditingBankTemplate(null);
+            onSelectSubScreen("banking");
+          }}
+          submitRef={editTriggerRef}
+        />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "banking-edit") {
+    return (
+      <ScreenTransition group="settings" depth={2} screenKey="banking-edit">
+        <BankTemplateFormScreen
+          template={editingBankTemplate}
+          onDone={() => {
+            setEditingBankTemplate(null);
+            onSelectSubScreen("banking");
+          }}
+          submitRef={editTriggerRef}
+        />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "general") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="general">
+        <GeneralSettingsScreen onSwitchRole={onSwitchRole} />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "security") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="security">
+        <SecuritySettingsScreen />
+      </ScreenTransition>
+    );
+  }
+
+  if (activeSubScreen === "notifications") {
+    return (
+      <ScreenTransition group="settings" depth={1} screenKey="notifications">
+        <NotificationsSettingsScreen />
+      </ScreenTransition>
+    );
+  }
+
+  const profileName = user?.name ?? "";
+  const { firstName, lastName } = splitFullName(profileName);
+  const avatarColor = getAvatarPaletteColor(user?.avatarColorIndex, isDark);
+  const statusLabel =
+    role === "lawyer" ? "Практикуючий адвокат" : "Активний довіритель";
 
   const handleLogout = () => {
     void signOut();
   };
 
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      "Видалити акаунт?",
-      "Ваш профіль та доступ до кабінету буде деактивовано. Юридичний архів справ збережеться згідно з політикою зберігання. Цю дію неможливо скасувати.",
-      [
-        { text: "Скасувати", style: "cancel" },
-        {
-          text: "Видалити акаунт",
-          style: "destructive",
-          onPress: async () => {
-            const res = await deleteOwnAccount();
-            if (res.error) {
-              toast.error("Помилка", res.error);
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  const { firstName, lastName } = splitFullName(profileData.name);
-
   return (
+    <ScreenTransition group="settings" depth={0} screenKey="settings-root">
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
-      <VStack space="md" style={styles.alignCenter}>
-        <Avatar
+      {/* Hero / Avatar Zone */}
+      <View style={styles.heroSection}>
+        <View style={styles.avatarRingStage}>
+          <Svg
+            width={GLOW_CANVAS}
+            height={GLOW_CANVAS}
+            style={styles.avatarGlowSvg}
+            pointerEvents="none"
+          >
+            <Defs>
+              <RadialGradient id={glowId} cx="50%" cy="50%" rx="50%" ry="50%">
+                <Stop
+                  offset="35%"
+                  stopColor={avatarColor.start}
+                  stopOpacity={isDark ? 0.34 : 0.22}
+                />
+                <Stop
+                  offset="70%"
+                  stopColor={avatarColor.end}
+                  stopOpacity={isDark ? 0.1 : 0.06}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={avatarColor.end}
+                  stopOpacity={0}
+                />
+              </RadialGradient>
+            </Defs>
+            <Rect
+              width={GLOW_CANVAS}
+              height={GLOW_CANVAS}
+              fill={`url(#${glowId})`}
+            />
+            <Circle
+              cx={GLOW_CANVAS / 2}
+              cy={GLOW_CANVAS / 2}
+              r={RING_DIAMETER / 2}
+              fill="none"
+              stroke={avatarColor.start}
+              strokeWidth={2}
+              strokeOpacity={isDark ? 0.65 : 0.55}
+            />
+          </Svg>
+
+          <Avatar
             firstName={firstName}
             lastName={lastName}
-            size={128}
+            size={AVATAR_SIZE}
             colorIndex={user?.avatarColorIndex}
+            style={{
+              borderWidth: 1.5,
+              borderColor: `${avatarColor.start}80`,
+            }}
           />
+        </View>
 
-        <VStack space="2xs" style={styles.alignCenter}>
-          <Heading size="lg" weight="bold">
-            {profileData.name}
-          </Heading>
-        </VStack>
-      </VStack>
+        <Heading size="lg" weight="bold" style={styles.heroName}>
+          {profileName}
+        </Heading>
 
-      {role === "lawyer" && (
-        <VStack space="xs" style={styles.section}>
-          <SectionHeader title="Свідоцтво адвоката" />
-          <Card variant="filled">
-            <VStack space="sm">
-              <HStack style={styles.infoRow}>
-                <HStack space="sm" style={styles.alignCenter}>
-                  <Text size="sm" subtle>
-                    Номер
+        <View
+          style={[
+            styles.statusPill,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.borderStrong,
+            },
+          ]}
+        >
+          <View
+            style={[styles.statusDot, { backgroundColor: avatarColor.start }]}
+          />
+          <Text size="xs" weight="medium" subtle>
+            {statusLabel}
+          </Text>
+        </View>
+      </View>
+
+      {/* Profile Data */}
+      <VStack space="xs" style={styles.section}>
+        <SectionHeader title="Профіль" />
+        <Card variant="elevated" style={styles.groupedCard}>
+          {role === "lawyer" && (
+            <>
+              <TouchableOpacity
+                onPress={() => onSelectSubScreen("certificate")}
+                activeOpacity={0.7}
+                style={styles.navRow}
+              >
+                <HStack space="sm" style={styles.rowLabelGroup}>
+                  <IdCard
+                    size={18}
+                    color={colors.textSecondary}
+                    strokeWidth={1.75}
+                  />
+                  <Text size="sm" weight="medium">
+                    Свідоцтво адвоката
                   </Text>
                 </HStack>
-                <Text size="sm" weight="semibold">
-                  {profileData.certificateNumber || "—"}
-                </Text>
-              </HStack>
+                <ChevronRight
+                  size={18}
+                  color={colors.textTertiary}
+                  strokeWidth={1.75}
+                />
+              </TouchableOpacity>
+              <View
+                style={[styles.separator, { backgroundColor: colors.border }]}
+              />
+            </>
+          )}
 
-              <Divider />
-
-              <HStack style={styles.infoRow}>
-                <Text size="sm" subtle>
-                  Дата видачі
-                </Text>
-                <Text size="sm" weight="semibold">
-                  {profileData.certificateDate || "—"}
-                </Text>
-              </HStack>
-
-              <Divider />
-
-              <VStack space="2xs">
-                <Text size="xs" subtle>
-                  Ким видано
-                </Text>
-                <Text size="sm" weight="semibold">
-                  {profileData.certificateIssuedBy || "—"}
-                </Text>
-              </VStack>
-            </VStack>
-          </Card>
-        </VStack>
-      )}
-
-      <VStack space="xs" style={styles.section}>
-        <SectionHeader title="Контактна інформація" />
-        <Card variant="filled">
-          <VStack space="sm">
-            <HStack style={styles.infoRow}>
-              <HStack space="sm" style={styles.alignCenter}>
-                <PhoneIcon size={16} color={colors.textSecondary} />
-                <Text size="sm" subtle>
-                  Телефон
-                </Text>
-              </HStack>
-              <Text size="sm" weight="semibold">
-                {profileData.phone || "Не вказано"}
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("contacts")}
+            activeOpacity={0.7}
+            style={styles.navRow}
+          >
+            <HStack space="sm" style={styles.rowLabelGroup}>
+              <Contact
+                size={18}
+                color={colors.textSecondary}
+                strokeWidth={1.75}
+              />
+              <Text size="sm" weight="medium">
+                Контактна інформація
               </Text>
             </HStack>
+            <ChevronRight
+              size={18}
+              color={colors.textTertiary}
+              strokeWidth={1.75}
+            />
+          </TouchableOpacity>
 
-            <Divider />
-
-            <HStack style={styles.infoRow}>
-              <HStack space="sm" style={styles.alignCenter}>
-                <MailIcon size={16} color={colors.textSecondary} />
-                <Text size="sm" subtle>
-                  Email
-                </Text>
-              </HStack>
-              <Text size="sm" weight="semibold">
-                {profileData.email || "Не вказано"}
-              </Text>
-            </HStack>
-
-            <Divider />
-
-            <HStack style={styles.infoRow}>
-              <HStack space="sm" style={styles.alignCenter}>
-                <BriefcaseIcon size={16} color={colors.textSecondary} />
-                <Text size="sm" subtle>
-                  Статус
-                </Text>
-              </HStack>
-              <Text size="sm" weight="semibold">
-                {role === "lawyer"
-                  ? "Практикуючий адвокат"
-                  : "Активний довіритель"}
-              </Text>
-            </HStack>
-          </VStack>
+          {role === "lawyer" && (
+            <>
+              <View
+                style={[styles.separator, { backgroundColor: colors.border }]}
+              />
+              <TouchableOpacity
+                onPress={() => onSelectSubScreen("banking")}
+                activeOpacity={0.7}
+                style={styles.navRow}
+              >
+                <HStack space="sm" style={styles.rowLabelGroup}>
+                  <Landmark
+                    size={18}
+                    color={colors.textSecondary}
+                    strokeWidth={1.75}
+                  />
+                  <Text size="sm" weight="medium">
+                    Банківські реквізити
+                  </Text>
+                </HStack>
+                <ChevronRight
+                  size={18}
+                  color={colors.textTertiary}
+                  strokeWidth={1.75}
+                />
+              </TouchableOpacity>
+            </>
+          )}
         </Card>
       </VStack>
 
+      {/* Management */}
       <VStack space="xs" style={styles.section}>
         <SectionHeader title="Керування" />
-        <Card variant="filled">
-          <VStack space="sm">
-            <VStack space="xs">
-              <Text size="sm" weight="semibold">
-                Тема оформлення
-              </Text>
-              <SegmentedControl
-                options={[
-                  { value: "system", label: "Системна" },
-                  { value: "light", label: "Світла" },
-                  { value: "dark", label: "Темна" },
-                ]}
-                value={themePreference}
-                onChange={setThemePreference}
+        <Card variant="elevated" style={styles.groupedCard}>
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("general")}
+            activeOpacity={0.7}
+            style={styles.navRow}
+          >
+            <HStack space="sm" style={styles.rowLabelGroup}>
+              <Settings
+                size={18}
+                color={colors.textSecondary}
+                strokeWidth={1.75}
               />
-            </VStack>
-            <Divider />
+              <Text size="sm" weight="medium">
+                Загальні
+              </Text>
+            </HStack>
+            <ChevronRight
+              size={18}
+              color={colors.textTertiary}
+              strokeWidth={1.75}
+            />
+          </TouchableOpacity>
 
-            {biometricsAvailable && (
-              <>
-                <HStack style={styles.actionRow}>
-                  <VStack space="2xs" style={{ flex: 1, paddingRight: 12 }}>
-                    <Text size="sm" weight="semibold">
-                      Захист біометрією (FaceID / TouchID)
-                    </Text>
-                    <Text size="2xs" subtle>
-                      Запитувати підтвердження при поверненні у застосунок
-                    </Text>
-                  </VStack>
-                  <Switch
-                    value={biometricsEnabled}
-                    onValueChange={(val) => void setBiometricsEnabled(val)}
-                  />
-                </HStack>
-                <Divider />
-              </>
-            )}
+          <View
+            style={[styles.separator, { backgroundColor: colors.border }]}
+          />
 
-            {isDemoMode && (
-              <>
-                <TouchableOpacity
-                  onPress={onSwitchRole}
-                  activeOpacity={0.7}
-                  style={styles.actionRow}
-                >
-                  <VStack space="2xs">
-                    <Text size="sm" weight="semibold">
-                      Змінити тестову роль
-                    </Text>
-                    <Text size="2xs" subtle>
-                      Перемкнутися між кабінетом Адвоката та Клієнта
-                    </Text>
-                  </VStack>
-                  <Text
-                    size="sm"
-                    weight="semibold"
-                    style={{ color: colors.accent }}
-                  >
-                    Змінити →
-                  </Text>
-                </TouchableOpacity>
-                <Divider />
-              </>
-            )}
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("security")}
+            activeOpacity={0.7}
+            style={styles.navRow}
+          >
+            <HStack space="sm" style={styles.rowLabelGroup}>
+              <Shield
+                size={18}
+                color={colors.textSecondary}
+                strokeWidth={1.75}
+              />
+              <Text size="sm" weight="medium">
+                Безпека та пароль
+              </Text>
+            </HStack>
+            <ChevronRight
+              size={18}
+              color={colors.textTertiary}
+              strokeWidth={1.75}
+            />
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={handleLogout}
-              activeOpacity={0.7}
-              style={styles.actionRow}
-            >
-              <HStack space="sm" style={styles.alignCenter}>
-                <LogoutIcon size={18} color={colors.tags.error.text} />
-                <Text
-                  size="sm"
-                  weight="semibold"
-                  style={{ color: colors.tags.error.text }}
-                >
-                  Вийти з кабінету
-                </Text>
-              </HStack>
-            </TouchableOpacity>
+          <View
+            style={[styles.separator, { backgroundColor: colors.border }]}
+          />
 
-            <></>
-          </VStack>
+          <TouchableOpacity
+            onPress={() => onSelectSubScreen("notifications")}
+            activeOpacity={0.7}
+            style={styles.navRow}
+          >
+            <HStack space="sm" style={styles.rowLabelGroup}>
+              <Bell size={18} color={colors.textSecondary} strokeWidth={1.75} />
+              <Text size="sm" weight="medium">
+                Сповіщення
+              </Text>
+            </HStack>
+            <ChevronRight
+              size={18}
+              color={colors.textTertiary}
+              strokeWidth={1.75}
+            />
+          </TouchableOpacity>
         </Card>
-
-        <SecondaryButton
-          size="md"
-          style={styles.deleteBtn}
-          onPress={handleDeleteAccount}
-        >
-          <ButtonText style={styles.deleteBtnTxt}>Видалити акаунт</ButtonText>
-        </SecondaryButton>
       </VStack>
 
-      <Box style={styles.footerNote}>
-        <Text size="xs" subtle style={styles.textCenter}>
-          «{APP_NAME}» v{APP_VERSION}
-        </Text>
-      </Box>
-
-      <ModalSheet
-        visible={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
-        title="Редагувати акаунт"
-        footer={
-          <>
-            <SecondaryButton size="sm" onPress={() => setIsEditOpen(false)}>
-              <ButtonText>Скасувати</ButtonText>
-            </SecondaryButton>
-            <PrimaryButton
+      {/* Sign Out Button */}
+      <Card variant="elevated" style={styles.groupedCard}>
+        <TouchableOpacity
+          onPress={handleLogout}
+          activeOpacity={0.7}
+          style={styles.logoutRow}
+        >
+          <HStack space="sm" style={styles.rowLabelGroup}>
+            <LogOut
+              size={18}
+              color={colors.tags.error.text}
+              strokeWidth={1.75}
+            />
+            <Text
               size="sm"
-              isLoading={isSavingProfile}
-              onPress={() => void handleSaveProfile()}
+              weight="semibold"
+              style={{ color: colors.tags.error.text }}
             >
-              <ButtonText>Зберегти</ButtonText>
-            </PrimaryButton>
-          </>
-        }
-      >
-        <Input label="Ім'я / ПІБ" value={editName} onChangeText={setEditName} />
-        <Input label="Телефон" value={editPhone} onChangeText={setEditPhone} />
-        <Input
-          label={`Email${!isDemoMode ? " (змінюється через Auth)" : ""}`}
-          value={editEmail}
-          onChangeText={setEditEmail}
-          editable={isDemoMode}
-          style={!isDemoMode ? { opacity: 0.6 } : undefined}
-        />
-
-        {role === "lawyer" && (
-          <>
-            <Input
-              label="Номер свідоцтва"
-              value={editCertNum}
-              onChangeText={setEditCertNum}
-            />
-            <DatePickerField
-              label="Дата видачі"
-              format="dmy"
-              value={editCertDate}
-              onChange={setEditCertDate}
-            />
-            <Input
-              label="Ким видано"
-              value={editCertIssuer}
-              onChangeText={setEditCertIssuer}
-            />
-          </>
-        )}
-      </ModalSheet>
+              Вийти з кабінету
+            </Text>
+          </HStack>
+        </TouchableOpacity>
+      </Card>
     </ScrollView>
+    </ScreenTransition>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 8,
     paddingBottom: 40,
   },
-  deleteBtn: {
-    marginTop: 16,
-    borderWidth: 0,
-    backgroundColor: "#D44C471c",
-  },
-  deleteBtnTxt: {
-    color: "#D44C47",
-  },
-  profileCard: {
-    padding: 20,
-    marginBottom: 20,
+  heroSection: {
     alignItems: "center",
+    paddingTop: 12,
+    paddingBottom: 28,
   },
-  alignCenter: {
+  avatarRingStage: {
+    width: RING_DIAMETER,
+    height: RING_DIAMETER,
     alignItems: "center",
-    padding: 8,
+    justifyContent: "center",
+  },
+  avatarGlowSvg: {
+    position: "absolute",
+    top: (RING_DIAMETER - GLOW_CANVAS) / 2,
+    left: (RING_DIAMETER - GLOW_CANVAS) / 2,
+  },
+  heroName: {
+    marginTop: 18,
+    textAlign: "center",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   section: {
-    marginBottom: 20,
+    marginBottom: 22,
   },
-  infoRow: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 3,
+  groupedCard: {
+    padding: 0,
+    overflow: "hidden",
   },
-  actionRow: {
+  navRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
-  footerNote: {
-    marginTop: 12,
+  logoutRow: {
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
-  textCenter: {
-    textAlign: "center",
+  rowLabelGroup: {
+    alignItems: "center",
+    flexShrink: 0,
+  },
+  separator: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 14,
   },
 });

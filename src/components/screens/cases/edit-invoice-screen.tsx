@@ -14,11 +14,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, ScrollView } from "react-native";
 
 const INVOICE_STATUSES: InvoiceStatus[] = [
-  "Чернетка",
   "Виставлено",
   "Сплачено",
   "Частково сплачено",
-  "Протерміновано",
   "Скасовано",
 ];
 
@@ -28,6 +26,7 @@ interface EditInvoiceScreenProps {
   onSaved: (updated: {
     number: string;
     amount: number;
+    paidAmount?: number;
     serviceTitle: string;
     dueDate: string;
     status: InvoiceStatus;
@@ -50,6 +49,11 @@ export function EditInvoiceScreen({
   const [serviceTitle, setServiceTitle] = useState(invoice.serviceTitle);
   const [dueDate, setDueDate] = useState(invoice.dueDate);
   const [status, setStatus] = useState<InvoiceStatus>(invoice.status);
+  const [paidAmount, setPaidAmount] = useState(
+    invoice.paidAmount && invoice.paidAmount > 0
+      ? String(invoice.paidAmount)
+      : "",
+  );
 
   const handleSave = useCallback(() => {
     const num = parseFloat(amount);
@@ -57,9 +61,32 @@ export function EditInvoiceScreen({
       toast.error("Помилка", "Вкажіть коректну суму.");
       return;
     }
+
+    let resolvedPaidAmount = 0;
+    if (status === "Частково сплачено") {
+      const parsedPaid = parseFloat(
+        paidAmount.replace(/\s+/g, "").replace(",", "."),
+      );
+      if (!Number.isFinite(parsedPaid) || parsedPaid <= 0) {
+        toast.error("Помилка", "Вкажіть коректну сплачену суму.");
+        return;
+      }
+      if (parsedPaid >= num) {
+        toast.error(
+          "Помилка",
+          "Для часткової оплати сума має бути меншою за загальну суму рахунку.",
+        );
+        return;
+      }
+      resolvedPaidAmount = parsedPaid;
+    } else if (status === "Сплачено") {
+      resolvedPaidAmount = num;
+    }
+
     const payload = {
       number: number.trim(),
       amount: num,
+      paidAmount: resolvedPaidAmount,
       serviceTitle: serviceTitle.trim(),
       dueDate: dueDate.trim(),
       status,
@@ -69,6 +96,7 @@ export function EditInvoiceScreen({
     toast.success("Оновлено", "Рахунок успішно відредаговано!");
   }, [
     amount,
+    paidAmount,
     number,
     serviceTitle,
     dueDate,
@@ -153,6 +181,16 @@ export function EditInvoiceScreen({
           </HStack>
         </ScrollView>
       </VStack>
+
+      {status === "Частково сплачено" && (
+        <Input
+          label="Сплачена сума (грн)"
+          placeholder="0"
+          keyboardType="numeric"
+          value={paidAmount}
+          onChangeText={setPaidAmount}
+        />
+      )}
     </FormScreenLayout>
   );
 }

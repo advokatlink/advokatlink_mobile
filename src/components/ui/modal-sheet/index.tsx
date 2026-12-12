@@ -65,6 +65,7 @@ export function ModalSheet({
           </View>
 
           <ScrollView
+            showsVerticalScrollIndicator={false}
             style={styles.bodyScroll}
             contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled">

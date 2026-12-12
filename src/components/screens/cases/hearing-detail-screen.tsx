@@ -69,6 +69,7 @@ export function HearingDetailScreen({ hearing }: HearingDetailScreenProps) {
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >

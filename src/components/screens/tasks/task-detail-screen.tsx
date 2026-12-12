@@ -74,6 +74,7 @@ export function TaskDetailScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >

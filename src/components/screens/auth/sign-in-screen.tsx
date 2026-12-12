@@ -135,6 +135,7 @@ export function SignInScreen() {
         style={styles.flex1}
       >
         <ScrollView
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContainer}
         >

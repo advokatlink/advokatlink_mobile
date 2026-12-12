@@ -178,6 +178,7 @@ export function CasesListScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.container,

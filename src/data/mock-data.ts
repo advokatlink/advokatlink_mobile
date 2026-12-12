@@ -9,6 +9,7 @@ export interface TimelineEvent {
   lawyerOnly?: boolean;
   caseId?: string;
   clientId?: string;
+  entityId?: string;
 }
 
 export interface HearingItem {
@@ -38,11 +39,10 @@ export interface TaskItem {
 }
 
 export type InvoiceStatus =
-  | "Чернетка"
   | "Виставлено"
   | "Сплачено"
   | "Частково сплачено"
-  | "Протерміновано"
+  | "Прострочено"
   | "Скасовано";
 
 export interface InvoiceItem {
@@ -53,6 +53,7 @@ export interface InvoiceItem {
   clientId: string;
   clientName: string;
   amount: number;
+  paidAmount?: number;
   date: string;
   dueDate: string;
   status: InvoiceStatus;
@@ -159,6 +160,7 @@ export interface ClientContact {
   email: string;
   avatarColorIndex?: number;
   privateLabel?: string;
+  isAccessRestricted?: boolean;
   activeCaseNumber: string;
   closedCasesCount?: number;
   unreadCount: number;

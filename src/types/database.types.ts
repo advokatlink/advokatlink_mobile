@@ -186,14 +186,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "amount": number,"case_id": string | null,"client_id": string,"created_at": string,"deleted_at": string | null,"description": string | null,"due_date": string | null,"iban_details": string | null,"id": string,"invoice_number": string,"is_active": boolean,"issued_date": string,"paid_at": string | null,"payment_link": string | null,"service_title": string,"status": Database["public"]['Enums']["invoice_status"],"updated_at": string,"workspace_id": string
+                    "amount": number,"case_id": string | null,"client_id": string,"created_at": string,"deleted_at": string | null,"description": string | null,"due_date": string | null,"iban_details": string | null,"id": string,"invoice_number": string,"is_active": boolean,"issued_date": string,"paid_amount": number,"paid_at": string | null,"payment_link": string | null,"service_title": string,"status": Database["public"]['Enums']["invoice_status"],"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"case_id"?: string | null,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"due_date"?: string | null,"iban_details"?: string | null,"id"?: string,"invoice_number": string,"is_active"?: boolean,"issued_date"?: string,"paid_at"?: string | null,"payment_link"?: string | null,"service_title": string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"workspace_id": string
+                    "amount": number,"case_id"?: string | null,"client_id": string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"due_date"?: string | null,"iban_details"?: string | null,"id"?: string,"invoice_number": string,"is_active"?: boolean,"issued_date"?: string,"paid_amount"?: number,"paid_at"?: string | null,"payment_link"?: string | null,"service_title": string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "amount"?: number,"case_id"?: string | null,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"due_date"?: string | null,"iban_details"?: string | null,"id"?: string,"invoice_number"?: string,"is_active"?: boolean,"issued_date"?: string,"paid_at"?: string | null,"payment_link"?: string | null,"service_title"?: string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"workspace_id"?: string
+                    "amount"?: number,"case_id"?: string | null,"client_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string | null,"due_date"?: string | null,"iban_details"?: string | null,"id"?: string,"invoice_number"?: string,"is_active"?: boolean,"issued_date"?: string,"paid_amount"?: number,"paid_at"?: string | null,"payment_link"?: string | null,"service_title"?: string,"status"?: Database["public"]['Enums']["invoice_status"],"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -244,14 +244,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_color_index": number,"certificate_date": string | null,"certificate_issued_by": string | null,"certificate_number": string | null,"created_at": string,"deleted_at": string | null,"email": string,"full_name": string,"id": string,"is_active": boolean,"is_super_admin": boolean,"phone": string | null,"updated_at": string
+                    "address": string | null,"avatar_color_index": number,"certificate_date": string | null,"certificate_issued_by": string | null,"certificate_number": string | null,"created_at": string,"deleted_at": string | null,"email": string,"full_name": string,"id": string,"is_active": boolean,"is_super_admin": boolean,"phone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_color_index"?: number,"certificate_date"?: string | null,"certificate_issued_by"?: string | null,"certificate_number"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"full_name": string,"id": string,"is_active"?: boolean,"is_super_admin"?: boolean,"phone"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"avatar_color_index"?: number,"certificate_date"?: string | null,"certificate_issued_by"?: string | null,"certificate_number"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"full_name": string,"id": string,"is_active"?: boolean,"is_super_admin"?: boolean,"phone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_color_index"?: number,"certificate_date"?: string | null,"certificate_issued_by"?: string | null,"certificate_number"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"is_super_admin"?: boolean,"phone"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"avatar_color_index"?: number,"certificate_date"?: string | null,"certificate_issued_by"?: string | null,"certificate_number"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"is_super_admin"?: boolean,"phone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -330,14 +330,14 @@ isOneToOne: false
                   ]
                 },"timeline_events": {
                   Row: {
-                    "case_id": string | null,"client_id": string | null,"created_at": string,"description": string | null,"event_type": Database["public"]['Enums']["timeline_event_type"],"id": string,"lawyer_only": boolean,"title": string,"workspace_id": string
+                    "case_id": string | null,"client_id": string | null,"created_at": string,"description": string | null,"entity_id": string | null,"event_type": Database["public"]['Enums']["timeline_event_type"],"id": string,"lawyer_only": boolean,"title": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "case_id"?: string | null,"client_id"?: string | null,"created_at"?: string,"description"?: string | null,"event_type": Database["public"]['Enums']["timeline_event_type"],"id"?: string,"lawyer_only"?: boolean,"title": string,"workspace_id": string
+                    "case_id"?: string | null,"client_id"?: string | null,"created_at"?: string,"description"?: string | null,"entity_id"?: string | null,"event_type": Database["public"]['Enums']["timeline_event_type"],"id"?: string,"lawyer_only"?: boolean,"title": string,"workspace_id": string
                   }
                   Update: {
-                    "case_id"?: string | null,"client_id"?: string | null,"created_at"?: string,"description"?: string | null,"event_type"?: Database["public"]['Enums']["timeline_event_type"],"id"?: string,"lawyer_only"?: boolean,"title"?: string,"workspace_id"?: string
+                    "case_id"?: string | null,"client_id"?: string | null,"created_at"?: string,"description"?: string | null,"entity_id"?: string | null,"event_type"?: Database["public"]['Enums']["timeline_event_type"],"id"?: string,"lawyer_only"?: boolean,"title"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -424,6 +424,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "workspace_members_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workspace_bank_templates": {
+                  Row: {
+                    "bank_name": string | null,"created_at": string,"deleted_at": string | null,"edrpou": string | null,"iban": string,"id": string,"is_active": boolean,"is_default": boolean,"name": string,"payment_link": string | null,"payment_purpose": string | null,"recipient": string,"updated_at": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bank_name"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"edrpou"?: string | null,"iban": string,"id"?: string,"is_active"?: boolean,"is_default"?: boolean,"name": string,"payment_link"?: string | null,"payment_purpose"?: string | null,"recipient"?: string,"updated_at"?: string,"workspace_id": string
+                  }
+                  Update: {
+                    "bank_name"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"edrpou"?: string | null,"iban"?: string,"id"?: string,"is_active"?: boolean,"is_default"?: boolean,"name"?: string,"payment_link"?: string | null,"payment_purpose"?: string | null,"recipient"?: string,"updated_at"?: string,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workspace_bank_templates_workspace_id_fkey"
       columns: ["workspace_id"]
 isOneToOne: false
       referencedRelation: "workspaces"

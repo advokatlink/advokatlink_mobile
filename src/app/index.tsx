@@ -1,13 +1,19 @@
-import { APP_NAME } from "@/constants/app";
-import { AppHeader, HeaderLeftAction, HeaderRightAction } from "@/components/app-header";
-import { AccountSettingsScreen } from "@/components/screens/account-settings-screen";
+import {
+  AppHeader,
+  HeaderLeftAction,
+  HeaderRightAction,
+} from "@/components/app-header";
+import {
+  AccountSettingsScreen,
+  type SettingsSubScreen,
+} from "@/components/screens/account-settings-screen";
 import { AuthScreen } from "@/components/screens/auth-screen";
 import { CaseNavState, CasesScreen } from "@/components/screens/cases-screen";
+import { CaseSectionTab } from "@/components/screens/cases/case-detail-screen";
 import {
   ClientNavState,
   ClientsScreen,
 } from "@/components/screens/clients-screen";
-import { InvoicesScreen } from "@/components/screens/invoices-screen";
 import { MessagesScreen } from "@/components/screens/messages-screen";
 import {
   ServicesNavState,
@@ -16,20 +22,28 @@ import {
 import { TasksNavState, TasksScreen } from "@/components/screens/tasks-screen";
 import { TimelineScreen } from "@/components/screens/timeline-screen";
 import { AppTabKey, BottomTabBar } from "@/components/tab-bar";
-import { useBaseTheme } from "@/components/ui";
+import { ScreenTransition, useBaseTheme } from "@/components/ui";
+import { APP_NAME } from "@/constants/app";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
+import { useBankTemplates } from "@/lib/bank-templates";
 import { exportHearingsToDeviceCalendar } from "@/utils/calendar";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Alert, SafeAreaView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  SafeAreaView,
+  StyleSheet,
+  View,
+} from "react-native";
 
 function pluralizeUk(
   count: number,
   one: string,
   few: string,
-  many: string
+  many: string,
 ): string {
   const abs = Math.abs(count);
   const mod10 = abs % 10;
@@ -54,8 +68,16 @@ export default function AppMainScreen() {
     isLocked,
     resetRole,
   } = useRole();
-  const { clients, cases, archivedCases, standaloneTasks, invoices, services } =
-    useAppData();
+  const {
+    clients,
+    blockedClients,
+    cases,
+    archivedCases,
+    standaloneTasks,
+    invoices,
+    services,
+  } = useAppData();
+  const { templates: bankTemplates } = useBankTemplates();
   const { isDark, colors } = useBaseTheme();
 
   // Active bottom tab
@@ -63,14 +85,27 @@ export default function AppMainScreen() {
   const [selectedCaseIdFromTimeline, setSelectedCaseIdFromTimeline] = useState<
     string | null
   >(null);
+  const [
+    selectedCaseSubScreenFromTimeline,
+    setSelectedCaseSubScreenFromTimeline,
+  ] = useState<CaseSectionTab | null>(null);
+  const [selectedInvoiceIdFromTimeline, setSelectedInvoiceIdFromTimeline] =
+    useState<string | null>(null);
+  const [selectedHearingIdFromTimeline, setSelectedHearingIdFromTimeline] =
+    useState<string | null>(null);
+  const [selectedTaskIdFromTimeline, setSelectedTaskIdFromTimeline] = useState<
+    string | null
+  >(null);
 
   // Modal/Screen overlay: Account settings
   const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
+  const [accountSubScreen, setAccountSubScreen] =
+    useState<SettingsSubScreen>(null);
   const accountEditRef = useRef<(() => void) | null>(null);
 
   // Sub-navigation state for messages (Lawyer chat with specific client)
   const [activeChatClientId, setActiveChatClientId] = useState<string | null>(
-    null
+    null,
   );
   // Track where chat was opened from so Back returns to the exact place
   const [chatReturnContext, setChatReturnContext] = useState<
@@ -134,12 +169,16 @@ export default function AppMainScreen() {
   // Handle switching tabs
   const handleTabChange = (newTab: AppTabKey) => {
     setIsAccountSettingsOpen(false);
+    setAccountSubScreen(null);
     setClientNav({ clientName: null });
     setSelectedClientIdForClientsTab(null);
     setClientReturnContext(null);
     setChatReturnContext(null);
     if (newTab !== "cases") {
       setSelectedCaseIdFromTimeline(null);
+      setSelectedCaseSubScreenFromTimeline(null);
+      setSelectedInvoiceIdFromTimeline(null);
+      setSelectedHearingIdFromTimeline(null);
       setCaseNav({
         caseId: null,
         caseTitle: null,
@@ -150,6 +189,7 @@ export default function AppMainScreen() {
       });
     }
     if (newTab !== "tasks") {
+      setSelectedTaskIdFromTimeline(null);
       setTasksNav({ mode: "list", taskTitle: null });
     }
     if (newTab !== "services") {
@@ -169,7 +209,10 @@ export default function AppMainScreen() {
         ]}
       >
         <StatusBar style={isDark ? "light" : "dark"} />
-        <ActivityIndicator size="large" color={isDark ? "#E3E3E3" : "#37352F"} />
+        <ActivityIndicator
+          size="large"
+          color={isDark ? "#E3E3E3" : "#37352F"}
+        />
       </SafeAreaView>
     );
   }
@@ -189,19 +232,82 @@ export default function AppMainScreen() {
     let onSecondaryRightPress: (() => void) | undefined = undefined;
 
     if (isAccountSettingsOpen) {
-      headerTitle = "Аккаунт";
-      showBack = true;
-      onBackAction = () => setIsAccountSettingsOpen(false);
-      rightAction = "edit";
-      onRightPress = () => accountEditRef.current?.();
+      if (accountSubScreen === "certificate") {
+        headerTitle = "Свідоцтво адвоката";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+        rightAction = "edit";
+        onRightPress = () => setAccountSubScreen("certificate-edit");
+      } else if (accountSubScreen === "certificate-edit") {
+        headerTitle = "Редагувати свідоцтво";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen("certificate");
+        rightAction = "confirm";
+        onRightPress = () => accountEditRef.current?.();
+      } else if (accountSubScreen === "contacts") {
+        headerTitle = "Контактна інформація";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+        rightAction = "edit";
+        onRightPress = () => setAccountSubScreen("contacts-edit");
+      } else if (accountSubScreen === "contacts-edit") {
+        headerTitle = "Редагувати контакти";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen("contacts");
+        rightAction = "confirm";
+        onRightPress = () => accountEditRef.current?.();
+      } else if (accountSubScreen === "banking") {
+        headerTitle = "Банківські реквізити";
+        headerSubtitle = pluralizeUk(
+          bankTemplates.length,
+          "шаблон",
+          "шаблони",
+          "шаблонів",
+        );
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+        rightAction = "add";
+        onRightPress = () => setAccountSubScreen("banking-create");
+      } else if (accountSubScreen === "banking-create") {
+        headerTitle = "Нові реквізити";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen("banking");
+        rightAction = "confirm";
+        onRightPress = () => accountEditRef.current?.();
+      } else if (accountSubScreen === "banking-edit") {
+        headerTitle = "Редагувати реквізити";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen("banking");
+        rightAction = "confirm";
+        onRightPress = () => accountEditRef.current?.();
+      } else if (accountSubScreen === "general") {
+        headerTitle = "Загальні";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+      } else if (accountSubScreen === "security") {
+        headerTitle = "Безпека";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+      } else if (accountSubScreen === "notifications") {
+        headerTitle = "Сповіщення";
+        showBack = true;
+        onBackAction = () => setAccountSubScreen(null);
+      } else {
+        headerTitle = "Налаштування";
+        showBack = true;
+        onBackAction = () => {
+          setAccountSubScreen(null);
+          setIsAccountSettingsOpen(false);
+        };
+      }
     } else if (activeTab === "timeline") {
       headerTitle = APP_NAME;
       rightAction = "profile";
       onRightPress = () => setIsAccountSettingsOpen(true);
     } else if (activeTab === "messages") {
       if (activeChatClientId) {
-        const activeChatClient = clients.find(
-          (c) => c.id === activeChatClientId
+        const activeChatClient = [...clients, ...blockedClients].find(
+          (c) => c.id === activeChatClientId,
         );
         if (role === "client") {
           headerTitle = lawyerProfile.name || "Адвокат";
@@ -213,7 +319,7 @@ export default function AppMainScreen() {
           messagesCount,
           "повідомлення",
           "повідомлення",
-          "повідомлень"
+          "повідомлень",
         );
         showBack = true;
         onBackAction = () => {
@@ -240,7 +346,7 @@ export default function AppMainScreen() {
           dialogsCount,
           "діалог",
           "діалоги",
-          "діалогів"
+          "діалогів",
         );
       }
       rightAction = "none";
@@ -261,46 +367,46 @@ export default function AppMainScreen() {
           invoices:
             caseNav.detailType === "invoice" ? "Деталі рахунку" : "Рахунки",
           tasks: caseNav.detailType === "task" ? "Деталі задачі" : "Завдання",
-          stateHistory: "Історія стану",
+          stateHistory: "Історія справи",
         };
         headerTitle = subTitles[caseNav.subScreen] ?? "Справа";
         if (!caseNav.detailType) {
           const activeCase = [...cases, ...archivedCases].find(
-            (c) => c.id === caseNav.caseId
+            (c) => c.id === caseNav.caseId,
           );
           if (caseNav.subScreen === "docs") {
             headerSubtitle = pluralizeUk(
               activeCase?.documents.length ?? 0,
               "документ",
               "документи",
-              "документів"
+              "документів",
             );
           } else if (caseNav.subScreen === "hearings") {
             headerSubtitle = pluralizeUk(
               activeCase?.hearings.length ?? 0,
               "засідання",
               "засідання",
-              "засідань"
+              "засідань",
             );
           } else if (caseNav.subScreen === "invoices") {
             const caseInvoicesCount = invoices.filter(
-              (inv) => inv.caseId === caseNav.caseId
+              (inv) => inv.caseId === caseNav.caseId,
             ).length;
             headerSubtitle = pluralizeUk(
               caseInvoicesCount,
               "рахунок",
               "рахунки",
-              "рахунків"
+              "рахунків",
             );
           } else if (caseNav.subScreen === "tasks") {
             const caseTasksCount = (activeCase?.tasks ?? []).filter(
-              (t) => !(role === "client" && t.isInternal)
+              (t) => !(role === "client" && t.isInternal),
             ).length;
             headerSubtitle = pluralizeUk(
               caseTasksCount,
               "завдання",
               "завдання",
-              "завдань"
+              "завдань",
             );
           } else if (caseNav.subScreen === "stateHistory") {
             const historyCount =
@@ -313,7 +419,7 @@ export default function AppMainScreen() {
               historyCount,
               "запис",
               "записи",
-              "записів"
+              "записів",
             );
           }
         }
@@ -341,14 +447,14 @@ export default function AppMainScreen() {
             }
           } else {
             const activeCase = [...cases, ...archivedCases].find(
-              (c) => c.id === caseNav.caseId
+              (c) => c.id === caseNav.caseId,
             );
             const handleSyncHearingsToCalendar = () => {
               const caseHearings = activeCase?.hearings ?? [];
               if (caseHearings.length === 0) {
                 toast.info(
                   "Календар",
-                  "У цій справі ще немає засідань для експорту."
+                  "У цій справі ще немає засідань для експорту.",
                 );
                 return;
               }
@@ -363,7 +469,7 @@ export default function AppMainScreen() {
                       void (async () => {
                         const result = await exportHearingsToDeviceCalendar(
                           caseHearings,
-                          activeCase?.caseNumber
+                          activeCase?.caseNumber,
                         );
                         if (result.error) {
                           toast.error("Календар", result.error);
@@ -372,18 +478,18 @@ export default function AppMainScreen() {
                         if (result.added > 0) {
                           toast.success(
                             "Календар",
-                            `Додано засідань до календаря: ${result.added}`
+                            `Додано засідань до календаря: ${result.added}`,
                           );
                         } else {
                           toast.info(
                             "Календар",
-                            "Не вдалося додати засідання — перевірте формат дати."
+                            "Не вдалося додати засідання — перевірте формат дати.",
                           );
                         }
                       })();
                     },
                   },
-                ]
+                ],
               );
             };
 
@@ -475,7 +581,7 @@ export default function AppMainScreen() {
           clients.length,
           "клієнт",
           "клієнти",
-          "клієнтів"
+          "клієнтів",
         );
         rightAction = "add";
         onRightPress = () => clientAddActionRef.current?.();
@@ -514,7 +620,7 @@ export default function AppMainScreen() {
               acc +
               c.tasks.filter((t) => !(role === "client" && t.isInternal))
                 .length,
-            0
+            0,
           ) +
           standaloneTasks.filter((t) => !(role === "client" && t.isInternal))
             .length;
@@ -522,20 +628,11 @@ export default function AppMainScreen() {
           totalTasksCount,
           "завдання",
           "завдання",
-          "завдань"
+          "завдань",
         );
         rightAction = "add";
         onRightPress = () => tasksHeaderActionRef.current?.();
       }
-    } else if (activeTab === "invoices") {
-      headerTitle = "Рахунки";
-      headerSubtitle = pluralizeUk(
-        invoices.length,
-        "рахунок",
-        "рахунки",
-        "рахунків"
-      );
-      rightAction = "none";
     } else if (activeTab === "services") {
       if (servicesNav.mode === "create") {
         headerTitle = "Нова послуга";
@@ -567,7 +664,7 @@ export default function AppMainScreen() {
           services.length,
           "послуга",
           "послуги",
-          "послуг"
+          "послуг",
         );
         rightAction = "add";
         onRightPress = () => servicesHeaderActionRef.current?.();
@@ -594,97 +691,128 @@ export default function AppMainScreen() {
 
         {/* Main content or Account settings screen */}
         <View style={styles.tabContentContainer}>
-          {isAccountSettingsOpen ? (
-            <AccountSettingsScreen
-              onBack={() => setIsAccountSettingsOpen(false)}
-              onSwitchRole={() => {
-                setIsAccountSettingsOpen(false);
-                resetRole();
-              }}
-              editTriggerRef={accountEditRef}
-            />
-          ) : (
-            <>
-              {activeTab === "timeline" && (
-                <TimelineScreen
-                  onNavigate={(tab, contextData) => {
-                    if (contextData?.caseId) {
-                      setSelectedCaseIdFromTimeline(contextData.caseId);
-                    }
-                    setActiveTab(tab);
-                  }}
-                />
-              )}
-              {activeTab === "messages" && (
-                <MessagesScreen
-                  activeClientId={activeChatClientId}
-                  onSelectClient={setActiveChatClientId}
-                />
-              )}
-              {activeTab === "cases" && (
-                <CasesScreen
-                  onOpenChat={(clientId, caseId) => {
-                    setActiveChatClientId(clientId);
-                    setChatReturnContext({ from: "cases", caseId });
-                    setSelectedCaseIdFromTimeline(caseId);
-                    setActiveTab("messages");
-                  }}
-                  onOpenClientDetail={(clientId, caseId) => {
-                    setSelectedClientIdForClientsTab(clientId);
-                    setClientReturnContext({ from: "cases", caseId });
-                    setActiveTab("clients");
-                  }}
-                  initialSelectedCaseId={selectedCaseIdFromTimeline}
-                  onCaseNavChange={setCaseNav}
-                  activeCaseNavRef={caseNavBackRef}
-                  headerActionRef={caseHeaderActionRef}
-                />
-              )}
-              {activeTab === "clients" && (
-                <ClientsScreen
-                  initialSelectedClientId={selectedClientIdForClientsTab}
-                  onOpenChatWithClient={(clientId) => {
-                    setActiveChatClientId(clientId);
-                    setChatReturnContext({ from: "clients", clientId });
-                    setSelectedClientIdForClientsTab(clientId);
-                    setActiveTab("messages");
-                  }}
-                  onOpenCaseDetail={(caseId) => {
-                    setClientReturnContext(null);
-                    setSelectedCaseIdFromTimeline(caseId);
-                    setActiveTab("cases");
-                  }}
-                  onClientNavChange={setClientNav}
-                  activeClientNavRef={clientNavBackRef}
-                  moreTriggerRef={clientMoreActionRef}
-                  addTriggerRef={clientAddActionRef}
-                />
-              )}
-              {activeTab === "tasks" && (
-                <TasksScreen
-                  onOpenCaseDetail={(caseId) => {
-                    setSelectedCaseIdFromTimeline(caseId);
-                    setActiveTab("cases");
-                  }}
-                  onTasksNavChange={setTasksNav}
-                  activeTasksNavRef={tasksNavBackRef}
-                  headerActionRef={tasksHeaderActionRef}
-                />
-              )}
-              {activeTab === "invoices" && <InvoicesScreen />}
-              {activeTab === "services" && (
-                <ServicesScreen
-                  onOpenChatWithService={() => {
-                    setActiveChatClientId(user?.id ?? "client-kovalenko");
-                    setActiveTab("messages");
-                  }}
-                  onServicesNavChange={setServicesNav}
-                  activeServicesNavRef={servicesNavBackRef}
-                  headerActionRef={servicesHeaderActionRef}
-                />
-              )}
-            </>
-          )}
+          <ScreenTransition
+            group="root"
+            depth={isAccountSettingsOpen ? 1 : 0}
+            screenKey={isAccountSettingsOpen ? "settings" : activeTab}
+          >
+            {isAccountSettingsOpen ? (
+              <AccountSettingsScreen
+                onBack={() => {
+                  setAccountSubScreen(null);
+                  setIsAccountSettingsOpen(false);
+                }}
+                onSwitchRole={() => {
+                  setAccountSubScreen(null);
+                  setIsAccountSettingsOpen(false);
+                  resetRole();
+                }}
+                activeSubScreen={accountSubScreen}
+                onSelectSubScreen={setAccountSubScreen}
+                editTriggerRef={accountEditRef}
+              />
+            ) : (
+              <>
+                {activeTab === "timeline" && (
+                  <TimelineScreen
+                    onNavigate={(tab, contextData) => {
+                      setSelectedCaseIdFromTimeline(
+                        contextData?.caseId ?? null,
+                      );
+                      setSelectedCaseSubScreenFromTimeline(
+                        contextData?.subScreen ?? null,
+                      );
+                      setSelectedInvoiceIdFromTimeline(
+                        contextData?.invoiceId ?? null,
+                      );
+                      setSelectedHearingIdFromTimeline(
+                        contextData?.hearingId ?? null,
+                      );
+                      setSelectedTaskIdFromTimeline(
+                        contextData?.taskId ?? null,
+                      );
+                      if (tab === "messages" && contextData?.clientId) {
+                        setActiveChatClientId(contextData.clientId);
+                      }
+                      setActiveTab(tab);
+                    }}
+                  />
+                )}
+                {activeTab === "messages" && (
+                  <MessagesScreen
+                    activeClientId={activeChatClientId}
+                    onSelectClient={setActiveChatClientId}
+                  />
+                )}
+                {activeTab === "cases" && (
+                  <CasesScreen
+                    onOpenChat={(clientId, caseId) => {
+                      setActiveChatClientId(clientId);
+                      setChatReturnContext({ from: "cases", caseId });
+                      setSelectedCaseIdFromTimeline(caseId);
+                      setActiveTab("messages");
+                    }}
+                    onOpenClientDetail={(clientId, caseId) => {
+                      setSelectedClientIdForClientsTab(clientId);
+                      setClientReturnContext({ from: "cases", caseId });
+                      setActiveTab("clients");
+                    }}
+                    initialSelectedCaseId={selectedCaseIdFromTimeline}
+                    initialSubScreen={selectedCaseSubScreenFromTimeline}
+                    initialSelectedInvoiceId={selectedInvoiceIdFromTimeline}
+                    initialSelectedHearingId={selectedHearingIdFromTimeline}
+                    initialSelectedTaskId={selectedTaskIdFromTimeline}
+                    onCaseNavChange={setCaseNav}
+                    activeCaseNavRef={caseNavBackRef}
+                    headerActionRef={caseHeaderActionRef}
+                  />
+                )}
+                {activeTab === "clients" && (
+                  <ClientsScreen
+                    initialSelectedClientId={selectedClientIdForClientsTab}
+                    onOpenChatWithClient={(clientId) => {
+                      setActiveChatClientId(clientId);
+                      setChatReturnContext({ from: "clients", clientId });
+                      setSelectedClientIdForClientsTab(clientId);
+                      setActiveTab("messages");
+                    }}
+                    onOpenCaseDetail={(caseId) => {
+                      setClientReturnContext(null);
+                      setSelectedCaseIdFromTimeline(caseId);
+                      setActiveTab("cases");
+                    }}
+                    onClientNavChange={setClientNav}
+                    activeClientNavRef={clientNavBackRef}
+                    moreTriggerRef={clientMoreActionRef}
+                    addTriggerRef={clientAddActionRef}
+                  />
+                )}
+                {activeTab === "tasks" && (
+                  <TasksScreen
+                    initialSelectedTaskId={selectedTaskIdFromTimeline}
+                    onOpenCaseDetail={(caseId) => {
+                      setSelectedCaseIdFromTimeline(caseId);
+                      setActiveTab("cases");
+                    }}
+                    onTasksNavChange={setTasksNav}
+                    activeTasksNavRef={tasksNavBackRef}
+                    headerActionRef={tasksHeaderActionRef}
+                  />
+                )}
+                {activeTab === "services" && (
+                  <ServicesScreen
+                    onOpenChatWithService={() => {
+                      setActiveChatClientId(user?.id ?? "client-kovalenko");
+                      setActiveTab("messages");
+                    }}
+                    onServicesNavChange={setServicesNav}
+                    activeServicesNavRef={servicesNavBackRef}
+                    headerActionRef={servicesHeaderActionRef}
+                  />
+                )}
+              </>
+            )}
+          </ScreenTransition>
         </View>
 
         {/* Hide Bottom Tab Bar while inside an active chat so keyboard pushes input cleanly */}

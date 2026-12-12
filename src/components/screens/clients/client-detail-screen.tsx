@@ -1,5 +1,7 @@
 import {
   Avatar,
+  Badge,
+  BadgeText,
   ButtonIcon,
   ButtonText,
   Card,
@@ -22,7 +24,7 @@ import { ChatIcon, MailIcon, PhoneIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
 import { CaseItem, ClientContact } from "@/data/mock-data";
-import { Pencil, Scroll, ShieldOff } from "lucide-react-native";
+import { Pencil, Scroll, ShieldCheck, ShieldOff } from "lucide-react-native";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -38,6 +40,7 @@ interface ClientDetailScreenProps {
   cases: CaseItem[];
   moreTriggerRef?: React.MutableRefObject<(() => void) | null>;
   onClientBlocked?: () => void;
+  onClientRestored?: () => void;
   onOpenChatWithClient?: (clientId: string) => void;
   onOpenCaseDetail?: (caseId: string) => void;
 }
@@ -47,6 +50,7 @@ export function ClientDetailScreen({
   cases,
   moreTriggerRef,
   onClientBlocked,
+  onClientRestored,
   onOpenChatWithClient,
   onOpenCaseDetail,
 }: ClientDetailScreenProps) {
@@ -54,6 +58,7 @@ export function ClientDetailScreen({
   const { isDark, colors } = useBaseTheme();
   const caseNumberColor = isDark ? "#4DA3FF" : colors.accent;
   const { firstName, lastName } = splitFullName(client.name);
+  const isRestricted = Boolean(client.isAccessRestricted);
   const trimmedEmail = client.email?.trim() ?? "";
   const trimmedPhone = client.phone?.trim() ?? "";
   const hasEmail = Boolean(trimmedEmail);
@@ -95,6 +100,31 @@ export function ClientDetailScreen({
     );
   }, [client.id, client.name, manageClientAccess, onClientBlocked]);
 
+  const handleRestoreClient = useCallback(() => {
+    Alert.alert(
+      "Відновити доступ?",
+      `Клієнт ${client.name} знову отримає доступ до кабінету та справ у цьому просторі.`,
+      [
+        { text: "Скасувати", style: "cancel" },
+        {
+          text: "Відновити доступ",
+          onPress: async () => {
+            const res = await manageClientAccess(client.id, "restore");
+            if (res.error) {
+              toast.error("Помилка", res.error);
+              return;
+            }
+            toast.success(
+              "Доступ відновлено",
+              `Доступ для ${client.name} відновлено`,
+            );
+            onClientRestored?.();
+          },
+        },
+      ],
+    );
+  }, [client.id, client.name, manageClientAccess, onClientRestored]);
+
   useEffect(() => {
     if (!moreTriggerRef) return;
     moreTriggerRef.current = () => {
@@ -132,6 +162,7 @@ export function ClientDetailScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
     >
@@ -153,6 +184,14 @@ export function ClientDetailScreen({
                 {client.privateLabel}
               </Text>
             ) : null}
+            {isRestricted && (
+              <Badge action="error" style={styles.restrictedBadge}>
+                <ShieldOff size={12} color={colors.tags.error.text} />
+                <BadgeText action="error" style={styles.restrictedBadgeText}>
+                  Доступ обмежено
+                </BadgeText>
+              </Badge>
+            )}
           </VStack>
         </HStack>
 
@@ -332,13 +371,20 @@ export function ClientDetailScreen({
             iconComponent: Pencil,
             onPress: openLabelModal,
           },
-          {
-            id: "block-access",
-            label: "Обмежити доступ",
-            iconComponent: ShieldOff,
-            destructive: true,
-            onPress: handleBlockClient,
-          },
+          isRestricted
+            ? {
+                id: "restore-access",
+                label: "Відновити доступ",
+                iconComponent: ShieldCheck,
+                onPress: handleRestoreClient,
+              }
+            : {
+                id: "block-access",
+                label: "Обмежити доступ",
+                iconComponent: ShieldOff,
+                destructive: true,
+                onPress: handleBlockClient,
+              },
         ]}
       />
 
@@ -392,6 +438,17 @@ const styles = StyleSheet.create({
   clientHeader: {
     alignItems: "center",
     paddingVertical: 4,
+  },
+  restrictedBadge: {
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 4,
+  },
+  restrictedBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
   },
   contactCard: {
     padding: 16,

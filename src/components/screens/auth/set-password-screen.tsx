@@ -64,6 +64,7 @@ export function SetPasswordScreen() {
         style={styles.flex1}
       >
         <ScrollView
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContainer}
         >

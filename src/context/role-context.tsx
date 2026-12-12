@@ -25,6 +25,7 @@ export interface UserProfile {
   details: string;
   email?: string;
   phone?: string;
+  address?: string;
   avatarColorIndex?: number;
   certificateNumber?: string;
   certificateDate?: string;
@@ -34,6 +35,7 @@ export interface UserProfile {
 export interface ProfileUpdateInput {
   name?: string;
   phone?: string;
+  address?: string;
   certificateNumber?: string;
   certificateDate?: string;
   certificateIssuedBy?: string;
@@ -88,6 +90,7 @@ export const lawyerMockUser: UserProfile = {
   details: "Адвокат",
   phone: "+380501234567",
   email: "advokat@example.com",
+  address: "м. Київ, вул. Хрещатик, 15",
   avatarColorIndex: 2,
   certificateNumber: "№ 004812",
   certificateDate: "15.04.2018",
@@ -362,6 +365,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         details: ws.title,
         email: profileRow?.email ?? authUser.email,
         phone: profileRow?.phone ?? undefined,
+        address: profileRow?.address ?? undefined,
         avatarColorIndex: profileRow?.avatar_color_index ?? undefined,
         certificateNumber: profileRow?.certificate_number ?? undefined,
         certificateDate: profileRow?.certificate_date ?? undefined,
@@ -396,6 +400,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
               details: ws.title,
               email: lawyerRow.email,
               phone: lawyerRow.phone ?? undefined,
+              address: lawyerRow.address ?? undefined,
               avatarColorIndex: lawyerRow.avatar_color_index ?? undefined,
               certificateNumber: lawyerRow.certificate_number ?? undefined,
               certificateDate: lawyerRow.certificate_date ?? undefined,
@@ -600,6 +605,9 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         {};
       if (patch.name !== undefined) updatePayload.full_name = patch.name;
       if (patch.phone !== undefined) updatePayload.phone = patch.phone || null;
+      if (patch.address !== undefined) {
+        updatePayload.address = patch.address || null;
+      }
       if (patch.certificateNumber !== undefined) {
         updatePayload.certificate_number = patch.certificateNumber || null;
       }
@@ -610,10 +618,20 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         updatePayload.certificate_issued_by = patch.certificateIssuedBy || null;
       }
 
-      const { error } = await supabase
+      let { error } = await supabase
         .from("profiles")
         .update(updatePayload)
         .eq("id", session.user.id);
+
+      // Graceful fallback if the `address` migration hasn't been pushed to remote DB yet
+      if (error && updatePayload.address !== undefined && error.message.includes("address")) {
+        const { address: _ignored, ...fallbackPayload } = updatePayload;
+        const retry = await supabase
+          .from("profiles")
+          .update(fallbackPayload)
+          .eq("id", session.user.id);
+        error = retry.error;
+      }
 
       if (error) {
         return { error: error.message };

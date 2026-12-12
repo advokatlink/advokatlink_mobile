@@ -28,6 +28,7 @@ export function CaseHearingsScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.container, isEmpty && styles.emptyContainer]}
     >

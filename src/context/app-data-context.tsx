@@ -68,6 +68,7 @@ interface WorkspaceSnapshot {
   invoices: InvoiceItem[];
   services: ServiceItem[];
   clients: ClientContact[];
+  blockedClients: ClientContact[];
 }
 
 interface AppDataContextType {
@@ -84,6 +85,7 @@ interface AppDataContextType {
   services: ServiceItem[];
   serviceCategories: string[];
   clients: ClientContact[];
+  blockedClients: ClientContact[];
   isLoadingData: boolean;
   refreshAll: () => Promise<void>;
   updateCasePublicState: (caseId: string, newState: string) => void;
@@ -140,6 +142,7 @@ interface AppDataContextType {
     number?: string;
     status?: InvoiceStatus;
     iban?: string;
+    paymentLink?: string;
   }) => void;
   updateInvoice: (invoiceId: string, updated: Partial<InvoiceItem>) => void;
   markInvoicePaid: (invoiceId: string) => void;
@@ -191,6 +194,7 @@ const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
   invoices: [],
   services: [],
   clients: [],
+  blockedClients: [],
 };
 
 function parseCaseStateUpdatedMs(caseItem: CaseItem): number {
@@ -284,8 +288,7 @@ async function fetchWorkspaceSnapshot(
     supabase
       .from("workspace_members")
       .select("*")
-      .eq("workspace_id", workspaceId)
-      .eq("is_active", true),
+      .eq("workspace_id", workspaceId),
     supabase.from("profiles").select("*"),
     role === "lawyer"
       ? supabase
@@ -524,9 +527,10 @@ async function fetchWorkspaceSnapshot(
     messagesByClient.set(m.client_id, bucket);
   }
 
-  // Build ClientContact list (for lawyer: all client members; for client: own dialog entry)
-  const clientMembers = members.filter((m) => m.role === "client");
-  const mappedClients: ClientContact[] = clientMembers.map((m) => {
+  // Build ClientContact lists (active and access-restricted clients)
+  const mapClientMember = (
+    m: DbTables["workspace_members"]["Row"]
+  ): ClientContact => {
     const profile = profileMap.get(m.user_id);
     const clientCase = caseRows.find(
       (c) =>
@@ -544,6 +548,7 @@ async function fetchWorkspaceSnapshot(
       email: profile?.email ?? "",
       avatarColorIndex: profile?.avatar_color_index ?? undefined,
       privateLabel: privateLabelByClient.get(m.user_id),
+      isAccessRestricted: !m.is_active,
       activeCaseNumber: clientCase?.case_number ?? "",
       closedCasesCount: closedCasesCountByClient.get(m.user_id) ?? 0,
       unreadCount: msgBucket?.unreadForMe ?? 0,
@@ -551,7 +556,15 @@ async function fetchWorkspaceSnapshot(
       lastMessageTime: lastMsg?.timestamp ?? "",
       messages: msgs,
     };
-  });
+  };
+
+  const clientMembers = members.filter((m) => m.role === "client");
+  const mappedClients: ClientContact[] = clientMembers
+    .filter((m) => m.is_active)
+    .map(mapClientMember);
+  const mappedBlockedClients: ClientContact[] = clientMembers
+    .filter((m) => !m.is_active)
+    .map(mapClientMember);
 
   const hasMoreTimeline = timelineRows.length > TIMELINE_PAGE_SIZE;
   const visibleTimelineRows = hasMoreTimeline
@@ -568,6 +581,7 @@ async function fetchWorkspaceSnapshot(
     ),
     services: serviceRows.map(mapServiceRow),
     clients: mappedClients,
+    blockedClients: mappedBlockedClients,
   };
 }
 
@@ -1038,9 +1052,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         : [...prev, trimmed]
     );
   }, []);
-  const clients = isLiveMode
-    ? (liveData ?? EMPTY_SNAPSHOT).clients
-    : demoClients;
+  const clients = useMemo(
+    () =>
+      isLiveMode
+        ? (liveData ?? EMPTY_SNAPSHOT).clients
+        : demoClients.filter((c) => !c.isAccessRestricted),
+    [isLiveMode, liveData, demoClients]
+  );
+  const blockedClients = useMemo(
+    () =>
+      isLiveMode
+        ? (liveData ?? EMPTY_SNAPSHOT).blockedClients
+        : demoClients.filter((c) => Boolean(c.isAccessRestricted)),
+    [isLiveMode, liveData, demoClients]
+  );
 
   // Demo helper
   const addDemoTimelineEvent = (
@@ -1864,6 +1889,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           amount: data.amount,
           due_date: data.dueDate ?? null,
           iban_details: data.iban ?? null,
+          payment_link: data.paymentLink ?? null,
           status: INVOICE_STATUS_TO_DB[data.status ?? "Виставлено"],
         })
         .then(({ error }) => {
@@ -1888,14 +1914,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       caseTitle: targetCase?.title
         ? `Справа № ${targetCase.caseNumber}`
         : "Юридична справа",
-      clientId: targetCase?.clientId ?? "client-kovalenko",
+      clientId: data.clientId ?? targetCase?.clientId ?? "client-kovalenko",
       clientName: data.clientName,
       amount: data.amount,
       date: dateStr,
       dueDate: data.dueDate ?? "2026-11-20",
       status: data.status ?? "Виставлено",
       serviceTitle: data.serviceTitle,
-      paymentLink: "https://pay.example.com/inv-new",
+      paymentLink: data.paymentLink ?? "https://pay.example.com/inv-new",
       iban: data.iban ?? "UA683052990000026001234567890",
     };
     setDemoInvoices((prev) => [newInvoice, ...prev]);
@@ -1909,7 +1935,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       description: `${newInvoice.serviceTitle} — ${newInvoice.amount.toLocaleString()} грн (Клієнт: ${newInvoice.clientName}).`,
       type: "invoice",
       caseId: data.caseId,
-      clientId: targetCase?.clientId,
+      clientId: data.clientId ?? targetCase?.clientId,
+      entityId: newInvoice.id,
     });
   };
 
@@ -1920,6 +1947,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (updated.serviceTitle !== undefined)
         payload.service_title = updated.serviceTitle;
       if (updated.amount !== undefined) payload.amount = updated.amount;
+      if (updated.paidAmount !== undefined)
+        payload.paid_amount = updated.paidAmount;
       if (updated.dueDate !== undefined)
         payload.due_date = updated.dueDate || null;
       if (updated.iban !== undefined)
@@ -2249,6 +2278,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     action: "block" | "restore"
   ) => {
     if (!isLiveMode || !workspaceId) {
+      const restricted = action === "block";
+      setDemoClients((prev) =>
+        prev.map((c) =>
+          c.id === clientId ? { ...c, isAccessRestricted: restricted } : c
+        )
+      );
       return {};
     }
     const { data, error } = await supabase.functions.invoke(
@@ -2560,6 +2595,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         services,
         serviceCategories,
         clients,
+        blockedClients,
         isLoadingData,
         refreshAll,
         updateCasePublicState,

@@ -58,6 +58,7 @@ export function FormScreenLayout({
       keyboardVerticalOffset={resolvedKeyboardOffset}
       style={styles.flex1}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         style={styles.flex1}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.container, contentStyle]}>

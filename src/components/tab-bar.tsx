@@ -1,16 +1,12 @@
+import { getBaseColors } from "@/constants/theme";
+import { BriefcaseBusiness, UsersRound } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
-import { getBaseColors } from "@/constants/theme";
 import { useGluestack } from "./ui/gluestack-ui-provider";
-import {
-  CatalogIcon,
-  CheckSquareIcon,
-  HomeIcon,
-  ScrollIcon,
-  UserIcon,
-} from "./ui/icons";
+import { CheckSquareIcon, HomeIcon, ScrollIcon } from "./ui/icons";
 import { Text } from "./ui/text";
 
 export type AppTabKey =
@@ -18,14 +14,17 @@ export type AppTabKey =
   | "messages"
   | "clients"
   | "cases"
-  | "invoices"
   | "tasks"
   | "services";
 
 interface TabItemConfig {
   key: AppTabKey;
   label: string;
-  iconComponent: React.ComponentType<{ size?: number; color?: string }>;
+  iconComponent: React.ComponentType<{
+    size?: number;
+    color?: string;
+    strokeWidth?: number;
+  }>;
   badge?: number;
 }
 
@@ -36,38 +35,31 @@ interface TabBarProps {
   role?: "lawyer" | "client" | null;
 }
 
-export const LAWYER_TABS: TabItemConfig[] = [
+export const APP_TABS: TabItemConfig[] = [
   { key: "timeline", label: "Головна", iconComponent: HomeIcon },
   { key: "cases", label: "Справи", iconComponent: ScrollIcon },
-  { key: "clients", label: "Клієнти", iconComponent: UserIcon },
-  { key: "services", label: "Послуги", iconComponent: CatalogIcon },
+  { key: "clients", label: "Клієнти", iconComponent: UsersRound },
+  { key: "services", label: "Послуги", iconComponent: BriefcaseBusiness },
   { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
 ];
 
-export const CLIENT_TABS: TabItemConfig[] = [
-  { key: "timeline", label: "Головна", iconComponent: HomeIcon },
-  { key: "cases", label: "Справи", iconComponent: ScrollIcon },
-  { key: "clients", label: "Клієнти", iconComponent: UserIcon },
-  { key: "services", label: "Послуги", iconComponent: CatalogIcon },
-  { key: "tasks", label: "Завдання", iconComponent: CheckSquareIcon },
-];
-
-export function CommonTabBar({
-  tabs,
+export function BottomTabBar({
   activeTab,
   onTabChange,
-}: {
-  tabs: TabItemConfig[];
-  activeTab: AppTabKey;
-  onTabChange: (tab: AppTabKey) => void;
-}) {
+  role = "lawyer",
+}: TabBarProps) {
   const { colorMode } = useGluestack();
   const isDark = colorMode === "dark";
   const c = getBaseColors(isDark);
   const insets = useSafeAreaInsets();
 
+  const visibleTabs =
+    role === "client"
+      ? APP_TABS.filter((tab) => tab.key !== "clients")
+      : APP_TABS;
+
   const activeAccentColor = isDark ? "#4DA3FF" : c.accent;
-  const inactiveColor = c.textTertiary;
+  const inactiveColor = isDark ? c.textTertiary : c.text;
   const bottomInset = Math.max(insets.bottom, 6);
 
   return (
@@ -75,14 +67,14 @@ export function CommonTabBar({
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? c.bgSecondary : c.bg,
+          backgroundColor: isDark ? c.bgSecondary : c.card,
           borderTopColor: c.border,
           paddingBottom: bottomInset,
           height: 60 + bottomInset,
         },
       ]}
     >
-      {tabs.map((tab) => {
+      {visibleTabs.map((tab) => {
         const isActive = activeTab === tab.key;
         const Icon = tab.iconComponent;
         const gradientId = `tab-glow-${tab.key}`;
@@ -96,7 +88,11 @@ export function CommonTabBar({
           >
             {isActive && (
               <>
-                <View pointerEvents="none" style={styles.activeGlowContainer}>
+                <Animated.View
+                  entering={FadeIn.duration(200)}
+                  pointerEvents="none"
+                  style={styles.activeGlowContainer}
+                >
                   <Svg
                     width="100%"
                     height="100%"
@@ -138,8 +134,9 @@ export function CommonTabBar({
                       fill={`url(#${gradientId})`}
                     />
                   </Svg>
-                </View>
-                <View
+                </Animated.View>
+                <Animated.View
+                  entering={FadeIn.duration(180)}
                   pointerEvents="none"
                   style={[
                     styles.activeIndicator,
@@ -150,18 +147,21 @@ export function CommonTabBar({
             )}
             <View style={styles.iconContainer}>
               <Icon
-                size={22}
+                size={20}
                 color={isActive ? activeAccentColor : inactiveColor}
+                strokeWidth={2}
               />
               {Boolean(tab.badge && tab.badge > 0) && (
-                <View style={[styles.badge, { backgroundColor: c.tags.error.text }]}>
+                <View
+                  style={[styles.badge, { backgroundColor: c.tags.error.text }]}
+                >
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
               )}
             </View>
             <Text
               size="xs"
-              weight={isActive ? "semibold" : "normal"}
+              weight={isActive ? "bold" : "semibold"}
               style={{
                 color: isActive ? activeAccentColor : inactiveColor,
                 fontSize: 11,
@@ -174,59 +174,6 @@ export function CommonTabBar({
         );
       })}
     </View>
-  );
-}
-
-export function LawyerTabBar({
-  activeTab,
-  onTabChange,
-  unreadCount = 0,
-}: TabBarProps) {
-  return (
-    <CommonTabBar
-      tabs={LAWYER_TABS}
-      activeTab={activeTab}
-      onTabChange={onTabChange}
-    />
-  );
-}
-
-export function ClientTabBar({
-  activeTab,
-  onTabChange,
-  unreadCount = 0,
-}: TabBarProps) {
-  return (
-    <CommonTabBar
-      tabs={CLIENT_TABS}
-      activeTab={activeTab}
-      onTabChange={onTabChange}
-    />
-  );
-}
-
-export function BottomTabBar({
-  activeTab,
-  onTabChange,
-  unreadCount = 0,
-  role = "lawyer",
-}: TabBarProps) {
-  if (role === "client") {
-    return (
-      <ClientTabBar
-        activeTab={activeTab}
-        onTabChange={onTabChange}
-        unreadCount={unreadCount}
-      />
-    );
-  }
-
-  return (
-    <LawyerTabBar
-      activeTab={activeTab}
-      onTabChange={onTabChange}
-      unreadCount={unreadCount}
-    />
   );
 }
 

@@ -1,6 +1,18 @@
-import { Image, type ImageSource } from "expo-image";
-import React from "react";
-import { StyleSheet, View, ViewStyle } from "react-native";
+import { type ImageSource } from "expo-image";
+import React, { useId } from "react";
+import {
+  type ImageProps as RNImageProps,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import Svg, {
+  Defs,
+  FeColorMatrix,
+  Filter,
+  Image as SvgImage,
+} from "react-native-svg";
 import { Heading } from "../heading";
 import { Text } from "../text";
 import { useBaseTheme } from "../use-base-theme";
@@ -25,20 +37,33 @@ export function EmptyState({
   style,
 }: EmptyStateProps) {
   const { colors } = useBaseTheme();
+  const rawId = useId();
+  const filterId = `empty-gray-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   if (image) {
     return (
-      <View style={[styles.illustratedContainer, style]}>
-        <Image
-          source={image}
-          contentFit="contain"
-          style={{
-            width: imageSize,
-            height: imageSize,
-            marginBottom: 12,
-            // opacity: 0.5,
-          }}
-        />
+      <Animated.View
+        entering={FadeInDown.duration(260)}
+        style={[styles.illustratedContainer, style]}
+      >
+        <Svg
+          width={imageSize}
+          height={imageSize}
+          style={{ marginBottom: 12 }}
+        >
+          <Defs>
+            <Filter id={filterId}>
+              <FeColorMatrix type="saturate" values={0} />
+            </Filter>
+          </Defs>
+          <SvgImage
+            href={image as RNImageProps["source"]}
+            width={imageSize}
+            height={imageSize}
+            preserveAspectRatio="xMidYMid meet"
+            filter={`url(#${filterId})`}
+          />
+        </Svg>
         <Heading size="lg" style={styles.illustratedTitle}>
           {title}
         </Heading>
@@ -48,7 +73,7 @@ export function EmptyState({
           </Text>
         )}
         {action ? <View style={styles.illustratedAction}>{action}</View> : null}
-      </View>
+      </Animated.View>
     );
   }
 

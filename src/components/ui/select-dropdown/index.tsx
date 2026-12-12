@@ -89,6 +89,7 @@ export function SelectDropdown({
             </View>
           ) : (
             <ScrollView
+              showsVerticalScrollIndicator={false}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               style={styles.menuScroll}>

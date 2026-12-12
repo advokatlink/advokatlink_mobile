@@ -8,10 +8,7 @@ import {
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-} from "@/components/ui/icons";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/icons";
 import { EMPTY_STATE_IMAGES } from "@/constants/empty-states";
 import { DEFAULT_SERVICE_CATEGORIES, ServiceItem } from "@/data/mock-data";
 import React, { useMemo, useState } from "react";
@@ -93,13 +90,13 @@ export function ServicesListScreen({
   );
 
   const chevronColor = colors.textTertiary;
-  const iosGroupBg = colors.card;
   const iosSeparatorColor = colors.border;
 
   const isEmpty = services.length === 0;
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.container,
@@ -160,11 +157,9 @@ export function ServicesListScreen({
 
                 {!isCatCollapsed && (
                   <View style={styles.categoryBody}>
-                    <View
-                      style={[
-                        styles.iosGroupedList,
-                        { backgroundColor: iosGroupBg },
-                      ]}
+                    <Card
+                      variant="elevated"
+                      style={styles.iosGroupedList}
                     >
                       {group.items.map((srv, idx) => (
                         <View key={srv.id}>
@@ -218,7 +213,7 @@ export function ServicesListScreen({
                           </TouchableOpacity>
                         </View>
                       ))}
-                    </View>
+                    </Card>
                   </View>
                 )}
               </View>
@@ -263,13 +258,8 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   iosGroupedList: {
-    borderRadius: 16,
-    borderCurve: "continuous",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    padding: 0,
+    overflow: "hidden",
   },
   iosRow: {
     paddingHorizontal: 14,

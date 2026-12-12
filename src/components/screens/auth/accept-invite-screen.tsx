@@ -53,6 +53,7 @@ export function AcceptInviteScreen() {
         style={styles.flex1}
       >
         <ScrollView
+          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContainer}
         >

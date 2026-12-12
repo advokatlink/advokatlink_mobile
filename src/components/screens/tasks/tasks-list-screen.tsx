@@ -96,6 +96,7 @@ export function TasksListScreen({
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[
         styles.container,

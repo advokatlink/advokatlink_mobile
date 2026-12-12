@@ -221,6 +221,7 @@ export function ChatScreen({
       style={styles.chatContainer}
     >
       <ScrollView
+        showsVerticalScrollIndicator={false}
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.messagesList}

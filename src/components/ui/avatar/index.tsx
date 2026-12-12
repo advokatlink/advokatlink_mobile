@@ -75,6 +75,23 @@ function getInitials(firstName?: string, lastName?: string): string {
   return "";
 }
 
+export function getAvatarPaletteColor(
+  colorIndex: number | null | undefined,
+  isDark: boolean,
+): AvatarColorPair {
+  if (
+    typeof colorIndex === "number" &&
+    Number.isFinite(colorIndex) &&
+    colorIndex >= 1 &&
+    colorIndex <= AVATAR_COLOR_PALETTE.length
+  ) {
+    return AVATAR_COLOR_PALETTE[Math.trunc(colorIndex) - 1];
+  }
+  return isDark
+    ? { start: "#7F848E", end: "#595D66" }
+    : { start: "#B4BAC6", end: "#89909E" };
+}
+
 export function Avatar({
   firstName,
   lastName,
@@ -86,25 +103,10 @@ export function Avatar({
   const gradientId = useId();
   const initials = getInitials(firstName, lastName);
 
-  const paletteColor =
-    typeof colorIndex === "number" &&
-    Number.isFinite(colorIndex) &&
-    colorIndex >= 1 &&
-    colorIndex <= AVATAR_COLOR_PALETTE.length
-      ? AVATAR_COLOR_PALETTE[Math.trunc(colorIndex) - 1]
-      : null;
-
-  // Use persistent palette gradient (1..10) or fallback to subtle monogram gradient
-  const gradientStart = paletteColor
-    ? paletteColor.start
-    : isDark
-    ? "#7F848E"
-    : "#B4BAC6";
-  const gradientEnd = paletteColor
-    ? paletteColor.end
-    : isDark
-    ? "#595D66"
-    : "#89909E";
+  const { start: gradientStart, end: gradientEnd } = getAvatarPaletteColor(
+    colorIndex,
+    isDark,
+  );
 
   const fontSize = Math.max(11, Math.round(size * 0.4));
   const iconSize = Math.max(14, Math.round(size * 0.48));

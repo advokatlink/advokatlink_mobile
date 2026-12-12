@@ -1,12 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { PrimaryCircleButton } from '../button';
 import { Heading } from '../heading';
 import { CheckIcon } from '../icons';
@@ -26,12 +43,17 @@ export interface PickerSheetProps<T> {
   keyExtractor: (item: T) => string;
   selectedIds: string[];
   multiple?: boolean;
+  confirmable?: boolean;
   onClose: () => void;
-  onConfirm: (selectedIds: string[]) => void;
+  onConfirm: (selectedIds: string[]) => boolean | void;
   title?: string;
   emptyText?: string;
   renderItem: (item: T, isSelected: boolean) => React.ReactNode;
+  renderFooter?: (selectedIds: string[]) => React.ReactNode;
 }
+
+const DISMISS_DISTANCE = 100;
+const DISMISS_VELOCITY = 650;
 
 export function PickerSheet<T>({
   visible,
@@ -39,16 +61,21 @@ export function PickerSheet<T>({
   keyExtractor,
   selectedIds,
   multiple = false,
+  confirmable = false,
   onClose,
   onConfirm,
   title = 'Оберіть значення',
   emptyText = 'Список порожній.',
   renderItem,
+  renderFooter,
 }: PickerSheetProps<T>) {
   const { isDark, colors } = useBaseTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [draftIds, setDraftIds] = useState<string[]>(selectedIds);
   const [prevVisible, setPrevVisible] = useState(visible);
+
+  const translateY = useSharedValue(0);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
@@ -57,10 +84,79 @@ export function PickerSheet<T>({
     }
   }
 
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetY(4)
+        .onUpdate((event) => {
+          translateY.set(Math.max(0, event.translationY));
+        })
+        .onEnd((event) => {
+          if (
+            event.translationY > DISMISS_DISTANCE ||
+            event.velocityY > DISMISS_VELOCITY
+          ) {
+            translateY.set(
+              withTiming(windowHeight, { duration: 180 }, (finished) => {
+                if (finished) {
+                  scheduleOnRN(onClose);
+                }
+              })
+            );
+          } else {
+            translateY.set(
+              withSpring(0, {
+                damping: 22,
+                stiffness: 260,
+              })
+            );
+          }
+        })
+        .onFinalize((_, success) => {
+          if (!success && translateY.get() < DISMISS_DISTANCE) {
+            translateY.set(
+              withSpring(0, {
+                damping: 22,
+                stiffness: 260,
+              })
+            );
+          }
+        }),
+    [translateY, windowHeight, onClose]
+  );
+
+  useEffect(() => {
+    if (visible) {
+      translateY.set(0);
+    }
+  }, [visible, translateY]);
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  const backdropAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      translateY.value,
+      [0, 350],
+      [1, 0.2],
+      Extrapolation.CLAMP
+    ),
+  }));
+
+  const requiresConfirm = multiple || confirmable;
+
   const handleItemPress = (id: string) => {
+    if (!requiresConfirm) {
+      const result = onConfirm([id]);
+      if (result !== false) {
+        onClose();
+      }
+      return;
+    }
+
     if (!multiple) {
-      onConfirm([id]);
-      onClose();
+      setDraftIds([id]);
       return;
     }
 
@@ -70,12 +166,14 @@ export function PickerSheet<T>({
   };
 
   const handleConfirm = () => {
-    onConfirm(draftIds);
-    onClose();
+    const result = onConfirm(draftIds);
+    if (result !== false) {
+      onClose();
+    }
   };
 
   const confirmIconColor = isDark ? '#191919' : '#FFFFFF';
-  const activeIds = multiple ? draftIds : selectedIds;
+  const activeIds = requiresConfirm ? draftIds : selectedIds;
 
   return (
     <Modal
@@ -83,112 +181,132 @@ export function PickerSheet<T>({
       transparent
       animationType="slide"
       onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
+      <GestureHandlerRootView style={styles.root}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.overlay}>
+          <Animated.View style={[styles.backdropLayer, backdropAnimatedStyle]}>
+            <Pressable style={styles.backdrop} onPress={onClose} />
+          </Animated.View>
 
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.card,
-              paddingBottom: Math.max(insets.bottom, 16),
-            },
-          ]}>
-          <View style={styles.handleWrapper}>
-            <View
-              style={[
-                styles.handle,
-                { backgroundColor: colors.borderStrong },
-              ]}
-            />
-          </View>
-
-          <View
+          <Animated.View
             style={[
-              styles.header,
-              { borderBottomColor: colors.border },
+              styles.sheet,
+              {
+                backgroundColor: colors.card,
+                paddingBottom: Math.max(insets.bottom, 16),
+              },
+              sheetAnimatedStyle,
             ]}>
-            <View style={styles.headerSideSpacer} />
-            <Heading
-              size="md"
-              weight="semibold"
-              numberOfLines={1}
-              style={styles.headerTitle}>
-              {title}
-            </Heading>
-            <View style={styles.headerSideRight}>
-              {multiple && (
-                <PrimaryCircleButton
-                  size="md"
-                  onPress={handleConfirm}
-                  icon={<CheckIcon size={18} color={confirmIconColor} />}
-                />
-              )}
-            </View>
-          </View>
+            <GestureDetector gesture={panGesture}>
+              <View collapsable={false}>
+                <View style={styles.handleWrapper}>
+                  <View
+                    style={[
+                      styles.handle,
+                      { backgroundColor: colors.borderStrong },
+                    ]}
+                  />
+                </View>
 
-          {items.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text size="sm" subtle style={styles.emptyText}>
-                {emptyText}
-              </Text>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
-              keyboardShouldPersistTaps="handled">
-              {items.map((item, idx) => {
-                const id = keyExtractor(item);
-                const isSelected = activeIds.includes(id);
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => handleItemPress(id)}
-                    style={({ pressed }) => [
-                      styles.row,
-                      idx > 0 && {
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: colors.border,
-                      },
-                      {
-                        backgroundColor: pressed
-                          ? colors.bgHover
-                          : 'transparent',
-                      },
-                    ]}>
-                    <View style={styles.rowContent}>
-                      {renderItem(item, isSelected)}
-                    </View>
+                <View
+                  style={[
+                    styles.header,
+                    { borderBottomColor: colors.border },
+                  ]}>
+                  <View style={styles.headerSideSpacer} />
+                  <Heading
+                    size="md"
+                    weight="semibold"
+                    numberOfLines={1}
+                    style={styles.headerTitle}>
+                    {title}
+                  </Heading>
+                  <View style={styles.headerSideRight}>
+                    {requiresConfirm && (
+                      <PrimaryCircleButton
+                        size="md"
+                        onPress={handleConfirm}
+                        icon={<CheckIcon size={18} color={confirmIconColor} />}
+                      />
+                    )}
+                  </View>
+                </View>
+              </View>
+            </GestureDetector>
 
-                    <View style={styles.checkSlot}>
-                      {isSelected && (
-                        <CheckIcon size={20} color={colors.text} />
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
-      </View>
+            {items.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text size="sm" subtle style={styles.emptyText}>
+                  {emptyText}
+                </Text>
+              </View>
+            ) : (
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                keyboardShouldPersistTaps="handled">
+                {items.map((item, idx) => {
+                  const id = keyExtractor(item);
+                  const isSelected = activeIds.includes(id);
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => handleItemPress(id)}
+                      style={({ pressed }) => [
+                        styles.row,
+                        idx > 0 && {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.border,
+                        },
+                        {
+                          backgroundColor: pressed
+                            ? colors.bgHover
+                            : 'transparent',
+                        },
+                      ]}>
+                      <View style={styles.rowContent}>
+                        {renderItem(item, isSelected)}
+                      </View>
+
+                      <View style={styles.checkSlot}>
+                        {isSelected && (
+                          <CheckIcon size={20} color={colors.text} />
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+
+                {renderFooter ? renderFooter(activeIds) : null}
+              </ScrollView>
+            )}
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
-  backdrop: {
+  backdropLayer: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  backdrop: {
+    flex: 1,
   },
   sheet: {
     height: '80%',
@@ -200,13 +318,13 @@ const styles = StyleSheet.create({
   },
   handleWrapper: {
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 4,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
   handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
+    width: 40,
+    height: 5,
+    borderRadius: 3,
   },
   header: {
     flexDirection: 'row',

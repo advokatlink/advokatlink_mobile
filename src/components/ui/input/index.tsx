@@ -37,8 +37,10 @@ export function Input({
   const internalInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const inputRef = externalInputRef ?? internalInputRef;
 
+  const isReadOnly = editable === false;
+
   const handleContainerPress = () => {
-    if (editable === false) return;
+    if (isReadOnly) return;
     inputRef.current?.focus();
   };
 
@@ -51,10 +53,11 @@ export function Input({
       )}
       <Pressable
         onPress={handleContainerPress}
-        disabled={editable === false}
+        disabled={isReadOnly}
         style={[
           styles.fieldContainer,
           multiline && styles.multilineContainer,
+          isReadOnly && styles.readOnlyContainer,
           {
             backgroundColor: colors.inputBg,
           },
@@ -68,7 +71,7 @@ export function Input({
           style={[
             styles.input,
             multiline && styles.multilineInput,
-            { color: colors.text },
+            { color: isReadOnly ? colors.textSecondary : colors.text },
             style,
           ]}
           {...props}
@@ -108,6 +111,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 12,
     minHeight: 92,
+  },
+  readOnlyContainer: {
+    opacity: 0.65,
   },
   leftSlot: {
     marginRight: 8,

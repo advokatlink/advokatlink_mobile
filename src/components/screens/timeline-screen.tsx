@@ -1,3 +1,4 @@
+import { CaseSectionTab } from "@/components/screens/cases/case-detail-screen";
 import { AppTabKey } from "@/components/tab-bar";
 import {
   Badge,
@@ -51,13 +52,30 @@ function formatDateHeader(dateStr: string) {
   return `${d} ${monthNames[m - 1] ?? parts[1]} ${y} р.`;
 }
 
+export interface TimelineNavigateContext {
+  caseId?: string;
+  subScreen?: CaseSectionTab;
+  invoiceId?: string;
+  hearingId?: string;
+  taskId?: string;
+  clientId?: string;
+}
+
 interface TimelineScreenProps {
-  onNavigate?: (tab: AppTabKey, contextData?: { caseId?: string }) => void;
+  onNavigate?: (tab: AppTabKey, contextData?: TimelineNavigateContext) => void;
 }
 
 export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
-  const { timeline, hasMoreTimeline, isLoadingMoreTimeline, loadMoreTimeline, cases } =
-    useAppData();
+  const {
+    timeline,
+    hasMoreTimeline,
+    isLoadingMoreTimeline,
+    loadMoreTimeline,
+    cases,
+    archivedCases,
+    invoices,
+    standaloneTasks,
+  } = useAppData();
   const { role } = useRole();
   const { colors } = useBaseTheme();
 
@@ -99,20 +117,86 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
 
   const handleEventPress = (event: (typeof filteredEvents)[0]) => {
     if (!onNavigate) return;
+    const allCases = [...cases, ...archivedCases];
+    const targetCase = event.caseId
+      ? allCases.find((c) => c.id === event.caseId)
+      : undefined;
+
     switch (event.type) {
       case "case":
-      case "hearing":
-      case "task":
       case "note":
         onNavigate("cases", { caseId: event.caseId });
         break;
-      case "invoice":
-        onNavigate("invoices");
+      case "hearing": {
+        const matchedHearing =
+          (event.entityId
+            ? targetCase?.hearings.find((h) => h.id === event.entityId)
+            : undefined) ??
+          targetCase?.hearings.find((h) => {
+            const fullDesc = h.room ? `${h.court}, ${h.room}` : h.court;
+            return (
+              event.description === fullDesc ||
+              (Boolean(h.court) && event.description.startsWith(h.court))
+            );
+          });
+        onNavigate("cases", {
+          caseId: event.caseId,
+          subScreen: "hearings",
+          hearingId: matchedHearing?.id,
+        });
         break;
+      }
+      case "task": {
+        if (event.caseId) {
+          const matchedTask =
+            (event.entityId
+              ? targetCase?.tasks.find((t) => t.id === event.entityId)
+              : undefined) ??
+            targetCase?.tasks.find((t) => t.title === event.description);
+          onNavigate("cases", {
+            caseId: event.caseId,
+            subScreen: "tasks",
+            taskId: matchedTask?.id,
+          });
+        } else {
+          const matchedStandalone =
+            (event.entityId
+              ? standaloneTasks.find((t) => t.id === event.entityId)
+              : undefined) ??
+            standaloneTasks.find((t) => t.title === event.description);
+          onNavigate("tasks", { taskId: matchedStandalone?.id });
+        }
+        break;
+      }
+      case "invoice": {
+        const numberMatch = /№\s*([^\s—–,]+)/.exec(event.title);
+        const extractedNumber = numberMatch?.[1]?.trim();
+        const matchedInvoice =
+          (event.entityId
+            ? invoices.find((inv) => inv.id === event.entityId)
+            : undefined) ??
+          (extractedNumber
+            ? invoices.find(
+                (inv) =>
+                  inv.number === extractedNumber &&
+                  (!event.caseId || inv.caseId === event.caseId),
+              ) ?? invoices.find((inv) => inv.number === extractedNumber)
+            : undefined);
+        const targetCaseId = matchedInvoice?.caseId || event.caseId;
+        onNavigate("cases", {
+          caseId: targetCaseId,
+          subScreen: "invoices",
+          invoiceId: matchedInvoice?.id,
+        });
+        break;
+      }
       case "message":
-        onNavigate("messages");
+        onNavigate("messages", { clientId: event.clientId });
         break;
       default:
+        if (event.caseId) {
+          onNavigate("cases", { caseId: event.caseId });
+        }
         break;
     }
   };
@@ -121,6 +205,7 @@ export function TimelineScreen({ onNavigate }: TimelineScreenProps) {
 
   return (
     <ScrollView
+      showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.container, isEmpty && styles.emptyContainer]}
     >

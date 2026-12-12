@@ -1,3 +1,4 @@
+import { ScreenTransition } from "@/components/ui";
 import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
@@ -127,42 +128,58 @@ export function ServicesScreen({
 
   if (isCreatingService) {
     return (
-      <CreateServiceScreen
-        submitRef={createSubmitRef}
-        onSuccess={() => setIsCreatingService(false)}
-      />
+      <ScreenTransition group="services" depth={1} screenKey="service-create">
+        <CreateServiceScreen
+          submitRef={createSubmitRef}
+          onSuccess={() => setIsCreatingService(false)}
+        />
+      </ScreenTransition>
     );
   }
 
   if (isEditingService && activeService) {
     return (
-      <EditServiceScreen
-        service={activeService}
-        submitRef={editSubmitRef}
-        onSaved={() => setIsEditingService(false)}
-        onDelete={
-          role === "lawyer"
-            ? () => handleDeleteService(activeService.id)
-            : undefined
-        }
-      />
+      <ScreenTransition
+        group="services"
+        depth={2}
+        screenKey={`service-edit-${activeService.id}`}
+      >
+        <EditServiceScreen
+          service={activeService}
+          submitRef={editSubmitRef}
+          onSaved={() => setIsEditingService(false)}
+          onDelete={
+            role === "lawyer"
+              ? () => handleDeleteService(activeService.id)
+              : undefined
+          }
+        />
+      </ScreenTransition>
     );
   }
 
   if (activeService) {
     return (
-      <ServiceDetailScreen
-        service={activeService}
-        role={role}
-        onOpenChatWithService={onOpenChatWithService}
-      />
+      <ScreenTransition
+        group="services"
+        depth={1}
+        screenKey={`service-${activeService.id}`}
+      >
+        <ServiceDetailScreen
+          service={activeService}
+          role={role}
+          onOpenChatWithService={onOpenChatWithService}
+        />
+      </ScreenTransition>
     );
   }
 
   return (
-    <ServicesListScreen
-      services={services}
-      onSelectService={setSelectedServiceId}
-    />
+    <ScreenTransition group="services" depth={0} screenKey="services-list">
+      <ServicesListScreen
+        services={services}
+        onSelectService={setSelectedServiceId}
+      />
+    </ScreenTransition>
   );
 }
