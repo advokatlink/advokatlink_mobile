@@ -21,9 +21,15 @@ import { useRole } from "@/context/role-context";
 import { CaseItem } from "@/data/mock-data";
 import { Image, type ImageSource } from "expo-image";
 import { History, RefreshCcwDot, Scroll } from "lucide-react-native";
-import { ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
-export type CaseSectionTab = "docs" | "hearings" | "invoices" | "tasks" | "stateHistory";
+export type CaseSectionTab =
+  | "docs"
+  | "hearings"
+  | "invoices"
+  | "tasks"
+  | "stateHistory"
+  | "lawyerProfile";
 
 interface CaseDetailScreenProps {
   caseItem: CaseItem;
@@ -158,7 +164,6 @@ export function CaseDetailScreen({
   const { role, user, lawyerProfile } = useRole();
   const { isDark, colors } = useBaseTheme();
   const caseNumberColor = isDark ? "#4DA3FF" : colors.accent;
-  const { width: screenWidth } = useWindowDimensions();
 
   const clientsList =
     caseItem.clients.length > 0
@@ -173,11 +178,6 @@ export function CaseDetailScreen({
             privateLabel: undefined,
           },
         ];
-
-  const clientCardWidth =
-    clientsList.length > 1
-      ? Math.max(200, Math.min(screenWidth - 120, 232))
-      : Math.min(256, screenWidth - 32);
 
   const categoryBadgeAction = CASE_TYPE_BADGE_ACTION[caseItem.caseType] ?? "muted";
 
@@ -319,6 +319,7 @@ export function CaseDetailScreen({
           phone={lawyerProfile.phone}
           email={lawyerProfile.email}
           avatarColorIndex={lawyerProfile.avatarColorIndex}
+          onPress={() => onSelectSubScreen("lawyerProfile")}
           onChatPress={
             onOpenChat
               ? () => onOpenChat(user?.id || caseItem.clientId || "", caseItem.id)
@@ -327,12 +328,7 @@ export function CaseDetailScreen({
           style={styles.clientSectionCard}
         />
       ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.clientsScrollView}
-          contentContainerStyle={styles.clientsScrollContent}
-        >
+        <VStack space="sm" style={styles.clientsList}>
           {clientsList.map((client) => (
             <ClientCard
               key={client.id}
@@ -349,10 +345,9 @@ export function CaseDetailScreen({
               onChatPress={
                 onOpenChat ? () => onOpenChat(client.id || user?.id || "", caseItem.id) : undefined
               }
-              style={{ width: clientCardWidth }}
             />
           ))}
-        </ScrollView>
+        </VStack>
       )}
 
       {/* 5. PERSONAL NOTES */}
@@ -483,15 +478,9 @@ const styles = StyleSheet.create({
   sectionLabelRow: {
     marginBottom: 8,
   },
-  clientsScrollView: {
-    marginHorizontal: -16,
+  clientsList: {
+    width: "100%",
     marginBottom: 14,
-  },
-  clientsScrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    gap: 12,
-    alignItems: "stretch",
   },
 
   stateCard: {
@@ -514,8 +503,7 @@ const styles = StyleSheet.create({
   },
   clientSectionCard: {
     marginBottom: 14,
-    width: 256,
-    maxWidth: "100%",
+    width: "100%",
   },
   notesSection: {
     marginTop: 4,

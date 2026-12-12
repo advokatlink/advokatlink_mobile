@@ -6,6 +6,7 @@ import {
   Card,
   Heading,
   HStack,
+  PrimaryButton,
   SecondaryButton,
   Text,
   useBaseTheme,
@@ -18,8 +19,17 @@ import {
   LockIcon,
 } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
+import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
-import { ChevronRight, Hourglass, RotateCcw, Scroll } from "lucide-react-native";
+import {
+  ChevronRight,
+  Hourglass,
+  RotateCcw,
+  Scroll,
+  Send,
+  User,
+  X,
+} from "lucide-react-native";
 import React from "react";
 import {
   Pressable,
@@ -45,16 +55,21 @@ export function TaskDetailScreen({
   onOpenCaseDetail,
 }: TaskDetailScreenProps) {
   const { updateTaskInCase } = useAppData();
+  const { role } = useRole();
   const { isDark, colors } = useBaseTheme();
 
   const isCompleted = task.status === "Виконано";
+  const isRejected = task.status === "Відхилена";
+  const isPending = task.status === "На розгляді";
+  const isDraft = task.status === "Чернетка";
+  const isInactive = isCompleted || isRejected;
   const { pillPrefix, isUrgent, isOverdue } = getDueDateInfo(
     task.dueDate,
-    isCompleted
+    isInactive
   );
 
   const formattedDate = formatTaskDueDate(task.dueDate);
-  const deadlineLabel = isCompleted
+  const deadlineLabel = isInactive
     ? `До ${formattedDate}`
     : pillPrefix
     ? `До ${formattedDate} • ${pillPrefix}`
@@ -62,9 +77,17 @@ export function TaskDetailScreen({
 
   const createdAtText = formatTaskCreatedAt(task.createdAtIso);
 
-  const statusTag = isCompleted ? colors.tags.success : colors.tags.info;
+  const statusTag = isCompleted
+    ? colors.tags.success
+    : isRejected
+    ? colors.tags.error
+    : isPending
+    ? colors.tags.warning
+    : isDraft
+    ? colors.tags.muted
+    : colors.tags.info;
 
-  const deadlineTag = isCompleted
+  const deadlineTag = isInactive
     ? colors.tags.muted
     : isOverdue
     ? colors.tags.error
@@ -92,7 +115,7 @@ export function TaskDetailScreen({
         <View style={[styles.pillBadge, { backgroundColor: deadlineTag.bg }]}>
           {isOverdue ? (
             <ClockIcon size={13} color={deadlineTag.text} />
-          ) : isUrgent && !isCompleted ? (
+          ) : isUrgent && !isInactive ? (
             <Hourglass size={13} color={deadlineTag.text} />
           ) : (
             <CalendarIcon size={13} color={deadlineTag.text} />
@@ -101,6 +124,24 @@ export function TaskDetailScreen({
             {deadlineLabel}
           </Text>
         </View>
+
+        {role === "lawyer" && task.proposedByClient && (
+          <View
+            style={[
+              styles.pillBadge,
+              { backgroundColor: colors.tags.purple.bg },
+            ]}
+          >
+            <User size={13} color={colors.tags.purple.text} />
+            <Text
+              size="xs"
+              weight="semibold"
+              style={{ color: colors.tags.purple.text }}
+            >
+              Від клієнта
+            </Text>
+          </View>
+        )}
 
         {task.isInternal && (
           <Badge action="muted">
@@ -173,41 +214,112 @@ export function TaskDetailScreen({
         )}
       </VStack>
 
-      {/* 5. ACTION BUTTON */}
-      <View style={styles.actionSection}>
-        {!isCompleted ? (
-          <Pressable
-            onPress={() => {
-              updateTaskInCase(task.caseId, task.id, { status: "Виконано" });
-              toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
-            }}
-            style={({ pressed }) => [
-              styles.completeButton,
-              {
-                backgroundColor: isDark ? "#16B364" : "#16A34A",
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <CheckIcon size={18} color="#FFFFFF" strokeWidth={2.4} />
-            <Text size="md" weight="semibold" style={styles.completeButtonText}>
-              Позначити виконаним
-            </Text>
-          </Pressable>
-        ) : (
-          <SecondaryButton
-            size="md"
+      {/* 5. ACTION BUTTONS */}
+      {role === "lawyer" && (
+        <View style={styles.actionSection}>
+          {isPending ? (
+            <View style={styles.reviewButtonsRow}>
+              <Pressable
+                onPress={() => {
+                  updateTaskInCase(task.caseId, task.id, { status: "Активна" });
+                  toast.success("Прийнято", "Задачу прийнято в роботу!");
+                }}
+                style={({ pressed }) => [
+                  styles.reviewButton,
+                  {
+                    backgroundColor: isDark ? "#16B364" : "#16A34A",
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <CheckIcon size={18} color="#FFFFFF" strokeWidth={2.4} />
+                <Text
+                  size="md"
+                  weight="semibold"
+                  style={styles.completeButtonText}
+                >
+                  Прийняти
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  updateTaskInCase(task.caseId, task.id, {
+                    status: "Відхилена",
+                  });
+                  toast.info("Відхилено", "Задачу відхилено.");
+                }}
+                style={({ pressed }) => [
+                  styles.reviewButton,
+                  {
+                    backgroundColor: isDark ? "#DC2626" : "#EF4444",
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <X size={18} color="#FFFFFF" strokeWidth={2.4} />
+                <Text
+                  size="md"
+                  weight="semibold"
+                  style={styles.completeButtonText}
+                >
+                  Відхилити
+                </Text>
+              </Pressable>
+            </View>
+          ) : !isInactive ? (
+            <Pressable
+              onPress={() => {
+                updateTaskInCase(task.caseId, task.id, { status: "Виконано" });
+                toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
+              }}
+              style={({ pressed }) => [
+                styles.completeButton,
+                {
+                  backgroundColor: isDark ? "#16B364" : "#16A34A",
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <CheckIcon size={18} color="#FFFFFF" strokeWidth={2.4} />
+              <Text size="md" weight="semibold" style={styles.completeButtonText}>
+                Позначити виконаним
+              </Text>
+            </Pressable>
+          ) : (
+            <SecondaryButton
+              size="md"
+              style={styles.secondaryActionButton}
+              onPress={() => {
+                updateTaskInCase(task.caseId, task.id, { status: "Активна" });
+                toast.info("Активна", "Задачу повернуто в активні!");
+              }}
+            >
+              <ButtonIcon as={RotateCcw} size={16} />
+              <ButtonText>Повернути в активні</ButtonText>
+            </SecondaryButton>
+          )}
+        </View>
+      )}
+
+      {role === "client" && isDraft && (
+        <View style={styles.actionSection}>
+          <PrimaryButton
+            size="lg"
             style={styles.secondaryActionButton}
             onPress={() => {
-              updateTaskInCase(task.caseId, task.id, { status: "Активна" });
-              toast.info("Активна", "Задачу повернуто в активні!");
+              updateTaskInCase(task.caseId, task.id, { status: "На розгляді" });
+              toast.success(
+                "Відправлено",
+                "Завдання відправлено адвокату на розгляд!"
+              );
             }}
           >
-            <ButtonIcon as={RotateCcw} size={16} />
-            <ButtonText>Повернути в активні</ButtonText>
-          </SecondaryButton>
-        )}
-      </View>
+            <ButtonIcon as={Send} size={17} />
+            <ButtonText>Відправити адвокату</ButtonText>
+          </PrimaryButton>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -267,6 +379,22 @@ const styles = StyleSheet.create({
   },
   actionSection: {
     marginTop: 20,
+  },
+  reviewButtonsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  reviewButton: {
+    flex: 1,
+    minHeight: 50,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 14,
   },
   completeButton: {
     width: "100%",

@@ -16,7 +16,7 @@ import {
   Lock,
   LogOut,
   Mail,
-  MessageSquare,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -47,7 +47,7 @@ export function ClockIcon({ size = 20, color = "currentColor", strokeWidth = 1.7
 }
 
 export function ChatIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {
-  return <MessageSquare size={size} color={color} strokeWidth={strokeWidth} />;
+  return <MessageCircle size={size} color={color} strokeWidth={strokeWidth} />;
 }
 
 export function BriefcaseIcon({ size = 20, color = "currentColor", strokeWidth = 1.75 }: IconProps) {

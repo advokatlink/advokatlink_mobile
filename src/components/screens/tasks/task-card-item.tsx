@@ -7,8 +7,9 @@ import {
   LockIcon,
   TrashIcon,
 } from "@/components/ui/icons";
+import { useRole } from "@/context/role-context";
 import { TaskItem } from "@/data/mock-data";
-import { RotateCcw, Scroll } from "lucide-react-native";
+import { FileEdit, Hourglass, RotateCcw, Scroll, User, X } from "lucide-react-native";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable, {
@@ -244,14 +245,27 @@ export function TaskCardItem({
   onDelete,
 }: TaskCardItemProps) {
   const { colors } = useBaseTheme();
+  const { role } = useRole();
   const isCompleted = task.status === "Виконано";
+  const isRejected = task.status === "Відхилена";
+  const isPending = task.status === "На розгляді";
+  const isDraft = task.status === "Чернетка";
+  const isInactive = isCompleted || isRejected;
   const { pillPrefix, isUrgent, isOverdue } = getDueDateInfo(
     task.dueDate,
-    isCompleted
+    isInactive
   );
 
   const formattedDate = formatTaskDueDate(task.dueDate);
-  const pillLabel = pillPrefix
+  const pillLabel = isCompleted
+    ? `${formattedDate} • Виконано`
+    : isRejected
+    ? `${formattedDate} • Відхилена`
+    : isPending
+    ? `${formattedDate} • На розгляді`
+    : isDraft
+    ? `${formattedDate} • Чернетка`
+    : pillPrefix
     ? `${formattedDate} • ${pillPrefix}`
     : formattedDate;
 
@@ -259,6 +273,16 @@ export function TaskCardItem({
     ? isDark
       ? "#22C55E"
       : "#16A34A"
+    : isRejected
+    ? isDark
+      ? "#EF4444"
+      : "#DC2626"
+    : isPending
+    ? "#F59E0B"
+    : isDraft
+    ? isDark
+      ? "#6B7280"
+      : "#9CA3AF"
     : isOverdue
     ? "#EF4444"
     : isUrgent
@@ -269,6 +293,16 @@ export function TaskCardItem({
     ? isDark
       ? "#4ADE80"
       : "#15803D"
+    : isRejected
+    ? isDark
+      ? "#FF7369"
+      : "#D44C47"
+    : isPending
+    ? isDark
+      ? "#F59E0B"
+      : "#D9730D"
+    : isDraft
+    ? colors.tags.muted.text
     : isOverdue
     ? isDark
       ? "#FF7369"
@@ -285,6 +319,16 @@ export function TaskCardItem({
     ? isDark
       ? "rgba(34, 197, 94, 0.16)"
       : "rgba(22, 163, 74, 0.12)"
+    : isRejected
+    ? isDark
+      ? "rgba(239, 68, 68, 0.2)"
+      : "rgba(220, 38, 38, 0.12)"
+    : isPending
+    ? isDark
+      ? "rgba(245, 158, 11, 0.18)"
+      : "#FAEBDD"
+    : isDraft
+    ? colors.tags.muted.bg
     : isOverdue
     ? isDark
       ? "rgba(239, 68, 68, 0.2)"
@@ -308,30 +352,57 @@ export function TaskCardItem({
   const cardContent = (
     <Pressable onPress={onPress}>
       <Card variant="elevated" style={styles.taskCard}>
-        <View style={[styles.cardInner, isCompleted && styles.completedContent]}>
+        <View style={[styles.cardInner, isInactive && styles.completedContent]}>
           <View style={[styles.accentBar, { backgroundColor: accentColor }]} />
 
           <View style={styles.cardBody}>
             <HStack style={styles.topRow}>
-              <View style={[styles.statusPill, { backgroundColor: pillBg }]}>
-                {isCompleted ? (
-                  <CheckIcon size={13} color={pillTextColor} />
-                ) : isOverdue ? (
-                  <ClockIcon size={13} color={pillTextColor} />
-                ) : isUrgent ? (
-                  <FlameIcon size={13} color={pillTextColor} />
-                ) : (
-                  <CalendarIcon size={13} color={pillTextColor} />
+              <HStack space="xs" style={styles.topRowBadges}>
+                <View style={[styles.statusPill, { backgroundColor: pillBg }]}>
+                  {isCompleted ? (
+                    <CheckIcon size={13} color={pillTextColor} />
+                  ) : isRejected ? (
+                    <X size={13} color={pillTextColor} />
+                  ) : isPending ? (
+                    <Hourglass size={13} color={pillTextColor} />
+                  ) : isDraft ? (
+                    <FileEdit size={13} color={pillTextColor} />
+                  ) : isOverdue ? (
+                    <ClockIcon size={13} color={pillTextColor} />
+                  ) : isUrgent ? (
+                    <FlameIcon size={13} color={pillTextColor} />
+                  ) : (
+                    <CalendarIcon size={13} color={pillTextColor} />
+                  )}
+                  <Text
+                    size="xs"
+                    weight="semibold"
+                    numberOfLines={1}
+                    style={{ color: pillTextColor }}
+                  >
+                    {pillLabel}
+                  </Text>
+                </View>
+
+                {role === "lawyer" && task.proposedByClient && (
+                  <View
+                    style={[
+                      styles.statusPill,
+                      { backgroundColor: colors.tags.purple.bg },
+                    ]}
+                  >
+                    <User size={12} color={colors.tags.purple.text} />
+                    <Text
+                      size="xs"
+                      weight="semibold"
+                      numberOfLines={1}
+                      style={{ color: colors.tags.purple.text }}
+                    >
+                      Від клієнта
+                    </Text>
+                  </View>
                 )}
-                <Text
-                  size="xs"
-                  weight="semibold"
-                  numberOfLines={1}
-                  style={{ color: pillTextColor }}
-                >
-                  {pillLabel}
-                </Text>
-              </View>
+              </HStack>
 
               {task.isInternal && (
                 <LockIcon size={14} color={colors.textTertiary} />
@@ -384,7 +455,7 @@ export function TaskCardItem({
       renderRightActions={(progress, _translation, swipeableMethods) => (
         <RightSwipeActions
           progress={progress}
-          isCompleted={isCompleted}
+          isCompleted={isInactive}
           swipeableMethods={swipeableMethods}
           onToggleComplete={onToggleComplete}
           onDelete={onDelete}
@@ -422,6 +493,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+  },
+  topRowBadges: {
+    flex: 1,
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
   },
   statusPill: {
     flexDirection: "row",

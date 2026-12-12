@@ -30,6 +30,7 @@ export function ServicesScreen({
 }: ServicesScreenProps) {
   const { services, deleteService } = useAppData();
   const { role } = useRole();
+  const isLawyer = role === "lawyer";
 
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
     null
@@ -43,8 +44,12 @@ export function ServicesScreen({
     ? services.find((s) => s.id === selectedServiceId) ?? null
     : null;
 
+  const isCreating = isLawyer && isCreatingService;
+  const isEditing = isLawyer && isEditingService && Boolean(activeService);
+
   const handleDeleteService = useCallback(
     (serviceId: string) => {
+      if (!isLawyer) return;
       Alert.alert("Видалити послугу?", "Послугу буде приховано з каталогу.", [
         { text: "Скасувати", style: "cancel" },
         {
@@ -59,14 +64,14 @@ export function ServicesScreen({
         },
       ]);
     },
-    [deleteService]
+    [deleteService, isLawyer]
   );
 
   useEffect(() => {
     let mode: ServicesNavState["mode"] = "list";
-    if (isCreatingService) {
+    if (isCreating) {
       mode = "create";
-    } else if (isEditingService && activeService) {
+    } else if (isEditing) {
       mode = "edit";
     } else if (activeService) {
       mode = "detail";
@@ -75,16 +80,16 @@ export function ServicesScreen({
       mode,
       serviceTitle: activeService?.title ?? null,
     });
-  }, [isCreatingService, isEditingService, activeService, onServicesNavChange]);
+  }, [isCreating, isEditing, activeService, onServicesNavChange]);
 
   useEffect(() => {
     if (activeServicesNavRef) {
       activeServicesNavRef.current = () => {
-        if (isEditingService) {
+        if (isEditing) {
           setIsEditingService(false);
           return true;
         }
-        if (isCreatingService) {
+        if (isCreating) {
           setIsCreatingService(false);
           return true;
         }
@@ -95,20 +100,19 @@ export function ServicesScreen({
         return false;
       };
     }
-  }, [
-    isEditingService,
-    isCreatingService,
-    selectedServiceId,
-    activeServicesNavRef,
-  ]);
+  }, [isEditing, isCreating, selectedServiceId, activeServicesNavRef]);
 
   useEffect(() => {
     if (!headerActionRef) return;
-    if (isCreatingService) {
+    if (!isLawyer) {
+      headerActionRef.current = null;
+      return;
+    }
+    if (isCreating) {
       headerActionRef.current = () => createSubmitRef.current?.();
       return;
     }
-    if (isEditingService && activeService) {
+    if (isEditing) {
       headerActionRef.current = () => editSubmitRef.current?.();
       return;
     }
@@ -117,16 +121,9 @@ export function ServicesScreen({
       return;
     }
     headerActionRef.current = () => setIsCreatingService(true);
-  }, [
-    headerActionRef,
-    isCreatingService,
-    isEditingService,
-    activeService,
-    role,
-    handleDeleteService,
-  ]);
+  }, [headerActionRef, isLawyer, isCreating, isEditing, activeService]);
 
-  if (isCreatingService) {
+  if (isCreating) {
     return (
       <ScreenTransition group="services" depth={1} screenKey="service-create">
         <CreateServiceScreen
@@ -137,7 +134,7 @@ export function ServicesScreen({
     );
   }
 
-  if (isEditingService && activeService) {
+  if (isEditing && activeService) {
     return (
       <ScreenTransition
         group="services"
@@ -148,11 +145,7 @@ export function ServicesScreen({
           service={activeService}
           submitRef={editSubmitRef}
           onSaved={() => setIsEditingService(false)}
-          onDelete={
-            role === "lawyer"
-              ? () => handleDeleteService(activeService.id)
-              : undefined
-          }
+          onDelete={() => handleDeleteService(activeService.id)}
         />
       </ScreenTransition>
     );
@@ -178,6 +171,7 @@ export function ServicesScreen({
     <ScreenTransition group="services" depth={0} screenKey="services-list">
       <ServicesListScreen
         services={services}
+        role={role}
         onSelectService={setSelectedServiceId}
       />
     </ScreenTransition>

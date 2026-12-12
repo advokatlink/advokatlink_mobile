@@ -1,6 +1,7 @@
 import { toast } from "@/context/toast-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
 
 import { useRole } from "@/context/role-context";
 import {
@@ -21,6 +22,7 @@ import {
   InvoiceStatus,
   ServiceItem,
   TaskItem,
+  TaskStatus,
   TimelineEvent,
 } from "@/data/mock-data";
 import {
@@ -128,7 +130,12 @@ interface AppDataContextType {
     updated: { title?: string; type?: "Файл" | "Папка"; driveUrl?: string }
   ) => void;
   deleteDocumentInCase: (caseId: string, docId: string) => void;
-  proposeTask: (caseId: string, taskTitle: string, dueDate?: string) => void;
+  proposeTask: (
+    caseId: string,
+    taskTitle: string,
+    dueDate?: string,
+    status?: TaskStatus
+  ) => void;
   updateTaskInCase: (
     caseId: string,
     taskId: string,
@@ -830,9 +837,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const queryKey = ["workspace-data", workspaceId, user?.id, role] as const;
   const archivedQueryKey = ["archived-cases", workspaceId, user?.id, role] as const;
 
+  const [isAppActive, setIsAppActive] = useState(
+    Platform.OS === "web" ? true : AppState.currentState === "active"
+  );
+  const prevAppStateRef = useRef(AppState.currentState);
+
   const { data: liveData, isLoading: isLoadingData } = useQuery({
     queryKey,
     enabled: isLiveMode,
+    refetchInterval: isLiveMode && isAppActive ? 15_000 : false,
     queryFn: () =>
       fetchWorkspaceSnapshot(
         workspaceId as string,
@@ -883,6 +896,25 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     ]);
   }, [isLiveMode, queryClient, workspaceId]);
 
+  // Refresh when returning to foreground and pause background polling
+  useEffect(() => {
+    if (!isLiveMode || !workspaceId || Platform.OS === "web") return;
+
+    const sub = AppState.addEventListener("change", (nextState) => {
+      const wasInactive = prevAppStateRef.current !== "active";
+      prevAppStateRef.current = nextState;
+      const nowActive = nextState === "active";
+      setIsAppActive(nowActive);
+      if (wasInactive && nowActive) {
+        invalidateWorkspace();
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, [isLiveMode, workspaceId, invalidateWorkspace]);
+
   // Subscribe to Supabase Realtime for live messages and timeline updates
   useEffect(() => {
     if (!isLiveMode || !workspaceId) return;
@@ -919,7 +951,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         },
         () => invalidateWorkspace()
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn(`[supabase] Realtime channel ${status} for workspace ${workspaceId}`);
+        }
+      });
 
     return () => {
       void supabase.removeChannel(channel);
@@ -1727,8 +1763,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const proposeTask = (
     caseId: string,
     taskTitle: string,
-    dueDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+    dueDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+    status?: TaskStatus
   ) => {
+    const isClient = role === "client";
+    const resolvedStatus: TaskStatus =
+      status ?? (isClient ? "На розгляді" : "Активна");
+
     if (isLiveMode && workspaceId && user) {
       const targetCase = [...cases, ...archivedCases].find(
         (c) => c.id === caseId
@@ -1736,7 +1777,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const clientId =
         role === "client" ? user.id : (targetCase?.clientId ?? user.id);
 
-      const isClient = role === "client";
       void supabase
         .from("tasks")
         .insert({
@@ -1747,7 +1787,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           due_date: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
           visibility: "client",
           proposed_by_client: isClient,
-          status: "in_progress",
+          status: TASK_STATUS_TO_DB[resolvedStatus],
         })
         .then(({ error }) => {
           if (!handleDbError("proposeTask", error)) {
@@ -1762,17 +1802,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       title: taskTitle,
       dueDate,
       createdAtIso: new Date().toISOString(),
-      status: "Активна",
+      status: resolvedStatus,
       isInternal: false,
-      proposedByClient: role === "client",
+      proposedByClient: isClient,
     };
     if (!caseId) {
       setDemoStandaloneTasks((prev) => [newTask, ...prev]);
-      addDemoTimelineEvent({
-        title: "Додано задачу без справи",
-        description: taskTitle,
-        type: "task",
-      });
+      if (resolvedStatus !== "Чернетка") {
+        addDemoTimelineEvent({
+          title: isClient
+            ? "Клієнт запропонував завдання"
+            : "Додано задачу без справи",
+          description: taskTitle,
+          type: "task",
+        });
+      }
       return;
     }
     setDemoCases((prev) =>
@@ -1780,14 +1824,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         c.id === caseId ? { ...c, tasks: [newTask, ...c.tasks] } : c
       )
     );
-    const targetCase = demoCases.find((c) => c.id === caseId);
-    addDemoTimelineEvent({
-      title: `Додано задачу у справі № ${targetCase?.caseNumber ?? ""}`,
-      description: taskTitle,
-      type: "task",
-      caseId,
-      clientId: targetCase?.clientId,
-    });
+    if (resolvedStatus !== "Чернетка") {
+      const targetCase = demoCases.find((c) => c.id === caseId);
+      addDemoTimelineEvent({
+        title: isClient
+          ? `Клієнт запропонував завдання у справі № ${targetCase?.caseNumber ?? ""}`
+          : `Додано задачу у справі № ${targetCase?.caseNumber ?? ""}`,
+        description: taskTitle,
+        type: "task",
+        caseId,
+        clientId: targetCase?.clientId,
+      });
+    }
   };
 
   const updateTaskInCase = (
@@ -2071,6 +2119,40 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   ) => {
     if (isLiveMode && workspaceId && user) {
       const targetClientId = role === "client" ? user.id : clientId;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const optimisticMsg = {
+        id: `optimistic-${Date.now()}`,
+        senderRole,
+        senderName: user.name || (senderRole === "lawyer" ? "Адвокат" : "Клієнт"),
+        senderAvatarColorIndex: user.avatarColorIndex,
+        text,
+        timestamp: timeStr,
+        createdAtIso: now.toISOString(),
+        isRead: false,
+      };
+
+      // Optimistically append message for instant feedback
+      queryClient.setQueryData<WorkspaceSnapshot>(queryKey, (prev) => {
+        if (!prev) return prev;
+        const appendToList = (list: ClientContact[]) =>
+          list.map((cl) =>
+            cl.id === targetClientId
+              ? {
+                  ...cl,
+                  lastMessage: text,
+                  lastMessageTime: timeStr,
+                  messages: [...cl.messages, optimisticMsg],
+                }
+              : cl
+          );
+        return {
+          ...prev,
+          clients: appendToList(prev.clients),
+          blockedClients: appendToList(prev.blockedClients),
+        };
+      });
+
       void supabase
         .from("messages")
         .insert({
@@ -2080,9 +2162,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           body: text,
         })
         .then(({ error }) => {
-          if (!handleDbError("sendMessage", error)) {
-            invalidateWorkspace();
-          }
+          handleDbError("sendMessage", error);
+          invalidateWorkspace();
         });
       return;
     }
@@ -2182,6 +2263,21 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const markDialogRead = (clientId: string) => {
     if (isLiveMode && workspaceId && user) {
       const targetClientId = role === "client" ? user.id : clientId;
+
+      // Optimistically clear unread badge immediately
+      queryClient.setQueryData<WorkspaceSnapshot>(queryKey, (prev) => {
+        if (!prev) return prev;
+        const clearUnread = (list: ClientContact[]) =>
+          list.map((cl) =>
+            cl.id === targetClientId ? { ...cl, unreadCount: 0 } : cl
+          );
+        return {
+          ...prev,
+          clients: clearUnread(prev.clients),
+          blockedClients: clearUnread(prev.blockedClients),
+        };
+      });
+
       void supabase
         .rpc("mark_dialog_read", {
           p_workspace_id: workspaceId,

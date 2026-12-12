@@ -16,6 +16,7 @@ import {
   SecondaryButton,
   SectionHeader,
   splitFullName,
+  SubtleButton,
   Text,
   useBaseTheme,
   VStack,
@@ -26,14 +27,7 @@ import { toast } from "@/context/toast-context";
 import { CaseItem, ClientContact } from "@/data/mock-data";
 import { Pencil, Scroll, ShieldCheck, ShieldOff } from "lucide-react-native";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 
 interface ClientDetailScreenProps {
   client: ClientContact;
@@ -89,10 +83,7 @@ export function ClientDetailScreen({
               toast.error("Помилка", res.error);
               return;
             }
-            toast.success(
-              "Доступ обмежено",
-              `Доступ для ${client.name} закрито`,
-            );
+            toast.success("Доступ обмежено", `Доступ для ${client.name} закрито`);
             onClientBlocked?.();
           },
         },
@@ -114,10 +105,7 @@ export function ClientDetailScreen({
               toast.error("Помилка", res.error);
               return;
             }
-            toast.success(
-              "Доступ відновлено",
-              `Доступ для ${client.name} відновлено`,
-            );
+            toast.success("Доступ відновлено", `Доступ для ${client.name} відновлено`);
             onClientRestored?.();
           },
         },
@@ -211,7 +199,7 @@ export function ClientDetailScreen({
             <ButtonText>Чат</ButtonText>
           </PrimaryButton>
 
-          <SecondaryButton
+          <SubtleButton
             size="md"
             style={styles.flex1}
             isDisabled={!hasEmail}
@@ -227,25 +215,36 @@ export function ClientDetailScreen({
           >
             <ButtonIcon as={MailIcon} size={14} />
             <ButtonText>Email</ButtonText>
-          </SecondaryButton>
+          </SubtleButton>
 
-          <SecondaryButton
-            size="md"
-            style={styles.flex1}
-            isDisabled={!hasPhone}
-            onPress={() => {
-              if (!hasPhone) {
-                toast.error("Помилка", "Телефон не вказано");
-                return;
-              }
-              Linking.openURL(`tel:${trimmedPhone}`).catch(() =>
-                toast.error("Помилка", "Не вдалося здійснити дзвінок"),
-              );
-            }}
-          >
-            <ButtonIcon as={PhoneIcon} size={14} />
-            <ButtonText>Дзвінок</ButtonText>
-          </SecondaryButton>
+          {hasPhone ? (
+            <PrimaryButton
+              size="md"
+              style={({ pressed }) => ({
+                flex: 1,
+                backgroundColor: isDark
+                  ? pressed
+                    ? "#129B56"
+                    : "#16B364"
+                  : pressed
+                    ? "#15803D"
+                    : "#16A34A",
+              })}
+              onPress={() => {
+                Linking.openURL(`tel:${trimmedPhone}`).catch(() =>
+                  toast.error("Помилка", "Не вдалося здійснити дзвінок"),
+                );
+              }}
+            >
+              <ButtonIcon as={PhoneIcon} size={14} color="#FFFFFF" />
+              <ButtonText style={styles.callButtonText}>Дзвінок</ButtonText>
+            </PrimaryButton>
+          ) : (
+            <SubtleButton size="md" style={styles.flex1} isDisabled>
+              <ButtonIcon as={PhoneIcon} size={14} />
+              <ButtonText>Дзвінок</ButtonText>
+            </SubtleButton>
+          )}
         </HStack>
 
         {/* 2. CONTACT INFO */}
@@ -304,19 +303,12 @@ export function ClientDetailScreen({
                   >
                     <Card
                       variant="elevated"
-                      style={[
-                        styles.caseCard,
-                        isArchived && styles.archivedCard,
-                      ]}
+                      style={[styles.caseCard, isArchived && styles.archivedCard]}
                     >
                       <VStack space="xs">
                         <View style={styles.caseNumberRow}>
                           <Scroll size={14} color={caseNumberColor} />
-                          <Text
-                            size="xs"
-                            weight="semibold"
-                            style={{ color: caseNumberColor }}
-                          >
+                          <Text size="xs" weight="semibold" style={{ color: caseNumberColor }}>
                             № {c.caseNumber}
                           </Text>
                           <Text style={styles.time} size="xs">
@@ -330,21 +322,13 @@ export function ClientDetailScreen({
                           />
                         </View>
                         <View
-                          style={[
-                            styles.caseDivider,
-                            { backgroundColor: colors.borderStrong },
-                          ]}
+                          style={[styles.caseDivider, { backgroundColor: colors.borderStrong }]}
                         />
 
                         <Heading size="md">{c.title}</Heading>
 
                         {Boolean(c.currentPublicState) && (
-                          <Text
-                            size="xs"
-                            subtle
-                            numberOfLines={2}
-                            style={styles.stateText}
-                          >
+                          <Text size="xs" subtle numberOfLines={2} style={styles.stateText}>
                             {c.currentPublicState}
                           </Text>
                         )}
@@ -365,9 +349,7 @@ export function ClientDetailScreen({
         items={[
           {
             id: "private-label",
-            label: client.privateLabel
-              ? "Змінити приватний підпис"
-              : "Додати приватний підпис",
+            label: client.privateLabel ? "Змінити приватний підпис" : "Додати приватний підпис",
             iconComponent: Pencil,
             onPress: openLabelModal,
           },
@@ -391,17 +373,10 @@ export function ClientDetailScreen({
       <ModalSheet
         visible={isLabelModalOpen}
         onClose={() => setIsLabelModalOpen(false)}
-        title={
-          client.privateLabel
-            ? "Редагувати приватний підпис"
-            : "Додати приватний підпис"
-        }
+        title={client.privateLabel ? "Редагувати приватний підпис" : "Додати приватний підпис"}
         footer={
           <>
-            <SecondaryButton
-              size="sm"
-              onPress={() => setIsLabelModalOpen(false)}
-            >
+            <SecondaryButton size="sm" onPress={() => setIsLabelModalOpen(false)}>
               <ButtonText>Скасувати</ButtonText>
             </SecondaryButton>
             <PrimaryButton
@@ -415,8 +390,7 @@ export function ClientDetailScreen({
         }
       >
         <Text size="xs" subtle>
-          Цей підпис бачите тільки ви. Залиште поле порожнім, щоб видалити
-          підпис.
+          Цей підпис бачите тільки ви. Залиште поле порожнім, щоб видалити підпис.
         </Text>
         <Input
           label="Приватний підпис"
@@ -467,6 +441,9 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  callButtonText: {
+    color: "#FFFFFF",
   },
   emptyText: {
     textAlign: "center",

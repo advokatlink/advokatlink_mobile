@@ -4,18 +4,26 @@ import {
   EmptyState,
   Heading,
   HStack,
+  SearchInputBar,
   splitFullName,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
 import { ChatIcon } from "@/components/ui/icons";
-import React from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useMemo, useState } from "react";
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 export interface DialogContactItem {
   id: string;
   name: string;
+  subtitle?: string;
   avatarColorIndex?: number;
   lastMessage: string;
   lastMessageTime: string;
@@ -25,30 +33,91 @@ export interface DialogContactItem {
 interface DialogsListScreenProps {
   contacts: DialogContactItem[];
   onSelectContact: (clientId: string) => void;
+  onRefresh?: () => Promise<void>;
+  role?: "lawyer" | "client" | null;
 }
 
 export function DialogsListScreen({
   contacts,
   onSelectContact,
+  onRefresh,
+  role,
 }: DialogsListScreenProps) {
   const { colors } = useBaseTheme();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const showSearch = contacts.length > 1;
+
+  const filteredContacts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return contacts;
+    return contacts.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.subtitle?.toLowerCase().includes(q) ?? false) ||
+        c.lastMessage.toLowerCase().includes(q)
+    );
+  }, [contacts, searchQuery]);
+
+  const handleRefresh = async () => {
+    if (!onRefresh) return;
+    setIsRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.container}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={colors.textSecondary}
+          />
+        ) : undefined
+      }
     >
+      {showSearch && (
+        <SearchInputBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Пошук контакту..."
+          style={styles.searchBar}
+        />
+      )}
+
       {contacts.length === 0 ? (
         <EmptyState
           icon={<ChatIcon size={26} color={colors.textTertiary} />}
-          title="Діалогів поки немає"
-          description="Коли клієнт приєднається до кабінету, тут з'явиться чат."
+          title="Контактів для чату поки немає"
+          description={
+            role === "client"
+              ? "Щойно вас підключать до адвоката, тут з'явиться чат."
+              : "Коли клієнт приєднається до кабінету, тут з'явиться чат."
+          }
+        />
+      ) : filteredContacts.length === 0 ? (
+        <EmptyState
+          icon={<ChatIcon size={26} color={colors.textTertiary} />}
+          title="Нічого не знайдено"
+          description="Спробуйте змінити пошуковий запит."
         />
       ) : (
         <VStack space="sm">
-          {contacts.map((contact) => {
+          {filteredContacts.map((contact) => {
             const { firstName, lastName } = splitFullName(contact.name);
+            const hasUnread = contact.unreadCount > 0;
+            const badgeLabel =
+              contact.unreadCount > 99 ? "99+" : String(contact.unreadCount);
+
             return (
               <TouchableOpacity
                 key={contact.id}
@@ -56,46 +125,65 @@ export function DialogsListScreen({
                 activeOpacity={0.7}
               >
                 <Card variant="filled" style={styles.clientCard}>
-                  <HStack style={styles.justifyBetween}>
-                    <HStack space="md" style={styles.alignCenterY}>
-                      <Avatar
-                        firstName={firstName}
-                        lastName={lastName}
-                        size={42}
-                        colorIndex={contact.avatarColorIndex}
-                      />
-                      <VStack space="2xs">
-                      <Heading size="sm" weight="semibold">
-                        {contact.name}
-                      </Heading>
-                      <Text
-                        size="xs"
-                        subtle
-                        numberOfLines={1}
-                        style={styles.lastMsgText}
-                      >
-                        {contact.lastMessage || "Немає повідомлень"}
-                      </Text>
-                    </VStack>
-                  </HStack>
+                  <HStack space="md" style={styles.row}>
+                    <Avatar
+                      firstName={firstName}
+                      lastName={lastName}
+                      size={44}
+                      colorIndex={contact.avatarColorIndex}
+                    />
+                    <VStack space="2xs" style={styles.contentCol}>
+                      <HStack style={styles.topLine}>
+                        <Heading
+                          size="sm"
+                          weight="semibold"
+                          numberOfLines={1}
+                          style={styles.nameText}
+                        >
+                          {contact.name}
+                        </Heading>
+                        {contact.lastMessageTime ? (
+                          <Text
+                            size="2xs"
+                            subtle={!hasUnread}
+                            weight={hasUnread ? "semibold" : "normal"}
+                            style={
+                              hasUnread
+                                ? { color: colors.tags.error.text }
+                                : undefined
+                            }
+                          >
+                            {contact.lastMessageTime}
+                          </Text>
+                        ) : null}
+                      </HStack>
 
-                  <VStack space="xs" style={styles.alignEnd}>
-                    <Text size="2xs" subtle>
-                      {contact.lastMessageTime}
-                    </Text>
-                    {Boolean(contact.unreadCount > 0) && (
-                      <View
-                        style={[
-                          styles.unreadBadgeCircle,
-                          { backgroundColor: colors.tags.error.text },
-                        ]}
-                      >
-                        <Text style={styles.unreadBadgeText}>
-                          {contact.unreadCount}
+                      <HStack style={styles.bottomLine}>
+                        <Text
+                          size="xs"
+                          subtle={!hasUnread}
+                          weight={hasUnread ? "medium" : "normal"}
+                          numberOfLines={1}
+                          style={styles.lastMsgText}
+                        >
+                          {contact.lastMessage ||
+                            contact.subtitle ||
+                            "Натисніть, щоб почати чат"}
                         </Text>
-                      </View>
-                    )}
-                  </VStack>
+                        {hasUnread && (
+                          <View
+                            style={[
+                              styles.unreadBadgeCircle,
+                              { backgroundColor: colors.tags.error.text },
+                            ]}
+                          >
+                            <Text style={styles.unreadBadgeText}>
+                              {badgeLabel}
+                            </Text>
+                          </View>
+                        )}
+                      </HStack>
+                    </VStack>
                   </HStack>
                 </Card>
               </TouchableOpacity>
@@ -110,34 +198,47 @@ export function DialogsListScreen({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 40,
   },
-  justifyBetween: {
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
+  searchBar: {
+    marginBottom: 12,
   },
   clientCard: {
     padding: 14,
   },
-  alignCenterY: {
+  row: {
     alignItems: "center",
+    width: "100%",
   },
-  lastMsgText: {
-    maxWidth: 200,
+  contentCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  topLine: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  nameText: {
+    flex: 1,
+  },
+  bottomLine: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
     marginTop: 2,
   },
-  alignEnd: {
-    alignItems: "flex-end",
+  lastMsgText: {
+    flex: 1,
   },
   unreadBadgeCircle: {
-    width: 20,
+    minWidth: 20,
     height: 20,
     borderRadius: 10,
+    paddingHorizontal: 5,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
   },
   unreadBadgeText: {
     color: "#FFFFFF",

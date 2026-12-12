@@ -27,6 +27,7 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  footer?: React.ReactNode;
   style?: ViewStyle;
 }
 
@@ -37,6 +38,7 @@ export function EmptyState({
   title,
   description,
   action,
+  footer,
   style,
 }: EmptyStateProps) {
   const { colors, isDark } = useBaseTheme();
@@ -106,6 +108,7 @@ export function EmptyState({
           )}
           {action ? <View style={styles.illustratedAction}>{action}</View> : null}
         </View>
+        {footer ? <View style={styles.illustratedFooter}>{footer}</View> : null}
       </Animated.View>
     );
   }
@@ -173,6 +176,13 @@ const styles = StyleSheet.create({
   },
   illustratedAction: {
     marginTop: 22,
+  },
+  illustratedFooter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
   },
   container: {
     width: "100%",

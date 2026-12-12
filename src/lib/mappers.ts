@@ -77,16 +77,20 @@ export const HEARING_STATUS_TO_DB: Record<
 };
 
 export const TASK_STATUS_TO_UI: Record<DbEnums["task_status"], TaskItem["status"]> = {
-  pending_approval: "Активна",
+  draft: "Чернетка",
+  pending_approval: "На розгляді",
   todo: "Активна",
   in_progress: "Активна",
   done: "Виконано",
-  rejected: "Виконано",
+  rejected: "Відхилена",
 };
 
 export const TASK_STATUS_TO_DB: Record<TaskItem["status"], DbEnums["task_status"]> = {
+  Чернетка: "draft",
+  "На розгляді": "pending_approval",
   Активна: "in_progress",
   Виконано: "done",
+  Відхилена: "rejected",
 };
 
 export const SERVICE_CATEGORY_TO_UI: Record<string, string> = {

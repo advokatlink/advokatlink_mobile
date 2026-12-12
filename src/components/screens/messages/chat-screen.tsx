@@ -229,7 +229,14 @@ export function ChatScreen({
           scrollRef.current?.scrollToEnd({ animated: false })
         }
       >
-        {messages.map((msg, index) => {
+        {messages.length === 0 ? (
+          <View style={styles.emptyMessages}>
+            <Text size="sm" subtle style={styles.emptyMessagesText}>
+              Повідомлень поки немає. Напишіть перше повідомлення нижче.
+            </Text>
+          </View>
+        ) : (
+          messages.map((msg, index) => {
           const msgDate = getMessageDate(msg);
           const dateKey = toLocalDateKey(msgDate);
           const prevDateKey =
@@ -345,7 +352,8 @@ export function ChatScreen({
               </View>
             </React.Fragment>
           );
-        })}
+        })
+        )}
       </ScrollView>
 
       <View
@@ -428,8 +436,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   messagesList: {
+    flexGrow: 1,
     padding: 16,
     gap: 10,
+  },
+  emptyMessages: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+  },
+  emptyMessagesText: {
+    textAlign: "center",
   },
   bubbleWrapper: {
     width: "100%",

@@ -530,7 +530,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "case_status": "open"|"closed","case_type": "civil"|"commercial"|"criminal"|"administrative","hearing_format": "in_person"|"video_conference","hearing_status": "scheduled"|"completed"|"postponed"|"cancelled","invite_status": "pending"|"accepted"|"revoked"|"expired","invoice_status": "draft"|"issued"|"paid"|"partially_paid"|"overdue"|"cancelled","proposal_status": "draft"|"sent"|"accepted"|"declined","service_category": "litigation"|"consultations"|"documents"|"investigative","task_priority": "low"|"normal"|"high","task_status": "pending_approval"|"todo"|"in_progress"|"done"|"rejected","task_visibility": "internal"|"client","timeline_event_type": "case"|"hearing"|"invoice"|"task"|"note"|"message"|"system","workspace_role": "lawyer"|"client"
+            "case_status": "open"|"closed","case_type": "civil"|"commercial"|"criminal"|"administrative","hearing_format": "in_person"|"video_conference","hearing_status": "scheduled"|"completed"|"postponed"|"cancelled","invite_status": "pending"|"accepted"|"revoked"|"expired","invoice_status": "draft"|"issued"|"paid"|"partially_paid"|"overdue"|"cancelled","proposal_status": "draft"|"sent"|"accepted"|"declined","service_category": "litigation"|"consultations"|"documents"|"investigative","task_priority": "low"|"normal"|"high","task_status": "draft"|"pending_approval"|"todo"|"in_progress"|"done"|"rejected","task_visibility": "internal"|"client","timeline_event_type": "case"|"hearing"|"invoice"|"task"|"note"|"message"|"system","workspace_role": "lawyer"|"client"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -646,7 +646,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "case_status": ["open", "closed"],"case_type": ["civil", "commercial", "criminal", "administrative"],"hearing_format": ["in_person", "video_conference"],"hearing_status": ["scheduled", "completed", "postponed", "cancelled"],"invite_status": ["pending", "accepted", "revoked", "expired"],"invoice_status": ["draft", "issued", "paid", "partially_paid", "overdue", "cancelled"],"proposal_status": ["draft", "sent", "accepted", "declined"],"service_category": ["litigation", "consultations", "documents", "investigative"],"task_priority": ["low", "normal", "high"],"task_status": ["pending_approval", "todo", "in_progress", "done", "rejected"],"task_visibility": ["internal", "client"],"timeline_event_type": ["case", "hearing", "invoice", "task", "note", "message", "system"],"workspace_role": ["lawyer", "client"]
+            "case_status": ["open", "closed"],"case_type": ["civil", "commercial", "criminal", "administrative"],"hearing_format": ["in_person", "video_conference"],"hearing_status": ["scheduled", "completed", "postponed", "cancelled"],"invite_status": ["pending", "accepted", "revoked", "expired"],"invoice_status": ["draft", "issued", "paid", "partially_paid", "overdue", "cancelled"],"proposal_status": ["draft", "sent", "accepted", "declined"],"service_category": ["litigation", "consultations", "documents", "investigative"],"task_priority": ["low", "normal", "high"],"task_status": ["draft", "pending_approval", "todo", "in_progress", "done", "rejected"],"task_visibility": ["internal", "client"],"timeline_event_type": ["case", "hearing", "invoice", "task", "note", "message", "system"],"workspace_role": ["lawyer", "client"]
           }
         }
 } as const

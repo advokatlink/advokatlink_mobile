@@ -3,7 +3,7 @@ import { useAppData } from "@/context/app-data-context";
 import { useRole } from "@/context/role-context";
 import { toast } from "@/context/toast-context";
 import { CaseDocument, CaseItem, HearingItem, InvoiceItem } from "@/data/mock-data";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { AddCaseNoteScreen } from "./cases/add-case-note-screen";
 import { AddCaseTaskScreen } from "./cases/add-case-task-screen";
@@ -30,6 +30,7 @@ import { EditHearingScreen } from "./cases/edit-hearing-screen";
 import { EditInvoiceScreen } from "./cases/edit-invoice-screen";
 import { HearingDetailScreen } from "./cases/hearing-detail-screen";
 import { InvoiceDetailScreen } from "./cases/invoice-detail-screen";
+import { LawyerDetailScreen } from "./cases/lawyer-detail-screen";
 
 export interface CaseNavState {
   caseId: string | null;
@@ -39,10 +40,15 @@ export interface CaseNavState {
   detailType?: "hearing" | "invoice" | "task" | null;
   formTitle?: string | null;
   formRightAction?: "confirm" | "none";
+  canEditTask?: boolean;
 }
 
 interface CasesScreenProps {
-  onOpenChat?: (clientId: string, caseId: string) => void;
+  onOpenChat?: (
+    clientId: string,
+    caseId: string,
+    subScreen?: CaseSectionTab | null
+  ) => void;
   onOpenClientDetail?: (clientId: string, caseId: string) => void;
   initialSelectedCaseId?: string | null;
   initialSubScreen?: CaseSectionTab | null;
@@ -76,9 +82,12 @@ export function CasesScreen({
     deleteCase,
     deleteNoteInCase,
   } = useAppData();
-  const { role, user } = useRole();
+  const { role, user, lawyerProfile } = useRole();
 
-  const allCases = [...cases, ...archivedCases];
+  const allCases = useMemo(
+    () => [...cases, ...archivedCases],
+    [cases, archivedCases]
+  );
 
   const displayCases =
     role === "client"
@@ -149,6 +158,8 @@ export function CasesScreen({
     text: string;
   } | null>(null);
   const [isProposeTaskOpen, setIsProposeTaskOpen] = useState(false);
+  const [proposeTaskStep, setProposeTaskStep] = useState<1 | 2>(1);
+  const proposeTaskBackRef = useRef<(() => boolean) | null>(null);
   const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
   const [isAddHearingOpen, setIsAddHearingOpen] = useState(false);
   const [isEditHearingOpen, setIsEditHearingOpen] = useState(false);
@@ -245,6 +256,16 @@ export function CasesScreen({
     } else if (selectedTaskId) {
       detailType = "task";
     }
+    const currentSelectedCase = selectedCase
+      ? allCases.find((c) => c.id === selectedCase.id) ?? selectedCase
+      : null;
+    const selectedTask = selectedTaskId
+      ? currentSelectedCase?.tasks.find((t) => t.id === selectedTaskId) ?? null
+      : null;
+    const canEditTask =
+      (role === "lawyer" && !selectedTask?.proposedByClient) ||
+      (role === "client" && selectedTask?.status === "Чернетка");
+
     onCaseNavChange({
       caseId: selectedCase ? selectedCase.id : null,
       caseTitle: selectedCase ? selectedCase.title : null,
@@ -252,15 +273,23 @@ export function CasesScreen({
       subScreen: activeCaseSubScreen,
       detailType,
       formTitle: activeFormTitle,
-      formRightAction: activeFormTitle ? "confirm" : "none",
+      formRightAction:
+        activeFormTitle && !(isProposeTaskOpen && proposeTaskStep === 2)
+          ? "confirm"
+          : "none",
+      canEditTask,
     });
   }, [
+    allCases,
+    role,
     selectedCase,
     activeCaseSubScreen,
     selectedHearing,
     selectedInvoice,
     selectedTaskId,
     activeFormTitle,
+    isProposeTaskOpen,
+    proposeTaskStep,
     onCaseNavChange,
   ]);
 
@@ -313,6 +342,10 @@ export function CasesScreen({
         return true;
       }
       if (isProposeTaskOpen) {
+        if (proposeTaskBackRef.current?.()) {
+          return true;
+        }
+        setProposeTaskStep(1);
         setIsProposeTaskOpen(false);
         return true;
       }
@@ -403,14 +436,29 @@ export function CasesScreen({
     }
 
     if (activeCaseSubScreen === "tasks") {
+      const currentSelectedCase =
+        allCases.find((c) => c.id === selectedCase.id) ?? selectedCase;
+      const selectedTask = selectedTaskId
+        ? currentSelectedCase.tasks.find((t) => t.id === selectedTaskId) ?? null
+        : null;
+      const canEditTask =
+        (role === "lawyer" && !selectedTask?.proposedByClient) ||
+        (role === "client" && selectedTask?.status === "Чернетка");
       headerActionRef.current = selectedTaskId
-        ? () => setIsEditTaskOpen(true)
-        : () => setIsProposeTaskOpen(true);
+        ? canEditTask
+          ? () => setIsEditTaskOpen(true)
+          : null
+        : () => {
+            setProposeTaskStep(1);
+            setIsProposeTaskOpen(true);
+          };
       return;
     }
 
     headerActionRef.current = null;
   }, [
+    allCases,
+    role,
     headerActionRef,
     activeFormTitle,
     selectedCase,
@@ -623,7 +671,12 @@ export function CasesScreen({
           caseId={currentCase.id}
           role={role}
           submitRef={formSubmitRef}
-          onSuccess={() => setIsProposeTaskOpen(false)}
+          backRef={proposeTaskBackRef}
+          onStepChange={setProposeTaskStep}
+          onSuccess={() => {
+            setProposeTaskStep(1);
+            setIsProposeTaskOpen(false);
+          }}
         />
       );
     }
@@ -667,6 +720,32 @@ export function CasesScreen({
           submitRef={formSubmitRef}
           onSaved={() => setEditingDoc(null)}
           onDeleted={() => setEditingDoc(null)}
+        />
+      );
+    }
+
+    if (activeCaseSubScreen === "lawyerProfile") {
+      return (
+        <LawyerDetailScreen
+          lawyer={lawyerProfile}
+          cases={displayCases}
+          onOpenChat={
+            onOpenChat
+              ? () =>
+                  onOpenChat(
+                    user?.id || currentCase.clientId || "",
+                    currentCase.id,
+                    "lawyerProfile"
+                  )
+              : undefined
+          }
+          onOpenCaseDetail={(caseId) => {
+            const target = allCases.find((c) => c.id === caseId);
+            if (target) {
+              setSelectedCase(target);
+              setActiveCaseSubScreen(null);
+            }
+          }}
         />
       );
     }

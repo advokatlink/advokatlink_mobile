@@ -26,7 +26,12 @@ export interface HearingItem {
   status: "Заплановано" | "Відбулося" | "Перенесено" | "Скасовано";
 }
 
-export type TaskStatus = "Активна" | "Виконано";
+export type TaskStatus =
+  | "Чернетка"
+  | "На розгляді"
+  | "Активна"
+  | "Виконано"
+  | "Відхилена";
 
 export interface TaskItem {
   id: string;

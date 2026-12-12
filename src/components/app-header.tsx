@@ -10,6 +10,7 @@ import {
 import {
   ArrowLeftIcon,
   CalendarIcon,
+  ChatIcon,
   CheckIcon,
   EditIcon,
   MoreHorizontalIcon,
@@ -30,7 +31,7 @@ export type HeaderRightAction =
   | "confirm"
   | "calendar"
   | "none";
-export type HeaderLeftAction = "add" | "none";
+export type HeaderLeftAction = "add" | "chat" | "none";
 
 export interface AppHeaderProps {
   title: string;
@@ -39,6 +40,7 @@ export interface AppHeaderProps {
   onBack?: () => void;
   leftAction?: HeaderLeftAction;
   onLeftPress?: () => void;
+  leftBadge?: boolean;
   rightAction?: HeaderRightAction;
   onRightPress?: () => void;
   secondaryRightAction?: HeaderRightAction;
@@ -52,6 +54,7 @@ export function AppHeader({
   onBack,
   leftAction = "none",
   onLeftPress,
+  leftBadge = false,
   rightAction = "none",
   onRightPress,
   secondaryRightAction = "none",
@@ -181,6 +184,27 @@ export function AppHeader({
               onPress={onLeftPress}
               icon={<PlusIcon size={18} color={primaryCircleIconColor} />}
             />
+          ) : leftAction === "chat" && onLeftPress ? (
+            <View style={styles.leftActionBadgeWrapper}>
+              <SubtleCircleButton
+                size="md"
+                onPress={onLeftPress}
+                accessibilityLabel="Чати"
+                icon={<ChatIcon size={16} color={secondaryCircleIconColor} />}
+              />
+              {leftBadge ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.unreadDot,
+                    {
+                      backgroundColor: colors.tags.error.text,
+                      borderColor: colors.bg,
+                    },
+                  ]}
+                />
+              ) : null}
+            </View>
           ) : null}
         </View>
 
@@ -250,6 +274,18 @@ const styles = StyleSheet.create({
   },
   sideItemWide: {
     width: 88,
+  },
+  leftActionBadgeWrapper: {
+    position: "relative",
+  },
+  unreadDot: {
+    position: "absolute",
+    top: -1,
+    right: -1,
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 2,
   },
   rightActionsRow: {
     alignItems: "center",

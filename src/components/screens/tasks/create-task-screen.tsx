@@ -1,18 +1,26 @@
 import {
+  ButtonIcon,
+  ButtonText,
+  Card,
   DatePickerField,
   FormScreenLayout,
+  Heading,
+  HStack,
   Input,
   PickerSheet,
+  PrimaryButton,
+  SecondaryButton,
   Text,
   useBaseTheme,
   VStack,
 } from "@/components/ui";
-import { ChevronDownIcon } from "@/components/ui/icons";
+import { CalendarIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { useAppData } from "@/context/app-data-context";
 import { toast } from "@/context/toast-context";
+import { FileEdit, Scroll, Send } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
-import { getLocalTodayStr } from "./task-card-item";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { formatTaskDueDate, getLocalTodayStr } from "./task-card-item";
 
 const NO_CASE_KEY = "__no_case__";
 
@@ -26,15 +34,21 @@ interface CreateTaskScreenProps {
   role: "lawyer" | "client" | null;
   onSuccess: () => void;
   submitRef?: React.MutableRefObject<(() => void) | null>;
+  backRef?: React.MutableRefObject<(() => boolean) | null>;
+  onStepChange?: (step: 1 | 2) => void;
 }
 
 export function CreateTaskScreen({
+  role,
   onSuccess,
   submitRef,
+  backRef,
+  onStepChange,
 }: CreateTaskScreenProps) {
   const { cases, proposeTask } = useAppData();
   const { colors } = useBaseTheme();
 
+  const [step, setStep] = useState<1 | 2>(1);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [isCasePickerOpen, setIsCasePickerOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -57,24 +71,138 @@ export function CreateTaskScreen({
     [cases, selectedCaseId]
   );
 
+  useEffect(() => {
+    onStepChange?.(step);
+  }, [step, onStepChange]);
+
+  useEffect(() => {
+    if (!backRef) return;
+    backRef.current = () => {
+      if (step === 2) {
+        setStep(1);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      backRef.current = null;
+    };
+  }, [backRef, step]);
+
   const handleSubmit = useCallback(() => {
     if (!title.trim()) {
       toast.error("Помилка", "Введіть назву завдання");
       return;
     }
 
-    proposeTask(selectedCaseId, title.trim(), dueDate.trim() || undefined);
+    if (role === "client") {
+      setStep(2);
+      return;
+    }
+
+    proposeTask(
+      selectedCaseId,
+      title.trim(),
+      dueDate.trim() || undefined,
+      "Активна"
+    );
     onSuccess();
     toast.success("Успіх", "Завдання успішно додано!");
-  }, [title, selectedCaseId, dueDate, proposeTask, onSuccess]);
+  }, [role, title, selectedCaseId, dueDate, proposeTask, onSuccess]);
+
+  const handleSaveAsDraft = () => {
+    proposeTask(
+      selectedCaseId,
+      title.trim(),
+      dueDate.trim() || undefined,
+      "Чернетка"
+    );
+    onSuccess();
+    toast.info("Чернетка", "Завдання збережено як чернетку.");
+  };
+
+  const handleSendToLawyer = () => {
+    proposeTask(
+      selectedCaseId,
+      title.trim(),
+      dueDate.trim() || undefined,
+      "На розгляді"
+    );
+    onSuccess();
+    toast.success("Відправлено", "Завдання відправлено адвокату на розгляд!");
+  };
 
   useEffect(() => {
     if (!submitRef) return;
-    submitRef.current = handleSubmit;
+    submitRef.current = step === 1 ? handleSubmit : null;
     return () => {
       submitRef.current = null;
     };
-  }, [submitRef, handleSubmit]);
+  }, [submitRef, handleSubmit, step]);
+
+  if (role === "client" && step === 2) {
+    return (
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.step2Container}
+      >
+        <VStack space="xs" style={styles.step2Header}>
+          <Text size="xs" weight="semibold" style={{ color: colors.accent }}>
+            Крок 2 з 2
+          </Text>
+          <Heading size="lg">Як зберегти завдання?</Heading>
+          <Text size="sm" subtle style={styles.step2Subtitle}>
+            Ви можете зберегти завдання як чернетку, щоб повернутися до нього
+            пізніше, або одразу відправити адвокату на розгляд.
+          </Text>
+        </VStack>
+
+        <Card variant="elevated" style={styles.previewCard}>
+          <VStack space="sm">
+            <Text size="md" weight="semibold" style={styles.previewTitle}>
+              {title.trim()}
+            </Text>
+
+            <HStack space="xs" style={styles.previewMetaRow}>
+              <CalendarIcon size={14} color={colors.textSecondary} />
+              <Text size="xs" subtle>
+                Термін: {formatTaskDueDate(dueDate)}
+              </Text>
+            </HStack>
+
+            <HStack space="xs" style={styles.previewMetaRow}>
+              <Scroll size={14} color={colors.textSecondary} />
+              <Text size="xs" subtle numberOfLines={1} style={styles.flex1}>
+                {selectedCase
+                  ? `№ ${selectedCase.caseNumber} — ${selectedCase.title}`
+                  : "Без прив'язки до справи"}
+              </Text>
+            </HStack>
+          </VStack>
+        </Card>
+
+        <VStack space="sm" style={styles.step2Actions}>
+          <PrimaryButton
+            size="lg"
+            style={styles.fullWidthBtn}
+            onPress={handleSendToLawyer}
+          >
+            <ButtonIcon as={Send} size={17} />
+            <ButtonText>Відправити адвокату</ButtonText>
+          </PrimaryButton>
+
+          <SecondaryButton
+            size="lg"
+            style={styles.fullWidthBtn}
+            onPress={handleSaveAsDraft}
+          >
+            <ButtonIcon as={FileEdit} size={17} />
+            <ButtonText>Зберегти як чернетку</ButtonText>
+          </SecondaryButton>
+        </VStack>
+      </ScrollView>
+    );
+  }
 
   return (
     <>
@@ -170,5 +298,36 @@ const styles = StyleSheet.create({
   },
   pickerItemCol: {
     gap: 2,
+  },
+  step2Container: {
+    padding: 16,
+    paddingBottom: 40,
+    gap: 20,
+  },
+  step2Header: {
+    marginTop: 4,
+  },
+  step2Subtitle: {
+    lineHeight: 20,
+    marginTop: 2,
+  },
+  previewCard: {
+    padding: 16,
+  },
+  previewTitle: {
+    lineHeight: 22,
+  },
+  previewMetaRow: {
+    alignItems: "center",
+    gap: 8,
+  },
+  step2Actions: {
+    marginTop: 4,
+  },
+  fullWidthBtn: {
+    width: "100%",
+  },
+  flex1: {
+    flex: 1,
   },
 });

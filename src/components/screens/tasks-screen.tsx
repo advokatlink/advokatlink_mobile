@@ -18,6 +18,8 @@ export type { EnrichedTask } from "./tasks/task-card-item";
 export interface TasksNavState {
   mode: "list" | "detail" | "create" | "edit";
   taskTitle?: string | null;
+  hideRightAction?: boolean;
+  canEdit?: boolean;
 }
 
 interface TasksScreenProps {
@@ -45,14 +47,19 @@ export function TasksScreen({
     initialSelectedTaskId ? { caseId: "", taskId: initialSelectedTaskId } : null
   );
   const [isCreatingTask, setIsCreatingTask] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
   const [isEditingTask, setIsEditingTask] = useState(false);
   const createSubmitRef = useRef<(() => void) | null>(null);
+  const createBackRef = useRef<(() => boolean) | null>(null);
   const editSubmitRef = useRef<(() => void) | null>(null);
 
   const allTasks: EnrichedTask[] = [];
   cases.forEach((c) => {
     c.tasks.forEach((t) => {
       if (role === "client" && t.isInternal) {
+        return;
+      }
+      if (role === "lawyer" && t.proposedByClient && t.status === "Чернетка") {
         return;
       }
       allTasks.push({
@@ -68,6 +75,9 @@ export function TasksScreen({
     if (role === "client" && t.isInternal) {
       return;
     }
+    if (role === "lawyer" && t.proposedByClient && t.status === "Чернетка") {
+      return;
+    }
     allTasks.push({
       ...t,
       caseId: "",
@@ -79,6 +89,10 @@ export function TasksScreen({
   const activeTask: EnrichedTask | null = selectedTaskRef
     ? allTasks.find((t) => t.id === selectedTaskRef.taskId) ?? null
     : null;
+
+  const canEditActiveTask =
+    (role === "lawyer" && !activeTask?.proposedByClient) ||
+    (role === "client" && activeTask?.status === "Чернетка");
 
   useEffect(() => {
     let mode: TasksNavState["mode"] = "list";
@@ -92,8 +106,17 @@ export function TasksScreen({
     onTasksNavChange?.({
       mode,
       taskTitle: activeTask?.title ?? null,
+      hideRightAction: isCreatingTask && createStep === 2,
+      canEdit: canEditActiveTask,
     });
-  }, [isCreatingTask, isEditingTask, activeTask, onTasksNavChange]);
+  }, [
+    isCreatingTask,
+    createStep,
+    isEditingTask,
+    activeTask,
+    canEditActiveTask,
+    onTasksNavChange,
+  ]);
 
   useEffect(() => {
     if (activeTasksNavRef) {
@@ -103,6 +126,10 @@ export function TasksScreen({
           return true;
         }
         if (isCreatingTask) {
+          if (createBackRef.current?.()) {
+            return true;
+          }
+          setCreateStep(1);
           setIsCreatingTask(false);
           return true;
         }
@@ -126,11 +153,22 @@ export function TasksScreen({
       return;
     }
     if (activeTask) {
-      headerActionRef.current = () => setIsEditingTask(true);
+      headerActionRef.current = canEditActiveTask
+        ? () => setIsEditingTask(true)
+        : null;
       return;
     }
-    headerActionRef.current = () => setIsCreatingTask(true);
-  }, [headerActionRef, isCreatingTask, isEditingTask, activeTask]);
+    headerActionRef.current = () => {
+      setCreateStep(1);
+      setIsCreatingTask(true);
+    };
+  }, [
+    headerActionRef,
+    isCreatingTask,
+    isEditingTask,
+    activeTask,
+    canEditActiveTask,
+  ]);
 
   if (isCreatingTask) {
     return (
@@ -138,7 +176,12 @@ export function TasksScreen({
         <CreateTaskScreen
           role={role}
           submitRef={createSubmitRef}
-          onSuccess={() => setIsCreatingTask(false)}
+          backRef={createBackRef}
+          onStepChange={setCreateStep}
+          onSuccess={() => {
+            setCreateStep(1);
+            setIsCreatingTask(false);
+          }}
         />
       </ScreenTransition>
     );

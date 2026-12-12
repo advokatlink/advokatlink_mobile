@@ -137,7 +137,12 @@ export function EditTaskScreen({
   return (
     <>
       <FormScreenLayout
-        onDelete={role === "lawyer" ? handleDelete : undefined}
+        onDelete={
+          (role === "lawyer" && !task.proposedByClient) ||
+          (role === "client" && task.status === "Чернетка")
+            ? handleDelete
+            : undefined
+        }
         deleteLabel="Видалити задачу"
       >
         <VStack space="xs">
@@ -183,27 +188,31 @@ export function EditTaskScreen({
           onChange={setDueDate}
         />
 
-        <VStack space="xs">
-          <Text size="xs" subtle weight="medium">
-            Статус задачі
-          </Text>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-          >
-            <HStack space="xs">
-              {(["Активна", "Виконано"] as const).map((st) => (
-                <Chip
-                  key={st}
-                  label={st}
-                  selected={status === st}
-                  onPress={() => setStatus(st)}
-                />
-              ))}
-            </HStack>
-          </ScrollView>
-        </VStack>
+        {role === "lawyer" && (
+          <VStack space="xs">
+            <Text size="xs" subtle weight="medium">
+              Статус задачі
+            </Text>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+            >
+              <HStack space="xs">
+                {(
+                  ["На розгляді", "Активна", "Виконано", "Відхилена"] as const
+                ).map((st) => (
+                  <Chip
+                    key={st}
+                    label={st}
+                    selected={status === st}
+                    onPress={() => setStatus(st)}
+                  />
+                ))}
+              </HStack>
+            </ScrollView>
+          </VStack>
+        )}
       </FormScreenLayout>
 
       <PickerSheet

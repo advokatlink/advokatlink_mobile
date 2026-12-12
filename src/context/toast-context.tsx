@@ -24,7 +24,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -166,9 +165,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const gradientStart = isDark ? "#2383E2" : "#2B8CEB";
-  const gradientEnd = isDark ? "#0b3e72" : "#084685";
-  const surfaceBg = gradientStart;
+  const surfaceBg = isDark ? "#2383E2" : "#2B8CEB";
   const titleColor = "#FFFFFF";
   const messageColor = "rgba(255, 255, 255, 0.9)";
   const dismissColor = "#FFFFFF";
@@ -190,60 +187,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const renderBannerInner = (showBackground: boolean) => {
-    const gradId = `toastAccentGrad-${isDark ? "dark" : "light"}`;
-    return (
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={hideToast}
-        style={[
-          styles.bannerInner,
-          {
-            paddingTop: Math.max(insets.top, 8) + 8,
-            paddingBottom: 12,
-          },
-        ]}
-      >
-        {showBackground && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg
-              width="100%"
-              height="100%"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-            >
-              <Defs>
-                <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor={gradientStart} stopOpacity="1" />
-                  <Stop offset="1" stopColor={gradientEnd} stopOpacity="1" />
-                </LinearGradient>
-              </Defs>
-              <Rect x="0" y="0" width="100" height="100" fill={`url(#${gradId})`} />
-            </Svg>
-          </View>
-        )}
-        <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
-          {renderIcon()}
-        </View>
-        <View style={styles.textBlock}>
-          <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>
-            {currentToast?.title}
+  const renderBannerInner = () => (
+    <TouchableOpacity
+      activeOpacity={0.9}
+      onPress={hideToast}
+      style={[
+        styles.bannerInner,
+        {
+          paddingTop: Math.max(insets.top, 8) + 8,
+          paddingBottom: 12,
+        },
+      ]}
+    >
+      <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
+        {renderIcon()}
+      </View>
+      <View style={styles.textBlock}>
+        <Text style={[styles.title, { color: titleColor }]} numberOfLines={2}>
+          {currentToast?.title}
+        </Text>
+        {currentToast?.message ? (
+          <Text
+            style={[styles.message, { color: messageColor }]}
+            numberOfLines={3}
+          >
+            {currentToast.message}
           </Text>
-          {currentToast?.message ? (
-            <Text
-              style={[styles.message, { color: messageColor }]}
-              numberOfLines={3}
-            >
-              {currentToast.message}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.dismissBtn}>
-          <X size={16} color={dismissColor} strokeWidth={1.75} />
-        </View>
-      </TouchableOpacity>
-    );
-  };
+        ) : null}
+      </View>
+      <View style={styles.dismissBtn}>
+        <X size={16} color={dismissColor} strokeWidth={1.75} />
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
     <ToastContext.Provider value={{ showToast, hideToast }}>
@@ -259,7 +235,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             },
           ]}
         >
-          {currentToast ? renderBannerInner(true) : null}
+          {currentToast ? renderBannerInner() : null}
         </Animated.View>
 
         {/* Offscreen measurer to get exact natural height before/during animation */}
@@ -269,7 +245,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             style={styles.measurer}
             onLayout={handleMeasureLayout}
           >
-            {renderBannerInner(false)}
+            {renderBannerInner()}
           </View>
         )}
 

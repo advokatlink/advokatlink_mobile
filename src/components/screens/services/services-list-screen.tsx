@@ -24,11 +24,13 @@ export const SERVICE_CATEGORIES: ServiceItem["category"][] =
 
 interface ServicesListScreenProps {
   services: ServiceItem[];
+  role?: "lawyer" | "client" | null;
   onSelectService: (serviceId: string) => void;
 }
 
 export function ServicesListScreen({
   services,
+  role,
   onSelectService,
 }: ServicesListScreenProps) {
   const { colors } = useBaseTheme();
@@ -116,7 +118,11 @@ export function ServicesListScreen({
         <EmptyState
           image={EMPTY_STATE_IMAGES.services}
           title="Каталог послуг порожній"
-          description="Додайте юридичні послуги з описом та вартістю, щоб зручно формувати рахунки."
+          description={
+            role === "client"
+              ? "Адвокат ще не додав послуги до каталогу."
+              : "Додайте юридичні послуги з описом та вартістю, щоб зручно формувати рахунки."
+          }
         />
       ) : groupedServices.length === 0 ? (
         <Card variant="elevated">

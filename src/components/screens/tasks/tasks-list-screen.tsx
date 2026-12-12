@@ -42,16 +42,37 @@ export function TasksListScreen({
     );
   };
 
-  const activeTasks = tasks
-    .filter((t) => t.status !== "Виконано" && matchesSearch(t))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const isInactiveStatus = (status: EnrichedTask["status"]) =>
+    status === "Виконано" || status === "Відхилена";
 
-  const completedTasks = tasks
-    .filter((t) => t.status === "Виконано" && matchesSearch(t))
+  const statusSortRank = (status: EnrichedTask["status"]) => {
+    if (status === "На розгляді") return 0;
+    if (status === "Чернетка") return 1;
+    return 2;
+  };
+
+  const activeTasks = tasks
+    .filter((t) => !isInactiveStatus(t.status) && matchesSearch(t))
+    .sort((a, b) => {
+      const rankDiff = statusSortRank(a.status) - statusSortRank(b.status);
+      return rankDiff !== 0 ? rankDiff : a.dueDate.localeCompare(b.dueDate);
+    });
+
+  const inactiveTasks = tasks
+    .filter((t) => isInactiveStatus(t.status) && matchesSearch(t))
     .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
 
+  const hasCompleted = inactiveTasks.some((t) => t.status === "Виконано");
+  const hasRejected = inactiveTasks.some((t) => t.status === "Відхилена");
+  const inactiveNoun =
+    hasCompleted && hasRejected
+      ? "неактивні"
+      : hasRejected
+      ? "відхилені"
+      : "виконані";
+
   const handleToggleComplete = (task: EnrichedTask) => {
-    const nextStatus = task.status === "Виконано" ? "Активна" : "Виконано";
+    const nextStatus = isInactiveStatus(task.status) ? "Активна" : "Виконано";
     updateTaskInCase(task.caseId, task.id, { status: nextStatus });
     if (nextStatus === "Виконано") {
       toast.info("Виконано", "Задачу переведено у статус «Виконано»!");
@@ -86,14 +107,45 @@ export function TasksListScreen({
       caseNumber={task.caseId ? task.caseNumber : undefined}
       isDark={isDark}
       onPress={() => onSelectTask({ caseId: task.caseId, taskId: task.id })}
-      onToggleComplete={() => handleToggleComplete(task)}
-      onDelete={role === "lawyer" ? () => handleDeleteTask(task) : undefined}
+      onToggleComplete={
+        role === "lawyer" && task.status !== "На розгляді"
+          ? () => handleToggleComplete(task)
+          : undefined
+      }
+      onDelete={
+        (role === "lawyer" && !task.proposedByClient) ||
+        (role === "client" && task.status === "Чернетка")
+          ? () => handleDeleteTask(task)
+          : undefined
+      }
     />
   );
 
-  const showCompletedSection = isCompletedOpen && completedTasks.length > 0;
+  const showCompletedSection = isCompletedOpen && inactiveTasks.length > 0;
   const isFullyEmpty =
     activeTasks.length === 0 && !searchQuery.trim() && !showCompletedSection;
+
+  const completedToggle =
+    inactiveTasks.length > 0 ? (
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={() => setIsCompletedOpen((prev) => !prev)}
+        style={styles.completedToggleRow}
+      >
+        <HStack space="xs" style={styles.completedToggleInner}>
+          <Text size="sm" subtle weight="medium">
+            {isCompletedOpen
+              ? `Сховати ${inactiveNoun} (${inactiveTasks.length})`
+              : `Показати ${inactiveNoun} (${inactiveTasks.length})`}
+          </Text>
+          {isCompletedOpen ? (
+            <ChevronUpIcon size={16} color={colors.textSecondary} />
+          ) : (
+            <ChevronDownIcon size={16} color={colors.textSecondary} />
+          )}
+        </HStack>
+      </TouchableOpacity>
+    ) : null;
 
   return (
     <ScrollView
@@ -121,40 +173,22 @@ export function TasksListScreen({
                 Активних завдань за цими критеріями не знайдено.
               </Text>
             </Card>
-          ) : (
+          ) : !showCompletedSection ? (
             <EmptyState
               image={EMPTY_STATE_IMAGES.tasks}
               title="Активних завдань поки немає"
               description="Створіть нове завдання з дедлайном, щоб нічого не пропустити."
+              footer={isFullyEmpty ? completedToggle : undefined}
             />
-          )
+          ) : null
         ) : (
           activeTasks.map(renderTaskItem)
         )}
 
-        {completedTasks.length > 0 && (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => setIsCompletedOpen((prev) => !prev)}
-            style={styles.completedToggleRow}
-          >
-            <HStack space="xs" style={styles.completedToggleInner}>
-              <Text size="sm" subtle weight="medium">
-                {isCompletedOpen
-                  ? `Сховати виконані (${completedTasks.length})`
-                  : `Показати виконані (${completedTasks.length})`}
-              </Text>
-              {isCompletedOpen ? (
-                <ChevronUpIcon size={16} color={colors.textSecondary} />
-              ) : (
-                <ChevronDownIcon size={16} color={colors.textSecondary} />
-              )}
-            </HStack>
-          </TouchableOpacity>
-        )}
+        {!isFullyEmpty && completedToggle}
 
         {showCompletedSection && (
-          <VStack space="md">{completedTasks.map(renderTaskItem)}</VStack>
+          <VStack space="md">{inactiveTasks.map(renderTaskItem)}</VStack>
         )}
       </VStack>
     </ScrollView>

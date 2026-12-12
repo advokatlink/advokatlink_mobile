@@ -4,12 +4,12 @@ import {
   StyleProp,
   StyleSheet,
   TouchableOpacity,
+  View,
   ViewStyle,
 } from "react-native";
 import { Avatar, splitFullName } from "../avatar";
 import { ButtonIcon, SubtleCircleButton } from "../button";
 import { Card } from "../card";
-import { Divider } from "../divider";
 import { HStack } from "../hstack";
 import { ChatIcon, MailIcon, PhoneIcon } from "../icons";
 import { Text } from "../text";
@@ -60,25 +60,41 @@ export function ClientCard({
         : colors.bgSecondary,
   });
 
+  const callCircleButtonStyle = ({
+    pressed,
+  }: {
+    pressed: boolean;
+  }): ViewStyle =>
+    hasPhone
+      ? {
+          backgroundColor: isDark
+            ? pressed
+              ? "#129B56"
+              : "#16B364"
+            : pressed
+              ? "#15803D"
+              : "#16A34A",
+        }
+      : circleButtonStyle({ pressed });
+
   const cardContent = (
     <Card
       variant="elevated"
       style={[styles.card, cardStyle, !onPress && style]}
     >
-      <VStack space="md" style={styles.content}>
-        <VStack space="sm" style={styles.headerBlock}>
+      <HStack style={styles.row}>
+        <HStack style={styles.identityBlock}>
           <Avatar
             {...splitFullName(name)}
-            size={64}
+            size={40}
             colorIndex={avatarColorIndex}
           />
           <VStack space="2xs" style={styles.nameBlock}>
             <Text
-              size="md"
+              size="sm"
               weight="semibold"
               numberOfLines={1}
               ellipsizeMode="tail"
-              style={styles.centeredText}
             >
               {name}
             </Text>
@@ -88,20 +104,24 @@ export function ClientCard({
                 subtle
                 numberOfLines={1}
                 ellipsizeMode="tail"
-                style={styles.centeredText}
               >
                 {caption}
               </Text>
             ) : null}
           </VStack>
-        </VStack>
+        </HStack>
 
         {showActions && (
-          <VStack space="md" style={styles.footerBlock}>
-            <Divider />
-            <HStack space="md" style={styles.actionButtonsRow}>
+          <>
+            <View
+              style={[
+                styles.verticalDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+            <HStack style={styles.actionButtonsRow}>
               <SubtleCircleButton
-                size="md"
+                size="sm"
                 style={circleButtonStyle}
                 accessibilityLabel="Чат"
                 onPress={(e) => {
@@ -113,11 +133,11 @@ export function ClientCard({
                   }
                 }}
               >
-                <ButtonIcon as={ChatIcon} size={16} />
+                <ButtonIcon as={ChatIcon} size={15} />
               </SubtleCircleButton>
 
               <SubtleCircleButton
-                size="md"
+                size="sm"
                 style={circleButtonStyle}
                 isDisabled={!hasEmail}
                 accessibilityLabel="Email"
@@ -132,12 +152,12 @@ export function ClientCard({
                   );
                 }}
               >
-                <ButtonIcon as={MailIcon} size={16} />
+                <ButtonIcon as={MailIcon} size={15} />
               </SubtleCircleButton>
 
               <SubtleCircleButton
-                size="md"
-                style={circleButtonStyle}
+                size="sm"
+                style={callCircleButtonStyle}
                 isDisabled={!hasPhone}
                 accessibilityLabel="Дзвінок"
                 onPress={(e) => {
@@ -148,18 +168,26 @@ export function ClientCard({
                   );
                 }}
               >
-                <ButtonIcon as={PhoneIcon} size={16} />
+                <ButtonIcon
+                  as={PhoneIcon}
+                  size={15}
+                  color={hasPhone ? "#FFFFFF" : undefined}
+                />
               </SubtleCircleButton>
             </HStack>
-          </VStack>
+          </>
         )}
-      </VStack>
+      </HStack>
     </Card>
   );
 
   if (onPress) {
     return (
-      <TouchableOpacity activeOpacity={0.75} onPress={onPress} style={style}>
+      <TouchableOpacity
+        activeOpacity={0.75}
+        onPress={onPress}
+        style={[styles.touchable, style]}
+      >
         {cardContent}
       </TouchableOpacity>
     );
@@ -169,39 +197,38 @@ export function ClientCard({
 }
 
 const styles = StyleSheet.create({
+  touchable: {
+    width: "100%",
+  },
   card: {
-    paddingHorizontal: 14,
-    paddingVertical: 24,
-    height: 240,
-  },
-  content: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "space-between",
     width: "100%",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
   },
-  headerBlock: {
-    flex: 1,
-    alignItems: "center",
+  row: {
     width: "100%",
+    alignItems: "center",
+  },
+  identityBlock: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    gap: 10,
   },
   nameBlock: {
     flex: 1,
-    alignItems: "center",
+    minWidth: 0,
     justifyContent: "center",
-    width: "100%",
   },
-  centeredText: {
-    textAlign: "center",
-    width: "100%",
-  },
-  footerBlock: {
-    marginTop: "auto",
-    width: "100%",
+  verticalDivider: {
+    width: 1,
+    height: 28,
+    marginHorizontal: 10,
+    opacity: 0.75,
   },
   actionButtonsRow: {
     alignItems: "center",
-    justifyContent: "center",
-    width: "100%",
+    gap: 6,
+    flexShrink: 0,
   },
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -15,6 +15,7 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
   interpolate,
   useAnimatedStyle,
@@ -74,36 +75,61 @@ export function PickerSheet<T>({
   const { height: windowHeight } = useWindowDimensions();
   const [draftIds, setDraftIds] = useState<string[]>(selectedIds);
   const [prevVisible, setPrevVisible] = useState(visible);
+  const [modalVisible, setModalVisible] = useState(visible);
+  const isVisibleRef = useRef(visible);
 
-  const translateY = useSharedValue(0);
+  const translateY = useSharedValue(windowHeight);
+  const backdropOpacity = useSharedValue(0);
 
   if (visible !== prevVisible) {
     setPrevVisible(visible);
     if (visible) {
       setDraftIds(selectedIds);
+      setModalVisible(true);
     }
   }
+
+  useEffect(() => {
+    isVisibleRef.current = visible;
+  }, [visible]);
+
+  const handleCloseComplete = useCallback(() => {
+    if (!isVisibleRef.current) {
+      setModalVisible(false);
+    }
+  }, []);
+
+  const handleGestureDismiss = useCallback(() => {
+    setModalVisible(false);
+    onClose();
+  }, [onClose]);
 
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .activeOffsetY(4)
         .onUpdate((event) => {
-          translateY.set(Math.max(0, event.translationY));
+          const nextY = Math.max(0, event.translationY);
+          translateY.set(nextY);
+          backdropOpacity.set(
+            interpolate(nextY, [0, 350], [1, 0.2], Extrapolation.CLAMP)
+          );
         })
         .onEnd((event) => {
           if (
             event.translationY > DISMISS_DISTANCE ||
             event.velocityY > DISMISS_VELOCITY
           ) {
+            backdropOpacity.set(withTiming(0, { duration: 180 }));
             translateY.set(
               withTiming(windowHeight, { duration: 180 }, (finished) => {
                 if (finished) {
-                  scheduleOnRN(onClose);
+                  scheduleOnRN(handleGestureDismiss);
                 }
               })
             );
           } else {
+            backdropOpacity.set(withTiming(1, { duration: 180 }));
             translateY.set(
               withSpring(0, {
                 damping: 22,
@@ -114,6 +140,7 @@ export function PickerSheet<T>({
         })
         .onFinalize((_, success) => {
           if (!success && translateY.get() < DISMISS_DISTANCE) {
+            backdropOpacity.set(withTiming(1, { duration: 180 }));
             translateY.set(
               withSpring(0, {
                 damping: 22,
@@ -122,26 +149,50 @@ export function PickerSheet<T>({
             );
           }
         }),
-    [translateY, windowHeight, onClose]
+    [translateY, backdropOpacity, windowHeight, handleGestureDismiss]
   );
 
   useEffect(() => {
     if (visible) {
-      translateY.set(0);
+      translateY.set(windowHeight);
+      backdropOpacity.set(0);
+      backdropOpacity.set(
+        withTiming(1, { duration: 220, easing: Easing.out(Easing.quad) })
+      );
+      translateY.set(
+        withTiming(0, { duration: 280, easing: Easing.out(Easing.cubic) })
+      );
+    } else if (modalVisible) {
+      backdropOpacity.set(
+        withTiming(0, { duration: 200, easing: Easing.in(Easing.quad) })
+      );
+      translateY.set(
+        withTiming(
+          windowHeight,
+          { duration: 220, easing: Easing.in(Easing.cubic) },
+          (finished) => {
+            if (finished) {
+              scheduleOnRN(handleCloseComplete);
+            }
+          }
+        )
+      );
     }
-  }, [visible, translateY]);
+  }, [
+    visible,
+    modalVisible,
+    windowHeight,
+    translateY,
+    backdropOpacity,
+    handleCloseComplete,
+  ]);
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
   }));
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      translateY.value,
-      [0, 350],
-      [1, 0.2],
-      Extrapolation.CLAMP
-    ),
+    opacity: backdropOpacity.value,
   }));
 
   const requiresConfirm = multiple || confirmable;
@@ -177,11 +228,14 @@ export function PickerSheet<T>({
 
   return (
     <Modal
-      visible={visible}
+      visible={modalVisible}
       transparent
-      animationType="slide"
+      animationType="none"
+      statusBarTranslucent
       onRequestClose={onClose}>
-      <GestureHandlerRootView style={styles.root}>
+      <GestureHandlerRootView
+        style={styles.root}
+        pointerEvents={visible ? 'auto' : 'none'}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.overlay}>
