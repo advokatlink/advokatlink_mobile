@@ -6,7 +6,7 @@
 
 ## 1. Архітектура бекенду (Supabase Cloud)
 
-- **Проєкт Supabase:** `xqasoxiujqzdfnbmuctl` (`https://xqasoxiujqzdfnbmuctl.supabase.co`)
+- **Проєкт Supabase:** `srwjjdbsmxumiugslekj` (`https://srwjjdbsmxumiugslekj.supabase.co`)
 - **Стек:** PostgreSQL 15 + Supabase Auth + Row Level Security (RLS) + Realtime + 8 Deno Edge Functions + Custom SMTP (Resend).
 
 ### 1.1. Міграції бази даних (`backend/supabase/migrations/`)
@@ -101,7 +101,7 @@ npx serve admin-web
 ### Деплой міграцій та Edge Functions у Supabase
 ```powershell
 npx supabase login --token sbp_ваш_токен
-npx supabase link --project-ref xqasoxiujqzdfnbmuctl --workdir backend
+npx supabase link --project-ref srwjjdbsmxumiugslekj --workdir backend
 npx supabase db push --remote --workdir backend
 npx supabase functions deploy --workdir backend
 ```
@@ -109,14 +109,14 @@ npx supabase functions deploy --workdir backend
 ### Запуск мобільного застосунку (Expo)
 Локальний `.env.local` (не комітиться в Git):
 ```env
-EXPO_PUBLIC_SUPABASE_URL=https://xqasoxiujqzdfnbmuctl.supabase.co
+EXPO_PUBLIC_SUPABASE_URL=https://srwjjdbsmxumiugslekj.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable_key>
 ```
 Запуск Metro Bundler (з обмеженням воркерів для економії RAM на Windows):
 ```powershell
 npx expo start -c --max-workers 1
 ```
-*(Токен `EXPO_TOKEN` збережено в змінних середовища Windows через `setx`, тому авторизація `hex2030` підхоплюється автоматично).*
+*(Токен `EXPO_TOKEN` збережено в змінних середовища Windows через `setx`, тому авторизація `advokatlink` підхоплюється автоматично).*
 
 ---
 

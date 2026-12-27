@@ -35,14 +35,14 @@
 
 ## Варіант A: Деплой у Supabase Cloud (основний)
 
-1. Створіть або відкрийте проєкт у [supabase.com](https://supabase.com) (**Free Tier — $0/міс**, EU-регіон; поточний проєкт: `xqasoxiujqzdfnbmuctl`).
+1. Створіть або відкрийте проєкт у [supabase.com](https://supabase.com) (**Free Tier — $0/міс**, EU-регіон; поточний проєкт: `srwjjdbsmxumiugslekj`).
 2. У *Authentication → SMTP Settings* підключіть Custom SMTP (**Resend**, `smtp.resend.com:465`), а в *Email Templates → Magic Link* налаштуйте шаблон з виведенням `{{ .Token }}`.
    > Для надсилання листів на довільні email підтвердіть власний домен у Resend і змініть відправника з тестового `onboarding@resend.dev`.
 3. У *Authentication → Providers → Email* вимкніть **Allow new users to sign up**.
 4. Прив'яжіть проєкт, накатіть міграції та задеплойте Edge Functions:
    ```bash
    npx supabase login --token <your_token>
-   npx supabase link --project-ref xqasoxiujqzdfnbmuctl --workdir backend
+   npx supabase link --project-ref srwjjdbsmxumiugslekj --workdir backend
    npx supabase db push --remote --workdir backend
    npx supabase functions deploy --workdir backend
    ```
