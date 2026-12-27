@@ -1,14 +1,16 @@
 {
   "expo": {
-    "name": "my-lawyer",
-    "slug": "my-lawyer",
+    "name": "Мій адвокат",
+    "slug": "advokatlink",
+    "owner": "advokatlinks-team",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mylawyer",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "ua.com.advokatlink.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mylawyer"
+      "package": "ua.com.advokatlink.app"
     },
     "web": {
       "output": "server",
@@ -70,14 +72,14 @@
         }
       },
       "eas": {
-        "projectId": "63c1db67-cf2c-462f-a3b8-1aad77f208eb"
+        "projectId": "8669f038-7181-4aa0-b39a-4632e559ac0f"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/63c1db67-cf2c-462f-a3b8-1aad77f208eb"
+      "url": "https://u.expo.dev/8669f038-7181-4aa0-b39a-4632e559ac0f"
     }
   }
 }
